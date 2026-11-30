@@ -27,7 +27,8 @@
   --dn-tool-tint: #263c4b;
 }
 
-#mobile-page-action, #mobile-todo-filter, #mobile-profile-open, .mobile-product-sheet, .mobile-home-tabs, .mobile-mood-tabs, .mobile-mood-footer, .mobile-mood-scene { display: none; }
+#mobile-page-action, #mobile-profile-open, #mobile-channel-back, .mobile-product-sheet, .mobile-home-tabs, .mobile-mood-review-head, .mobile-mood-footer, .mobile-mood-scene { display: none; }
+#mobile-todo-add[hidden], #mobile-todo-filter[hidden], .mobile-todo-options-body [hidden] { display: none; }
 .mobile-home-section:not([hidden]) { display: contents; }
 .mobile-product [data-channel-group="记录"] { --channel-ink: var(--dn-record-mark); --channel-bg: var(--dn-record-tint); }
 .mobile-product [data-channel-group="学习"] { --channel-ink: var(--dn-study-mark); --channel-bg: var(--dn-study-tint); }
@@ -49,11 +50,13 @@
   .mobile-product {
     --blue: var(--dn-accent);
     --canvas: var(--dn-background);
+    --dn-app-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
   .mobile-product.mobile-has-tabs { --mobile-nav-height: calc(62px + env(safe-area-inset-bottom)); background: var(--dn-background); }
   .mobile-product.mobile-keyboard-open { --mobile-nav-height: 0px; }
   .mobile-product #app-sidebar { display: none; }
   .mobile-product #app-view { display: block; }
+  .mobile-product:is([data-mobile-view="todo"], [data-mobile-view="moods"]) #app-view { min-height: var(--dn-app-height); }
   .mobile-product #app-view.hidden { display: none; }
   .mobile-product .workspace > .topbar {
     position: sticky;
@@ -69,9 +72,16 @@
     background: var(--paper);
     border-bottom: 1px solid var(--line);
   }
+  .mobile-product:is([data-mobile-view="calendar"], [data-mobile-view="todo"], [data-mobile-view="moods"]) .workspace > .topbar { display: none; }
   .mobile-product .topbar > div:first-of-type { grid-area: 1 / 1; text-align: start; min-width: 0; }
-  .mobile-product .topbar h2 { margin: 0; font-size: clamp(18px, 5vw, 24px); font-weight: 760; line-height: 1.3; }
-  .mobile-product .topbar > .user-actions:not(.topbar-glance) { grid-area: 1 / 2; display: flex; gap: 6px; width: auto; margin: 0; }
+  .mobile-product .topbar h2 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(18px, 5vw, 24px); font-weight: 760; line-height: 1.3; }
+  .mobile-product .topbar > div:first-of-type:has(#mobile-channel-back:not([hidden])) { display: flex; align-items: center; gap: 2px; }
+  .mobile-product #mobile-channel-back:not([hidden]) {
+    display: grid; place-items: center; flex: 0 0 44px; height: 44px; margin-inline-start: -8px; padding: 0;
+    color: var(--ink); background: transparent; border: 0; border-radius: 12px;
+  }
+  .mobile-product #mobile-channel-back svg { width: 22px; height: 22px; }
+  .mobile-product .topbar > .user-actions:not(.topbar-glance) { grid-area: 1 / 2; display: flex; align-items: center; gap: 6px; width: auto; margin: 0; }
   .mobile-product .topbar > #mobile-menu { grid-area: 1 / 3; display: grid; place-content: center; width: 44px; height: 44px; padding: 0; }
   .mobile-product .topbar :is(#page-kicker, #command-trigger, #user-name, #logout, #theme-toggle, #diagnostics-open, .content-search-trigger > span:last-child) { display: none; }
   .mobile-product .topbar :is(#mobile-menu, #content-search-trigger) {
@@ -92,7 +102,7 @@
     font: inherit; font-size: 18px; font-weight: 800;
   }
   .mobile-product[data-mobile-view="dashboard"] .topbar > .user-actions:not(.topbar-glance) { display: contents; }
-  .mobile-product[data-mobile-view="dashboard"] .topbar #content-search-trigger {
+  .mobile-product[data-mobile-view="dashboard"] .topbar #content-search-trigger:not([hidden]) {
     display: flex; grid-area: 1 / 2; width: 100%; min-width: 0; min-height: 44px; padding-inline: 10px;
     align-items: center; justify-content: flex-start; gap: 6px; border-radius: 24px;
     background: var(--dn-background); color: var(--muted);
@@ -109,6 +119,9 @@
     font-size: 23px; font-weight: 650;
   }
   .mobile-product .topbar #mobile-page-action.mobile-action-label { font-size: 14px; white-space: nowrap; }
+  .mobile-product:is([data-mobile-view="timeline"], [data-mobile-view="vocabulary"], [data-mobile-view="english"], [data-mobile-view="focus"]) .topbar #mobile-page-action {
+    background: var(--dn-accent-soft); color: var(--dn-accent);
+  }
   .mobile-product .topbar #mobile-page-action:disabled { opacity: .58; }
   .mobile-product:not([data-mobile-view="dashboard"]) .topbar > .topbar-glance { display: none; }
   .mobile-product[data-mobile-view="dashboard"] .topbar > .topbar-glance {
@@ -120,6 +133,13 @@
     padding: 16px var(--dn-gutter) calc(var(--mobile-nav-height) + 24px);
     scroll-margin-top: 65px;
   }
+  .mobile-product:is([data-mobile-view="calendar"], [data-mobile-view="todo"], [data-mobile-view="moods"]) .workspace > .content {
+    padding-top: 10px; scroll-margin-top: 12px;
+  }
+  .mobile-product[data-mobile-view="moods"]:has(#panel-moods[data-mobile-mood-pane="calendar"]) .workspace > .content {
+    padding-bottom: var(--mobile-nav-height);
+  }
+  .mobile-product :is(#panel-calendar, #panel-todo, #panel-moods) :is(form, section, article, [tabindex="-1"]) { scroll-margin-top: 12px; }
   .mobile-product .workspace-tabs {
     padding: 0; gap: 8px; margin: 0 0 16px; border: 0; border-radius: 0;
     box-shadow: none; background: transparent; overflow-x: auto; scrollbar-width: none;
@@ -130,7 +150,7 @@
   }
   .mobile-product .workspace-tabs .nav-link.active { background: var(--dn-accent-soft); color: var(--dn-accent); font-weight: 720; }
   .mobile-product .mobile-home-tabs {
-    display: flex; min-width: 0; margin: -9px 0 14px; align-items: center; gap: 22px;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: -9px 0 14px; align-items: center;
     border-bottom: 1px solid var(--line);
   }
   .mobile-home-tabs button {
@@ -139,10 +159,11 @@
   }
   .mobile-home-tabs button[aria-selected="true"] { color: var(--dn-accent); font-weight: 800; }
   .mobile-home-tabs button[aria-selected="true"]::after {
-    position: absolute; inset: auto 13px -1px; height: 3px; background: currentColor; border-radius: 3px; content: "";
+    position: absolute; inset: auto calc(50% - 15px) -1px; height: 3px; background: currentColor; border-radius: 3px; content: "";
   }
   .mobile-product .mobile-home-section:not([hidden]) { display: flow-root; }
-  .mobile-product :is(.mobile-home-tabs, #mobile-profile-open, .mobile-channel-grid, .mobile-functions-grid) button:focus-visible,
+  .mobile-product :is(.mobile-home-tabs, .mobile-channel-grid, .mobile-functions-grid, .mobile-functions-recent) button:focus-visible,
+  .mobile-product #mobile-channel-back:focus-visible,
   .mobile-product #mobile-profile-open:focus-visible { outline: 2px solid var(--dn-accent); outline-offset: 2px; }
   .mobile-product .mobile-tabs:not([hidden]) {
     display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed;
@@ -178,36 +199,61 @@
   .mobile-product .mobile-functions-toolbar { position: sticky; top: 0; z-index: 3; background: var(--paper); border-bottom: 1px solid var(--line); }
   .mobile-product .mobile-functions-toolbar > header { padding: 8px var(--dn-gutter); min-height: 60px; }
   .mobile-product #mobile-functions h2 { font-size: 26px; }
-  .mobile-product .mobile-functions-search { padding: 0 var(--dn-gutter); }
-  .mobile-product .mobile-functions-search input { min-height: 44px; padding-inline: 16px; border: 1px solid var(--line); border-radius: 24px; background: var(--canvas); color: var(--ink); }
+  .mobile-product .mobile-functions-search { position: relative; display: flex; padding: 0 var(--dn-gutter) 8px; }
+  .mobile-product .mobile-functions-search input {
+    min-height: 46px; width: 100%; padding: 8px 48px 8px 15px; font-size: 16px;
+    border: 1px solid var(--line); border-radius: 15px; background: var(--canvas); color: var(--ink);
+  }
+  .mobile-product .mobile-functions-search input::-webkit-search-cancel-button { display: none; }
+  .mobile-product #mobile-functions-clear:not([hidden]) {
+    position: absolute; inset: 1px calc(var(--dn-gutter) + 1px) auto auto; width: 44px; height: 44px;
+    border: 0; border-radius: 14px; background: transparent; color: var(--muted); font-size: 22px;
+  }
   .mobile-product .mobile-categories { padding-inline: var(--dn-gutter); }
+  .mobile-product .mobile-categories[hidden] { display: none; }
+  .mobile-product .mobile-categories button { min-height: 44px; }
   .mobile-product #mobile-functions-count { padding: 0 var(--dn-gutter); margin: 12px 0 0; font-size: 13px; }
   .mobile-product #mobile-functions-list { padding: 12px var(--dn-gutter) 24px; gap: 22px; }
-  .mobile-product #mobile-functions-list h3 { margin: 0 0 10px; font-size: 17px; color: var(--ink); }
+  .mobile-product #mobile-functions h3 { margin: 0 0 8px; font-size: 17px; color: var(--ink); }
+  .mobile-product .mobile-functions-recent:not([hidden]) {
+    padding: 14px var(--dn-gutter) 12px; border-bottom: 1px solid var(--line);
+  }
+  .mobile-product .mobile-functions-recent > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .mobile-product .mobile-functions-recent button {
+    display: grid; justify-items: center; align-content: start; gap: 5px; min-width: 0; min-height: 63px;
+    padding: 4px 1px; border: 0; border-radius: 10px; background: transparent;
+    color: var(--ink); font: inherit; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere;
+  }
+  .mobile-product .mobile-functions-recent button span {
+    display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px;
+    color: var(--channel-ink, var(--dn-accent)); background: var(--channel-bg, var(--dn-accent-soft));
+    font-size: 16px; font-weight: 750;
+  }
   .mobile-product #mobile-functions .mobile-functions-grid,
   .mobile-product .mobile-home-section.mobile-channel-grid:not([hidden]) {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: stretch;
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 0;
+    padding-inline: 12px; border: 1px solid var(--line); border-radius: var(--dn-radius); background: var(--paper);
   }
   .mobile-product :is(#mobile-functions .mobile-functions-grid, .mobile-channel-grid) > button {
-    display: grid; grid-template-rows: auto 1fr; min-width: 0; padding: 0; overflow: hidden;
-    border: 1px solid var(--line); border-radius: var(--dn-radius); background: var(--paper);
-    color: var(--ink); font: inherit; text-align: start;
+    display: grid; grid-template-columns: 42px minmax(0, 1fr) 10px; align-items: center; gap: 11px;
+    min-width: 0; min-height: 64px; padding: 8px 2px; border: 0; border-bottom: 1px solid var(--line);
+    border-radius: 0; background: transparent; color: var(--ink); font: inherit; text-align: start;
   }
-  .mobile-product #mobile-functions .mobile-functions-grid > button[aria-current="page"] { border-color: var(--dn-accent); }
+  .mobile-product :is(#mobile-functions .mobile-functions-grid, .mobile-channel-grid) > button:last-child { border-bottom: 0; }
+  .mobile-product :is(#mobile-functions .mobile-functions-grid, .mobile-channel-grid) > button::after {
+    content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-top: 1.5px solid currentColor;
+    color: var(--muted); transform: rotate(45deg);
+  }
+  .mobile-product #mobile-functions .mobile-functions-grid > button[aria-current="page"] strong { color: var(--dn-accent); }
   .mobile-function-mark {
-    position: relative; isolation: isolate; display: grid; place-items: center; overflow: hidden;
-    min-height: 72px; aspect-ratio: 2 / 1; font-size: clamp(26px, 8vw, 42px); font-weight: 760;
+    display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; font-size: 20px; font-weight: 760;
     color: var(--channel-ink, var(--dn-accent)); background: var(--channel-bg, var(--dn-accent-soft));
   }
-  .mobile-function-mark::after {
-    position: absolute; inset: -32% auto auto 62%; width: 65%; aspect-ratio: 1; transform: rotate(-24deg);
-    border: 1px solid currentColor; border-radius: 28%; opacity: .15; content: "";
-  }
-  .mobile-function-copy { display: block; min-width: 0; padding: 10px 11px 12px; }
+  .mobile-function-copy { display: block; min-width: 0; }
   .mobile-function-copy strong, .mobile-function-copy small { display: block; overflow-wrap: anywhere; }
-  .mobile-function-copy strong { font-size: 15px; line-height: 1.35; }
-  .mobile-function-copy small { margin-top: 4px; font-size: 12px; color: var(--muted); line-height: 1.5; }
-  .mobile-product :is(.mobile-channel-grid, .mobile-functions-grid) > button:active { transform: scale(.98); }
+  .mobile-function-copy strong { font-size: 16px; line-height: 1.35; }
+  .mobile-function-copy small { margin-top: 2px; font-size: 13px; color: var(--muted); line-height: 1.4; }
+  .mobile-product :is(.mobile-channel-grid, .mobile-functions-grid) > button:active { background: var(--dn-accent-soft); }
   .mobile-profile-identity {
     display: flex; align-items: center; gap: 12px; min-width: 0;
     padding: 16px; margin: 0 0 14px; border-radius: var(--dn-radius);
@@ -228,11 +274,11 @@
   .mobile-profile-actions [data-profile-action="logout"] { color: var(--danger); }
 
   /* Shared page rhythm, without the large decorative headers carried over from desktop. */
-  .mobile-product .panel > :is(.action-heading, .mood-journal-hero, .fit-hero, .food-hero, .trail-hero, .sub-heading, .ledger-heading, .vocab-studio-hero, .focus-studio-header, .section-intro) {
+  .mobile-product .panel > :is(.action-heading, .mood-journal-hero, .fit-hero, .food-hero, .trail-hero, .sub-heading, .ledger-heading, .vocab-studio-hero, .section-intro) {
     min-height: 0; margin: 0 0 var(--dn-space); padding: 0; gap: 12px;
     border: 0; border-radius: 0; box-shadow: none; background: transparent; color: var(--ink);
   }
-  .mobile-product .panel > :is(.action-heading, .mood-journal-hero, .fit-hero, .food-hero, .trail-hero, .sub-heading, .ledger-heading, .vocab-studio-hero, .focus-studio-header) > :is(div, section) > :is(p, h2, h3) { display: none; }
+  .mobile-product .panel > :is(.action-heading, .mood-journal-hero, .fit-hero, .food-hero, .trail-hero, .sub-heading, .ledger-heading, .vocab-studio-hero) > :is(div, section) > :is(p, h2, h3) { display: none; }
   .mobile-product .panel > :is(.trail-hero, .ledger-heading),
   .mobile-product .panel > .growth-heading,
   .mobile-product #panel-todo > .action-heading, .mobile-product .panel > .trail-hero > [aria-hidden],
@@ -285,22 +331,27 @@
   /* The list and composer share the existing To-do model and form controls. */
   .mobile-product #panel-todo .todo-workspace { display: block; }
   .mobile-product #panel-todo .todo-main-card { min-height: 0; padding: 0; border: 0; background: transparent; }
-  .mobile-product #panel-todo .todo-view-list { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 0 14px; }
+  .mobile-product #panel-todo .todo-view-list { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0; }
   .mobile-product #panel-todo .todo-view-list > button {
     flex: 0 0 auto; width: auto; min-height: 44px; padding: 8px 12px; white-space: nowrap;
     border: 0; border-radius: 999px; font-size: 14px; background: var(--paper); color: var(--ink);
   }
   .mobile-product #panel-todo .todo-view-list > button.active { background: var(--dn-accent-soft); color: var(--dn-accent); }
   .mobile-product #panel-todo .todo-view-list > button > span { display: none; }
-  .mobile-product #panel-todo .todo-main-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0; border: 0; }
-  .mobile-product #panel-todo .todo-main-head h3 { font-size: 21px; margin: 0; }
-  .mobile-product #panel-todo .todo-main-head > div:first-child { width: auto; flex: 1; }
+  .mobile-product #panel-todo .todo-main-head { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; margin-bottom: 10px; }
+  .mobile-product #panel-todo .todo-main-head h3 { font-size: 22px; margin: 0; overflow-wrap: anywhere; }
+  .mobile-product #panel-todo .todo-main-head > div:first-child { width: auto; min-width: 0; flex: 0 1 auto; }
   .mobile-product #panel-todo .todo-main-head :is(.eyebrow, #todo-view-description) { display: none; }
-  .mobile-product #panel-todo #todo-view-count { margin: 0; }
-  .mobile-product #panel-todo .todo-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin: 12px 0 14px; gap: 8px; }
+  .mobile-product #panel-todo #todo-view-count { margin: 0; white-space: nowrap; }
+  .mobile-product #panel-todo #mobile-todo-add { flex: none; min-height: 44px; padding-inline: 12px; margin-inline-start: auto; border-radius: 12px; white-space: nowrap; }
+  .mobile-product #panel-todo .todo-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin: 9px 0 12px; gap: 6px; }
   .mobile-product #panel-todo .todo-search { grid-column: 1; min-width: 0; border-radius: 12px; background: var(--paper); }
   .mobile-product #panel-todo .todo-search input { min-height: 46px; padding-inline: 8px; font-size: 16px; }
-  .mobile-product #mobile-todo-filter:not([hidden]) { display: block; min-height: 46px; padding-inline: 10px; white-space: nowrap; }
+  .mobile-product #panel-todo .todo-search:has(#todo-clear-search:not([hidden])) input { padding-inline-end: 44px; }
+  .mobile-product #panel-todo #mobile-todo-filter { position: relative; min-width: 56px; min-height: 46px; padding-inline: 10px; border-radius: 12px; white-space: nowrap; }
+  .mobile-product :is(#mobile-todo-filter, #calendar-filter-open)[data-filtered="true"]::after {
+    content: ''; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+  }
 
   .mobile-product dialog.mobile-product-sheet[open] {
     box-sizing: border-box; display: block; position: fixed; inset: auto 0 0; margin: 0;
@@ -338,14 +389,18 @@
     display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: none; gap: 0;
   }
   .mobile-product #panel-moods :is(.mood-main-column, .mood-side-column) { display: contents; }
-  .mobile-product #panel-moods .mood-workspace :is(.mood-calendar-card, .mood-trend-card, .mood-insights-card, .mood-entry-card) { padding: 14px; min-width: 0; grid-area: auto; height: auto; }
+  .mobile-product #panel-moods .mood-workspace :is(.mood-calendar-card, .mood-trend-card, .mood-insights-card) { padding: 14px; min-width: 0; grid-area: auto; height: auto; }
   .mobile-product #panel-moods .mood-journal-hero,
   .mobile-product #panel-moods:not([data-mobile-mood-pane="calendar"]) .mood-calendar-card,
-  .mobile-product #panel-moods:not([data-mobile-mood-pane="entry"]) .mood-entry-card,
   .mobile-product #panel-moods:not([data-mobile-mood-pane="review"]) :is(.mood-trend-card,.mood-insights-card) { display: none; }
-  .mobile-product .mobile-mood-tabs:not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; padding: 4px; margin-bottom: 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; }
-  .mobile-product .mobile-mood-tabs button { min-height: 44px; padding: 6px 2px; white-space: nowrap; border: 0; background: transparent; color: var(--muted); border-radius: 10px; font: inherit; font-size: 14px; }
-  .mobile-product .mobile-mood-tabs button[aria-pressed="true"] { background: var(--dn-accent-soft); color: var(--dn-accent); font-weight: 700; }
+  .mobile-product #panel-moods[data-mobile-mood-pane="review"] .mobile-mood-review-head {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
+  }
+  .mobile-product .mobile-mood-review-head h2 { margin: 0; font-size: clamp(17px, 4.6vw, 23px); }
+  .mobile-product #mobile-mood-review-back {
+    min-height: 44px; flex: none; padding: 6px 12px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--paper); color: var(--ink);
+  }
   .mobile-product #panel-moods .mood-workspace .mood-calendar-card {
     --mood-board: #f3f8f2;
     --mood-board-ink: #17382f;
@@ -353,7 +408,7 @@
     --mood-board-line: #70928470;
     --mood-board-accent: #0e6655;
     --mood-board-on-accent: #fff;
-    min-height: calc(100dvh - var(--mobile-nav-height, 62px) - 84px);
+    min-height: calc(var(--dn-app-height) - var(--mobile-nav-height) - 10px);
     padding: 0; border: 0; border-radius: 0; margin-inline: calc(-1 * var(--dn-gutter));
     overflow: hidden; background: var(--mood-board); color: var(--mood-board-ink);
   }
@@ -381,7 +436,7 @@
   .mobile-product #panel-moods #mood-prev-month { grid-area: 1 / 1; justify-self: start; }
   .mobile-product #panel-moods #mood-next-month { grid-area: 1 / 3; justify-self: end; }
   .mobile-product #panel-moods .mood-weekdays {
-    margin: 12px 0 3px; padding: 0 4px; color: var(--mood-board-muted); font-size: 13px; font-weight: 650;
+    margin: 8px 0 3px; padding: 0 4px; color: var(--mood-board-muted); font-size: 13px; font-weight: 650;
   }
   .mobile-product #panel-moods .mood-calendar {
     --mood-icon-size: clamp(34px, 11.7vw, 50px);
@@ -390,12 +445,13 @@
   }
   .mobile-product #panel-moods .mood-weekdays { width: 100%; max-width: 570px; align-self: center; }
   .mobile-product #panel-moods .mood-day {
+    grid-template-rows: var(--mood-icon-size) 16px;
     min-height: 51px; gap: 1px; padding: 2px 0; border: 0; border-radius: 10px;
     background: transparent; color: var(--mood-board-ink);
   }
   .mobile-product #panel-moods .mood-day.selected.has-entry { background: color-mix(in srgb, var(--mood-board-accent) 14%, transparent); }
   .mobile-product #panel-moods .mood-day:not(.empty):focus-visible { outline: 2px solid var(--mood-board-accent); outline-offset: -2px; }
-  .mobile-product #panel-moods #mood-calendar .mood-date { font-size: 13px; font-weight: 600; padding: 0 5px; }
+  .mobile-product #panel-moods #mood-calendar .mood-date { font-size: 13px; line-height: 1.2; font-weight: 600; padding: 0 5px; }
   .mobile-product #panel-moods #mood-calendar .mood-day:not(.has-entry) .mood-date {
     border-color: var(--mood-board-line); padding: 0;
     font-size: clamp(15px, 4.5vw, 19px); color: var(--mood-board-muted);
@@ -411,27 +467,43 @@
   }
   .mobile-product #panel-moods .mood-legend { display: none; }
   .mobile-product #panel-moods .mobile-mood-footer {
-    display: flex; align-items: center; width: 100%; max-width: 570px; align-self: center;
-    gap: 8px; padding: 2px 12px 4px;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; justify-items: center;
+    width: 100%; padding: 8px 12px; border-top: 1px solid var(--mood-board-line);
   }
-  .mobile-product #panel-moods .mobile-mood-footer .mobile-mood-tabs {
-    flex: 1; display: grid; grid-template-columns: 1.25fr 1fr; gap: 8px;
-    padding: 0; border: 0; margin: 0; background: transparent;
+  .mobile-product #panel-moods .mobile-mood-footer button,
+  .mobile-product #panel-moods .mobile-mood-footer #mood-today {
+    display: grid; justify-items: center; align-content: center; gap: 3px;
+    min-width: 64px; min-height: 52px; padding: 2px 6px; border: 0; border-radius: 12px;
+    color: var(--mood-board-ink); background: transparent; font-size: 13px; font-weight: 600;
   }
-  .mobile-product #panel-moods .mobile-mood-footer [data-mobile-mood-tab="calendar"] { display: none; }
-  .mobile-product #panel-moods .mobile-mood-footer #mood-today,
-  .mobile-product #panel-moods .mobile-mood-footer .mobile-mood-tabs button {
-    min-height: 44px; padding: 6px 10px; border: 1px solid var(--mood-board-line); border-radius: 999px;
-    color: var(--mood-board-ink); background: transparent; font-size: 14px;
-  }
-  .mobile-product #panel-moods .mobile-mood-footer .mobile-mood-tabs [data-mobile-mood-tab="entry"] {
-    background: var(--mood-board-accent); color: var(--mood-board-on-accent); font-weight: 750;
-  }
+  .mobile-product #panel-moods .mobile-mood-footer button:focus-visible { outline: 2px solid var(--mood-board-accent); }
+  .mobile-product #panel-moods .mobile-mood-footer svg { width: 23px; height: 23px; }
+  .mobile-product #panel-moods #mobile-mood-add { display: flex; align-items: center; gap: 6px; padding-inline: 15px; font-weight: 750; color: var(--mood-board-on-accent); background: var(--mood-board-accent); }
+  .mobile-product #panel-moods #mobile-mood-add svg { width: 19px; height: 19px; }
   .mobile-product #panel-moods .mobile-mood-scene {
-    display: block; width: 100%; flex: 1 0 clamp(94px, 15dvh, 158px);
+    display: block; width: 100%; flex: 1 0 clamp(50px, 9.5dvh, 140px);
     background: linear-gradient(180deg,var(--mood-board) 0%,transparent 52%),
       url("/static/mood-art/late-autumn-lake.webp") center 60% / cover no-repeat;
   }
+  .mobile-product #mobile-mood-entry[open], .mobile-product #mood-month-dialog.mobile-product-sheet[open] {
+    max-width: 570px; margin-inline: auto;
+  }
+  .mobile-product #mobile-mood-entry[open] { scroll-padding-block: 64px 20px; }
+  .mobile-product #mood-month-dialog.mobile-product-sheet[open] { padding: 18px var(--dn-gutter) max(18px, env(safe-area-inset-bottom)); }
+  .mobile-product #panel-moods #mobile-mood-entry .mood-entry-card {
+    height: auto; border: 0; border-radius: 0; padding: 0 var(--dn-gutter) 16px;
+    background: var(--paper); box-shadow: none;
+  }
+  .mobile-product #panel-moods #mobile-mood-entry .mood-entry-head {
+    position: sticky; top: 0; z-index: 1; min-height: 64px;
+    background: var(--paper); border-bottom: 1px solid var(--line); margin-bottom: 12px;
+  }
+  .mobile-product #mobile-mood-entry-close {
+    width: 44px; height: 44px; padding: 0; border: 0; border-radius: 13px;
+    background: var(--dn-background); color: var(--ink); font-size: 24px;
+  }
+  .mobile-product #panel-moods #mobile-mood-entry #delete-mood-entry { display: block; margin: 8px auto 0; }
+  .mobile-product #panel-moods #mobile-mood-entry #delete-mood-entry:disabled { display: none; }
   .mobile-product #panel-moods .mood-picker button { min-height: 62px; }
   .mobile-product #panel-moods .mood-entry-card .ld-inline { flex-wrap: wrap; }
   .mobile-product #panel-moods .mood-entry-card :is(.ld-inline button,#delete-mood-entry) { min-height: 44px; }
@@ -458,16 +530,24 @@
   .mobile-product .english-stat-grid { gap: 8px; }
   .mobile-product .english-stat-grid > article { padding: 10px; }
   .mobile-product .english-stat-icon { display: none; }
-  .mobile-product #panel-focus .focus-timer { width: min(100%, 300px); max-width: 300px; }
   .mobile-product .calendar-list-event, .mobile-product .calendar-agenda-item { min-height: 50px; }
   .mobile-product .calendar-agenda-item b, .mobile-product .calendar-list-event b { font-size: 15px; }
-  .mobile-product #panel-calendar #calendar-create { display: none; }
-  .mobile-product #panel-calendar .calendar-toolbar { padding: 12px; gap: 10px; }
-  .mobile-product #panel-calendar .calendar-toolbar-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); justify-items: start; gap: 8px; }
-  .mobile-product #panel-calendar .calendar-view-switch { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-column: 1 / -1; width: 100%; }
-  .mobile-product #panel-calendar .calendar-view-switch button { min-width: 0; min-height: 42px; padding: 5px 2px; font-size: 14px; white-space: nowrap; }
-  .mobile-product #panel-calendar .calendar-tool-icons { justify-self: end; }
-  .mobile-product #panel-calendar :is(.calendar-tool-icons button,#daily-trigger) { min-height: 44px; }
+  .mobile-product #panel-calendar .calendar-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); padding: 8px; gap: 5px; }
+  .mobile-product #panel-calendar .calendar-nav-actions { display: flex; width: 100%; gap: 4px; }
+  .mobile-product #panel-calendar .calendar-nav-actions h3 { order: -1; flex: 1; min-width: 0; margin: 0; }
+  .mobile-product #panel-calendar #calendar-date-open { width: 100%; min-height: 44px; padding: 0 4px; gap: 4px; font-size: clamp(16px, 4.6vw, 21px); font-weight: 750; }
+  .mobile-product #panel-calendar #calendar-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mobile-product #panel-calendar .calendar-nav-actions > button { flex: 0 0 44px; min-width: 0; min-height: 44px; padding: 0; }
+  .mobile-product #panel-calendar .calendar-toolbar-actions { display: grid; grid-template-columns: minmax(0, 1fr) 42px 44px 44px; width: 100%; gap: 4px; }
+  .mobile-product #panel-calendar .calendar-view-switch { order: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); min-width: 0; width: 100%; gap: 0; padding: 2px; }
+  .mobile-product #panel-calendar .calendar-view-switch button { min-width: 0; min-height: 40px; padding: 4px 0; font-size: clamp(12px, 3.55vw, 14px); white-space: nowrap; }
+  .mobile-product #panel-calendar .calendar-tool-icons { margin: 0; }
+  .mobile-product #panel-calendar :is(#calendar-filter-open, #daily-trigger, #calendar-create) { display: grid; place-items: center; min-height: 44px; width: 100%; padding: 0; margin: 0; border-radius: 10px; }
+  .mobile-product #panel-calendar #daily-trigger > span { display: grid; }
+  .mobile-product #panel-calendar :is(#daily-trigger-label, .calendar-create-label, #calendar-quick-create) { display: none; }
+  .mobile-product #panel-calendar #calendar-create { font-size: 23px; }
+  .mobile-product #panel-calendar .calendar-shell { gap: 8px; }
+  .mobile-product #panel-calendar .calendar-view-status { min-height: 0; }
 
   /* Use the same reading scale and tap targets in workspaces with their own desktop styles. */
   .mobile-product :is(.toolkit-heading, .section-intro) > div:first-child { display: none; }
@@ -484,6 +564,66 @@
   .mobile-product #panel-vocabulary #vocab-open-catalog, .mobile-product #panel-tasks #task-create-shortcut, .mobile-product #panel-fitness #fit-log-open { display: none; }
   .mobile-product #panel-vocabulary .vocab-studio-hero { display: none; }
   .mobile-product .vocab-workspace, .mobile-product .food-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .mobile-product:has(#panel-vocabulary.active) .workspace-tabs { margin-bottom: 10px; }
+  .mobile-product #panel-vocabulary { --blue: var(--dn-study-mark); }
+  .mobile-product #panel-vocabulary :is(.eyebrow, .vocab-plan-summary, .vocab-footnote, #vocab-library-drawer) { display: none; }
+  .mobile-product #panel-vocabulary .vocab-workspace { grid-template-columns: minmax(0, 1fr); }
+  .mobile-product #panel-vocabulary .vocab-study-card {
+    min-height: 0; padding: 15px; border-radius: 20px;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--dn-study-tint) 64%, var(--paper)), var(--paper) 72%);
+  }
+  .mobile-product #panel-vocabulary .vocab-study-head { align-items: center; gap: 8px; }
+  .mobile-product #panel-vocabulary .vocab-study-head > div { min-width: 0; }
+  .mobile-product #panel-vocabulary .vocab-study-head h3 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+  .mobile-product #panel-vocabulary #vocab-queue-progress { flex: none; color: var(--dn-study-mark); background: var(--dn-study-tint); margin: 0; white-space: nowrap; }
+  .mobile-product #panel-vocabulary .vocab-mode-tabs { max-width: none; margin: 12px 0 0; padding: 3px; }
+  .mobile-product #panel-vocabulary .vocab-mode-tabs button { min-height: 44px; }
+  .mobile-product #panel-vocabulary .vocab-study-card:has(#vocab-study.hidden) .vocab-mode-tabs { display: none; }
+  .mobile-product #panel-vocabulary .vocab-study { min-height: 0; padding: 8px 0 0; }
+  .mobile-product #panel-vocabulary .vocab-study h2 { margin: 14px 0 5px; font-size: clamp(32px, 10vw, 53px); line-height: 1.15; }
+  .mobile-product #panel-vocabulary .vocab-phonetic { min-height: 0; margin: 0; font-size: 16px; }
+  .mobile-product #panel-vocabulary .vocab-reveal { width: 100%; min-height: 48px; margin: 17px 0 0; border-radius: 12px; }
+  .mobile-product #panel-vocabulary #vocab-answer:not(.hidden) { display: flex; flex-direction: column; margin-top: 12px; padding-top: 10px; text-align: start; }
+  .mobile-product #panel-vocabulary #vocab-definition { font-size: 16px; line-height: 1.55; }
+  .mobile-product #panel-vocabulary .vocab-rating-actions { order: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 10px; }
+  .mobile-product #panel-vocabulary .vocab-rating-actions button { min-height: 54px; min-width: 0; padding: 5px 2px; border-radius: 9px; }
+  .mobile-product #panel-vocabulary .vocab-rating-actions strong { font-size: 14px; }
+  .mobile-product #panel-vocabulary .vocab-rating-actions small { font-size: 10px; }
+  .mobile-product #panel-vocabulary :is(.vocab-example,.vocab-example-translation) { order: 1; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+  .mobile-product #panel-vocabulary .vocab-spelling { max-width: none; margin: 8px 0 0; }
+  .mobile-product #panel-vocabulary .vocab-spelling > p:first-child { margin-block: 0 8px; font-size: 17px; line-height: 1.5; }
+  .mobile-product #panel-vocabulary .vocab-spelling input { min-height: 44px; font-size: 16px; }
+  .mobile-product #panel-vocabulary .vocab-spelling button { min-height: 44px; }
+  .mobile-product #panel-vocabulary .vocab-empty { min-height: 165px; padding: 16px 0 4px; }
+  .mobile-product #panel-vocabulary .vocab-empty > span { display: none; }
+  .mobile-product #panel-vocabulary .vocab-empty h4 { margin: 0; font-size: 18px; }
+  .mobile-product #panel-vocabulary .vocab-empty p { font-size: 13px; }
+  .mobile-product #panel-vocabulary .vocab-status-bar { gap: 8px; margin: 8px 0 0; font-size: 13px; }
+  .mobile-product #panel-vocabulary .vocab-status-bar button { min-height: 44px; }
+  .mobile-product #panel-vocabulary:has(#vocab-study:not(.hidden)) .vocab-status-bar:has(#vocab-status:empty) { display: none; }
+  .mobile-product #panel-vocabulary .vocab-study-tools { display: block; margin-top: 10px; }
+  .mobile-product #panel-vocabulary .vocab-study-tools:has(button[hidden]) { display: none; }
+  .mobile-product #vocab-open-library { display: flex; align-items: center; justify-content: space-between; min-height: 46px; width: 100%; padding-inline: 13px; border-radius: 12px; }
+  .mobile-product #panel-vocabulary .vocab-stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 10px 0 0; gap: 6px; }
+  .mobile-product #panel-vocabulary .vocab-stat-grid article:first-child { display: none; }
+  .mobile-product #panel-vocabulary .vocab-stat-grid article { min-width: 0; padding: 9px 4px; text-align: center; border-radius: 12px; }
+  .mobile-product #panel-vocabulary .vocab-stat-grid article span { font-size: 11px; }
+  .mobile-product #panel-vocabulary .vocab-stat-grid article strong { margin-top: 4px; font-size: 18px; }
+  .mobile-product #panel-vocabulary .mobile-vocab-sheet[open] { max-width: 600px; margin-inline: auto; }
+  .mobile-product #panel-vocabulary .mobile-vocab-sheet-body { padding: 12px var(--dn-gutter) 16px; }
+  .mobile-product #panel-vocabulary .mobile-vocab-sheet :is(.vocab-books-card,.vocab-library-card,.vocab-catalog-card) { border: 0; padding: 0; }
+  .mobile-product #panel-vocabulary .mobile-vocab-sheet :is(.vocab-books-card:not(:has(.vocab-book-button)),.vocab-library-head h3,.vocab-catalog-head h3,.vocab-catalog-head p,.vocab-books-tip,.vocab-drawer > summary span) { display: none; }
+  .mobile-product #panel-vocabulary .mobile-vocab-sheet .vocab-books { display: grid; margin-block: 8px; max-height: none; overflow: visible; }
+  .mobile-product #panel-vocabulary .mobile-vocab-sheet .vocab-drawer { margin-top: 8px; padding: 0 12px 12px; }
+  .mobile-product #panel-vocabulary .mobile-vocab-sheet .vocab-drawer:not([open]) { padding-bottom: 0; }
+  .mobile-product #panel-vocabulary .mobile-vocab-sheet .vocab-drawer > summary { padding: 12px 0; }
+  .mobile-product #panel-vocabulary .mobile-vocab-sheet .vocab-catalog-head { justify-content: flex-end; margin-bottom: 8px; }
+  .mobile-product #panel-vocabulary .mobile-vocab-sheet .vocab-catalog-head > div { display: none; }
+  .mobile-product #panel-vocabulary .mobile-vocab-sheet .vocab-library-head { display: grid; gap: 6px; }
+  .mobile-product #panel-vocabulary .mobile-vocab-sheet .vocab-library-head > div:last-child { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; }
+  .mobile-product #panel-vocabulary .mobile-vocab-sheet .vocab-library-head :is(input,select) { min-width: 0; min-height: 44px; width: 100%; font-size: 16px; }
+  .mobile-product #panel-vocabulary .mobile-vocab-sheet .vocab-word-row { display: block; padding: 10px; }
+  .mobile-product #panel-vocabulary .mobile-vocab-sheet .vocab-word-meta { display: flex; flex-wrap: wrap; margin-top: 5px; }
   .mobile-product :is(.food-question,.food-answer,.reading-resume,.literature-search-hero,.trail-controls,.ledger-toolbar) { padding: 14px; border-radius: var(--dn-radius); }
   .mobile-product :is(.food-question,.food-answer) h3, .mobile-product .literature-search-hero h2 { font-size: 19px; }
   .mobile-product .food-layout #food-prompt { min-height: 102px; }
@@ -495,8 +635,7 @@
   .mobile-product .reading-resume h3 { font-size: 20px; }
   .mobile-product .today-glance, .mobile-product .trail-controls { min-width: 0; }
   .mobile-product .trail-controls input { min-width: 0; }
-  .mobile-product #panel-focus .focus-timer-inner { inset: clamp(30px, 9.2vw, 40px); }
-  .mobile-product #panel-focus #focus-keyboard-hint { display: none; }
+  .mobile-product #panel-focus #focus-progress-open { display: none; }
   .mobile-product[data-mobile-view="focus"]:has(#panel-focus.is-quiet) #mobile-page-action { display: none; }
 
   .mobile-product .mobile-inline-filters { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; padding-inline: 12px; }
@@ -507,6 +646,9 @@
 }
 
 @media (max-width: 700px) {
+  .mobile-product .workspace > .topbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .mobile-product[data-mobile-view="dashboard"] .workspace > .topbar { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+  .mobile-product .topbar > #mobile-menu { display: none; }
   .mobile-product .mobile-product-sheet[open] { max-height: calc(var(--mobile-viewport-height) - 12px); }
   .mobile-product .workspace > .content :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]), textarea, select) { font-size: 16px; }
   .mobile-product :is(#english-reader-dialog,#ebook-reader-dialog,#classic-reader-dialog)[open] {
@@ -527,9 +669,9 @@
 @media (max-width: 920px) and (prefers-reduced-motion: no-preference) {
   .mobile-product .mobile-home-section:not([hidden]) { animation: mobile-home-enter 160ms ease-out both; }
   @keyframes mobile-home-enter { from { opacity: 0; transform: translateY(4px); } }
-  .mobile-product :is(#mobile-tabs,.mobile-mood-tabs) button,
+  .mobile-product :is(#mobile-tabs,.mobile-mood-footer) button,
   .mobile-product #mobile-page-action { transition: background-color 140ms ease,color 140ms ease,transform 140ms ease; }
-  .mobile-product :is(#mobile-tabs,.mobile-mood-tabs) button:active,
+  .mobile-product :is(#mobile-tabs,.mobile-mood-footer) button:active,
   .mobile-product #mobile-page-action:active { transform: scale(.96); }
   .mobile-product dialog.mobile-product-sheet[open] { animation: mobile-sheet-in 180ms cubic-bezier(.2,.75,.3,1) both; }
   @keyframes mobile-sheet-in { from { opacity: 0; transform: translateY(14px); } }

@@ -395,8 +395,10 @@
     const label = labels[view] || [String(view).toUpperCase(), "功能页面"];
     const previousView = state.currentView;
     if (previousView !== view) viewScrollPositions.set(previousView, window.scrollY || 0);
+    if (previousView === "focus" && view !== "focus") closeFocusDialogs();
     state.currentView = view;
     if (view !== "focus") setFocusQuiet(false);
+    $("#content-search-trigger").hidden = view !== "dashboard";
     $("#page-kicker").textContent = label[0];
     $("#page-title").textContent = label[1];
     $$(".panel").forEach((panel) => panel.classList.toggle("active", panel.id === `panel-${view}`));
@@ -780,7 +782,10 @@
       recordDrafts?.ack("mood",sent,!state.moodDraftRevision);
       state.moodEntries = state.moodEntries.filter(entry=>entry.date!==date); if(saved) state.moodEntries.push(saved);
       try { await refreshMoods(); } catch (_) { if(current())notify("日记已提交服务，但月度统计暂未更新。", "error"); }
-      if(current())updateMoodDraftStatus(state.moodDraftRevision ? "已提交本次内容，仍有新修改未保存" : "这一天的记录已提交服务");
+      if (current()) {
+        updateMoodDraftStatus(state.moodDraftRevision ? "已提交本次内容，仍有新修改未保存" : "这一天的记录已提交服务");
+        if (!state.moodDraftRevision) document.dispatchEvent(new CustomEvent("daynest:mood-saved"));
+      }
     } catch (error) {
       if(!current())return;
       const message=error.status===409?"服务端也有修改，请打开本机草稿对照；输入内容已保留。":"保存失败，输入内容仍在，请重试";
@@ -826,7 +831,11 @@
       try { await refreshMoods(); } catch (_) { if(current())notify("记录已删除，但统计暂未更新。", "error"); }
       if(current())notify("当天的心情记录已删除，本机草稿仍保留。");
     } catch (error) {
-      if(current())notify(error.status===409?"记录已有更新，未执行删除。请重新读取后核对。":error.message, "error");
+      if (current()) {
+        const message = error.status === 409 ? "记录已有更新，未执行删除。请重新读取后核对。" : error.message;
+        updateMoodDraftStatus(message);
+        notify(message, "error");
+      }
     } finally {
       if(current()){state.moodSaving = false;$("#mood-form").inert = false;button.disabled = !state.moodEntries.some(entry=>entry.date===date);}
     }
@@ -851,9 +860,10 @@
     const filters = state.todoFilters;
     if (filters.priority && todo.priority !== filters.priority) return false;
     if (filters.tag && !(todo.tags || []).some((tag) => tag.toLowerCase() === filters.tag.toLowerCase())) return false;
-    if (!filters.query) return true;
-    const query = filters.query.toLowerCase();
-    return todo.title.toLowerCase().includes(query) || (todo.notes || "").toLowerCase().includes(query) || (todo.tags || []).some((tag) => tag.toLowerCase().includes(query));
+    if (!filters.query.trim()) return true;
+    const words = filters.query.trim().toLowerCase().split(/\s+/);
+    const fields = [todo.title, todo.notes || "", ...(todo.tags || []), ...(todo.steps || []).map(step => step.title)].map(value => value.toLowerCase());
+    return words.every(word => fields.some(field => field.includes(word)));
   }
 
   function todoViewDetails() {
@@ -895,6 +905,7 @@
     const tag = $("#todo-tag-filter");
     if (!tags.includes(state.todoFilters.tag)) state.todoFilters.tag = "";
     if (search.value !== state.todoFilters.query) search.value = state.todoFilters.query;
+    $("#todo-clear-search").hidden = !search.value;
     priority.value = state.todoFilters.priority;
     tag.innerHTML = `<option value="">全部标签</option>${tags.map((value) => `<option value="${escapeHTML(value)}">#${escapeHTML(value)}</option>`).join("")}`;
     tag.value = tags.some((value) => value === state.todoFilters.tag) ? state.todoFilters.tag : "";
@@ -907,7 +918,8 @@
     const container = $("#todo-items");
     if (!items.length) {
       container.className = "todo-items empty-state";
-      container.textContent = state.todoView === "today" ? "今天还没有安排待办。从下面的建议中挑一两件开始吧。" : "这里暂时没有待办事项。";
+      const { query, priority, tag } = state.todoFilters;
+      container.textContent = query.trim() || priority || tag ? "当前清单没有符合条件的待办。" : state.todoView === "today" ? "今天还没有安排待办。从下面的建议中挑一两件开始吧。" : "这里暂时没有待办事项。";
     } else {
       container.className = "todo-items";
       container.innerHTML = items.map(renderTodoItem).join("");
@@ -950,14 +962,18 @@
     $("#vocab-reviewed-count").textContent = overview.reviewed_today ?? 0;
     $("#vocab-accuracy").textContent = overview.reviewed_today ? `${overview.accuracy_today ?? 0}%` : "—";
     $("#vocab-streak").textContent = `${overview.study_streak ?? 0} 天`;
-    $("#vocab-study-book").textContent = currentBook?.name || "开始今日学习";
+    $("#vocab-study-book").textContent = currentBook?.name || "每日学习";
     const blocked = state.vocabularyLoading || state.vocabularyReviewing || Boolean(state.vocabularyInstalling) || state.vocabularyError;
     $("#vocab-queue-progress").textContent = word ? `本批剩余 ${state.vocabularyQueue.length}` : "暂无待学";
     $("#vocab-plan-summary").textContent = currentBook ? `每日最多 ${currentBook.daily_new_limit} 个新词 · 到期旧词优先 · 全书 ${overview.total || 0} 词` : "先安装词书，再开始每日学习。";
-    $("#vocab-status").textContent = state.vocabularyLoading ? "正在加载词书…" : state.vocabularyReviewing ? "正在保存学习反馈…" : state.vocabularyInstalling ? "正在安装词书，请稍候…" : state.vocabularyError ? "学习数据未更新，请点击刷新学习；本页保留上次数据。" : "先回忆，再看释义，最后选择熟悉程度。";
+    $("#vocab-status").textContent = state.vocabularyLoading ? "正在加载词书…" : state.vocabularyReviewing ? "正在保存学习反馈…" : state.vocabularyInstalling ? "正在安装词书，请稍候…" : state.vocabularyError ? "学习数据未更新，请刷新重试。" : "";
     $("#vocab-status").classList.toggle("vocab-error",state.vocabularyError);
     $("#vocab-refresh").disabled = state.vocabularyLoading || state.vocabularyReviewing || Boolean(state.vocabularyInstalling);
     $("#vocab-reveal").disabled = blocked;
+    $("#vocab-open-library").hidden = !currentBook;
+    $("#vocab-open-library").disabled = state.vocabularyLoading || Boolean(state.vocabularyInstalling);
+    $("#vocab-empty-books").hidden = blocked;
+    $("#vocab-empty-books").textContent = currentBook ? "切换词书" : "选择词书";
     $("#vocab-rating-actions").querySelectorAll("button").forEach(button=>{button.disabled=blocked;});
     $$("[data-vocab-mode]").forEach(button=>{button.disabled=blocked;button.setAttribute("aria-pressed",String(button.dataset.vocabMode===state.vocabularyMode));});
     $("#vocab-empty-title").textContent = state.vocabularyLoading ? "正在准备学习…" : state.vocabularyError ? "暂时无法加载学习内容" : !currentBook || !overview.total ? "先选一本有内容的词书" : "当前没有到期待学单词";
@@ -998,6 +1014,7 @@
     }
 
     const words = state.vocabularyWords;
+    $("#vocab-search-clear").hidden = !$("#vocab-search").value;
     const library = $("#vocab-word-list");
     if (!words.length) {
       library.className = "vocab-word-list empty-state";
@@ -1050,6 +1067,7 @@
       state.vocabularyInstalling = "";
       await refreshVocabulary();
       $("#vocab-catalog-drawer").open = false;
+      if (token === state.token && state.vocabularyBookID === result.book.id) window.DaynestMobileUX?.vocabularyBookReady?.();
       notify(`${result.book.name} 已安装，可以开始学习。`);
     } catch(error) { if(token===state.token) notify(error.message,"error"); }
     finally { if(token===state.token){state.vocabularyInstalling="";renderVocabulary();} }
@@ -1076,6 +1094,7 @@
   async function selectVocabularyBook(bookID) {
     if (!bookID || state.vocabularyReviewing || state.vocabularyInstalling) return;
     window.clearTimeout(state.vocabularySearchTimer);
+    const owner = state.token;
     state.vocabularyQueue=[];state.vocabularyWords=[];state.vocabularyOverview=null;state.vocabularyRevealed=false;
     state.vocabularyBookID = bookID;
     try { localStorage.setItem(`studyflow.vocabularyBook.${state.user.id}`, bookID); } catch (_) {}
@@ -1086,7 +1105,9 @@
     $("#vocab-stage-filter").value = "";
     try {
       await refreshVocabulary();
+      if (owner !== state.token || bookID !== state.vocabularyBookID) return;
       renderSelects();
+      window.DaynestMobileUX?.vocabularyBookReady?.();
     } catch (error) {
       notify(error.message, "error");
     }
@@ -1105,6 +1126,14 @@
     utterance.lang = language === "en" ? "en-US" : language;
     utterance.rate = 0.9;
     window.speechSynthesis.speak(utterance);
+  }
+
+  function revealVocabularyCard() {
+    state.vocabularyRevealed = true;
+    renderVocabulary();
+    const definition = $("#vocab-definition");
+    definition.focus({ preventScroll: true });
+    definition.scrollIntoView({ block: "nearest" });
   }
 
   async function reviewVocabularyWord(rating) {
@@ -1129,23 +1158,24 @@
     const stateLabel = $("#focus-state");
     $("#pause-focus").classList.toggle("hidden", !active || paused);
     $("#resume-focus").classList.toggle("hidden", !active || !paused);
-    $("#finish-focus").classList.toggle("hidden", !active);
-    $("#abandon-focus").classList.toggle("hidden", !active);
+    $("#focus-end-open").classList.toggle("hidden", !active);
+    $("#focus-end-open").disabled = updating;
     $("#pause-focus").disabled = updating;
     $("#resume-focus").disabled = updating;
     $("#finish-focus").disabled = updating;
     $("#abandon-focus").disabled = updating;
     $("#start-focus").disabled = Boolean(active) || updating;
     $("#start-focus").classList.toggle("hidden", Boolean(active));
-    $("#start-focus").textContent = state.isStartingFocus ? "正在开启…" : "▶ 开始专注";
-    $("#focus-setup-start").disabled = Boolean(active) || updating;
-    $("#focus-setup-start").classList.toggle("hidden", Boolean(active));
-    $("#focus-setup-start").textContent = state.isStartingFocus ? "正在开启…" : "开始这段专注 ↗";
+    $("#start-focus").textContent = state.isStartingFocus ? "正在开启…" : "开始专注";
+    $("#focus-ready-controls").hidden = Boolean(active);
+    $("#focus-setup-open").hidden = Boolean(active);
+    $("#focus-setup-open").disabled = updating;
+    $("#focus-quiet-toggle").hidden = !active;
+    if (!active && $("#focus-end-dialog").open) $("#focus-end-dialog").close();
     $("#focus-form").setAttribute("aria-busy", String(updating));
     form.querySelectorAll("input,select").forEach((field) => { field.disabled = Boolean(active) || updating; });
     $$("[data-focus-duration]").forEach((button) => { button.disabled = Boolean(active) || updating; });
     $("#focus-quiet-toggle").disabled = !active;
-    $("#focus-quiet-toggle").title = active ? "收起设置与统计，按 Esc 返回完整布局" : "开始专注后可进入简洁模式";
     $("#panel-focus").dataset.focusState = paused ? "paused" : active?.phase === "break" ? "break" : active ? "running" : "idle";
     if (active) {
       $("#focus-minutes").value = active.plannedMinutes;
@@ -1157,8 +1187,7 @@
     const selectedValue = $("#focus-task").value;
     const hasTask = Boolean(active?.taskID || selectedValue);
     $("#focus-clear-task").disabled = Boolean(active) || updating || !hasTask;
-    $("#focus-setup-state").textContent = active ? "本次已锁定" : state.isStartingFocus ? "正在开启" : "自由安排";
-    $("#focus-keyboard-hint").textContent = active ? "时钟获得焦点后，按空格暂停 / 继续" : "可直接开始，也可以先在设置中挑选节奏";
+    $("#focus-keyboard-hint").textContent = active ? "时钟获得焦点后，按空格暂停或继续。" : "";
     renderFocusFeedback();
     renderFocusPlan();
     renderFocusTransitionNotice();
@@ -1166,19 +1195,19 @@
     renderFocusTaskPreview();
     if (!active) {
       renderReadyCountdown();
-      $("#focus-session-step").textContent = "准备开始";
-      stateLabel.textContent = "尚未开始专注";
+      $("#focus-session-step").textContent = "";
+      if (stateLabel.textContent !== "准备专注") stateLabel.textContent = "准备专注";
       stateLabel.className = "focus-state is-idle";
       const selectedTask = state.todos.find(item=>`todo:${item.id}`===selectedValue);
-      $("#focus-description").textContent = selectedTask ? `即将专注：${selectedTask.title}` : "可以关联待办，也可以开始自由专注。";
+      $("#focus-description").textContent = selectedTask?.title || "自由专注";
       return;
     }
     const task = active.todoID ? state.todos.find(item=>item.id===active.todoID) || {title:active.titleSnapshot || "原待办已删除"} : active.taskID || active.planBlockID ? {title:active.titleSnapshot || "原学习安排"} : null;
     $("#focus-session-step").textContent = focusSessionStep(active);
-    stateLabel.textContent = paused ? `${focusPhaseLabel(active.phase)} · 已暂停` : focusPhaseLabel(active.phase);
+    const label = paused ? "已暂停" : active.phase === "break" ? "正在休息" : "正在专注";
+    if (stateLabel.textContent !== label) stateLabel.textContent = label;
     stateLabel.className = `focus-state ${paused ? "is-paused" : active.phase === "break" ? "is-break" : "is-running"}`;
-    const taskDescription = task ? `当前任务：${task.title}` : "正在进行一段不关联任务的专注时间。";
-    $("#focus-description").textContent = active.phase === "break" ? "休息 5 分钟，放松一下再继续。" : taskDescription;
+    $("#focus-description").textContent = task?.title || "自由专注";
     updateFocusClock();
   }
 
@@ -1188,7 +1217,6 @@
     const display = formatDuration(first.seconds);
     if ($("#focus-clock").textContent !== display) $("#focus-clock").textContent = display;
     $("#focus-timer").style.setProperty("--progress", "0%");
-    renderFocusTicks(0);
     renderFocusEndTime();
   }
 
@@ -1208,13 +1236,11 @@
 
   function renderFocusEndTime() {
     const active = state.focus;
-    const label = $("#focus-end-label"), output = $("#focus-end-time");
-    let text, end = null;
+    const output = $("#focus-end-time");
+    let text;
     if (active?.status === "paused") {
-      label.textContent = "预计结束（本机时间）";
-      text = "继续后更新";
+      text = "计时已暂停";
     } else if (active?.transitionError) {
-      label.textContent = "预计结束（本机时间）";
       text = "等待同步";
     } else {
       const minutes = active?.plannedMinutes ?? clampPlannedMinutes($("#focus-minutes").value);
@@ -1224,13 +1250,12 @@
       // Running sessions use the precise phase deadline, so the estimate doesn't jump a minute every tick.
       const phaseEnd = active ? new Date(active.phaseStartedAt).getTime() + active.phaseRemainingSeconds * 1000 : 0;
       const total = active && Number.isFinite(phaseEnd) ? Math.max(Date.now(), phaseEnd) + segments.slice(index + 1).reduce((sum, s) => sum + s.seconds, 0) * 1000 : Date.now() + remaining * 1000;
-      end = new Date(total);
+      const end = new Date(total);
       const now = new Date(Date.now());
-      text = (end.toDateString() !== now.toDateString() ? "明天 " : "") + end.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
-      label.textContent = active ? "预计结束（本机时间）" : "现在开始，预计结束";
+      const clock = end.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+      text = `预计 ${end.toDateString() !== now.toDateString() ? "明天 " : ""}${clock} 结束`;
     }
     if (output.textContent !== text) output.textContent = text;
-    output.setAttribute("datetime", end ? end.toISOString() : "");
   }
 
   function adjustFocusDuration(delta) {
@@ -1267,9 +1292,10 @@
     const segments = focusPlanSegments(minutes, breakEnabled, active?.breakMinutes ?? 5);
     const current = active ? segments.findIndex((segment) => segment.phase === active.phase) : -1;
     const duration = (seconds) => `${Math.floor(seconds / 60)} 分${seconds % 60 ? ` ${seconds % 60} 秒` : "钟"}`;
-    $("#focus-phase-track").innerHTML = segments.map((segment, index) => `<li class="${index === current ? "is-current" : current > index ? "is-done" : ""}" ${index === current ? 'aria-current="step"' : ""}><strong>${segment.label}</strong><span>${duration(segment.seconds)}${index === current && active?.status === "paused" ? " · 已暂停" : ""}</span></li>`).join("");
-    $("#focus-plan-summary").textContent = `${minutes} 分钟专注${breakEnabled ? ` + ${segments[1].seconds / 60} 分钟休息` : " · 不间断时段"}`;
-    $("#focus-setup-hint").textContent = active ? "本次设置已锁定，结束后可安排下一次专注。" : "调整好节奏，在时钟下点击开始。";
+    const track = $("#focus-phase-track");
+    track.hidden = !breakEnabled;
+    track.innerHTML = breakEnabled ? segments.map((segment, index) => `<li class="${index === current ? "is-current" : current > index ? "is-done" : ""}" ${index === current ? 'aria-current="step"' : ""}><strong>${segment.label}</strong><span>${duration(segment.seconds)}${index === current && active?.status === "paused" ? " · 已暂停" : ""}</span></li>`).join("") : "";
+    $("#focus-plan-summary").textContent = `${minutes} 分钟专注${breakEnabled ? ` + ${segments[1].seconds / 60} 分钟休息` : ""}`;
     $$("[data-focus-duration]").forEach((button) => button.setAttribute("aria-pressed", String(Number(button.dataset.focusDuration) === minutes)));
     const locked = Boolean(active || state.isStartingFocus || state.isUpdatingFocus || state.isFinishingFocus);
     $("#focus-duration-less").disabled = locked || minutes <= 1;
@@ -1284,7 +1310,7 @@
     panel.classList.toggle("is-quiet", quiet);
     const button = $("#focus-quiet-toggle");
     button.setAttribute("aria-pressed", String(quiet));
-    button.textContent = quiet ? "退出简洁 · Esc" : "简洁模式";
+    $("#focus-quiet-label").textContent = quiet ? "退出简洁" : "简洁模式";
     if (wasQuiet && !quiet && state.currentView === "focus") {
       (state.focus ? button : $("#start-focus")).focus();
     }
@@ -1295,6 +1321,31 @@
     $("#focus-transition-notice").classList.toggle("hidden", !message);
     $("#focus-transition-message").textContent = message ? `阶段已到时，尚未成功同步：${message}` : "";
     $("#focus-retry-transition").disabled = state.isUpdatingFocus || state.isFinishingFocus;
+  }
+
+  function closeFocusDialogs() {
+    $$("dialog[data-focus-dialog][open]").forEach(dialog => dialog.close());
+  }
+
+  function bindFocusDialogs() {
+    for (const name of ["setup", "sound", "progress", "end"]) {
+      const dialog = $(`#focus-${name}-dialog`);
+      $(`#focus-${name}-open`).addEventListener("click", () => {
+        if (!dialog.open) dialog.showModal();
+      });
+      dialog.querySelectorAll("[data-focus-close]").forEach(button => button.addEventListener("click", () => dialog.close()));
+    }
+    const settings = $("#focus-setup-dialog");
+    $("#focus-setup-done").addEventListener("click", () => {
+      if ($("#focus-form").reportValidity()) settings.close();
+    });
+    settings.addEventListener("close", () => {
+      if (state.focus) return;
+      $("#focus-minutes").value = clampPlannedMinutes($("#focus-minutes").value || 25);
+      renderReadyCountdown();
+      renderFocusPlan();
+    });
+    document.addEventListener("daynest:account-leaving", closeFocusDialogs);
   }
 
   async function retryFocusTransition() {
@@ -1336,7 +1387,6 @@
     const display = formatDuration(remainingSeconds);
     if ($("#focus-clock").textContent !== display) $("#focus-clock").textContent = display;
     $("#focus-timer").style.setProperty("--progress", `${progress}%`);
-    renderFocusTicks(progress);
     renderFocusEndTime();
     if (remainingSeconds === 0 && state.focus.status === "running" && !state.isFinishingFocus && !state.isUpdatingFocus && !state.focus.autoFinishAttempted) {
       state.focus.autoFinishAttempted = true;
@@ -1363,27 +1413,9 @@
     return total;
   }
 
-  function focusPhaseLabel(phase) {
-    return ({ focus: "正在专注", focus_first: "第一段专注", break: "休息时间", focus_second: "第二段专注" }[phase] || "专注会话");
-  }
-
   function focusSessionStep(focus) {
-    if (!focus.breakEnabled) return "完整专注时段";
+    if (!focus.breakEnabled) return "";
     return ({ focus_first: "专注 1 / 2", break: "中场休息", focus_second: "专注 2 / 2" }[focus.phase] || "专注时段");
-  }
-
-  function renderFocusTicks(progress) {
-    const container = $(".focus-timer-ticks");
-    if (!container) return;
-    const tickCount = 24;
-    if (container.childElementCount !== tickCount) {
-      container.innerHTML = Array.from({ length: tickCount }, (_, index) => `<span class="focus-tick ${index % 4 === 0 ? "is-major" : ""}" data-focus-tick style="--tick-index:${index}"></span>`).join("");
-    }
-    const completed = Math.floor((Math.max(0, Math.min(100, progress)) / 100) * tickCount);
-    container.querySelectorAll("[data-focus-tick]").forEach((tick, index) => {
-      tick.classList.toggle("is-complete", index < completed);
-      tick.classList.toggle("is-current", progress > 0 && index === completed && completed < tickCount);
-    });
   }
 
   function renderFocusProgress() {
@@ -1394,12 +1426,10 @@
     const progress = Math.min(100, Math.round((today / goal) * 100));
     $("#focus-today-minutes").textContent = today;
     $("#focus-week-minutes").textContent = week;
-    $("#focus-daily-ring").style.setProperty("--daily-progress", `${progress}%`);
+    $("#focus-daily-ring").value = progress;
     $("#focus-daily-goal-value").textContent = goal % 60 === 0 ? goal / 60 : goal;
     $("#focus-daily-goal-unit").textContent = goal % 60 === 0 ? "小时" : "分钟";
-    $("#focus-progress-caption").textContent = today > 0
-      ? `今日已完成 ${today} 分钟，达成每日目标的 ${progress}%。`
-      : `每日目标 ${goal} 分钟，先开始一个小节奏。`;
+    $("#focus-progress-caption").textContent = `已达成今日目标的 ${progress}%`;
     const goalForm = $("#daily-goal-form");
     if (goalForm.classList.contains("hidden")) $("#daily-goal-minutes").value = goal;
   }
@@ -1505,6 +1535,12 @@
       state.todoView=todo.status==="completed"?"completed":"all";state.todoFilters={query:todo.title,priority:"",tag:""};
       state.todos=[todo,...state.todos.filter(item=>item.id!==todo.id)];renderTodos();
     });
+    document.addEventListener("daynest:open-search-mood", event => {
+      const date = event.detail?.date;
+      if (!state.user || typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+      selectMoodMonth(date.slice(0, 7), date);
+      if (state.moodSelectedDate === date) document.dispatchEvent(new CustomEvent("daynest:mood-date-selected"));
+    });
     window.DaynestUI?.registerGuard?.('main', () => savingForms.size || state.moodDraftRevision || state.moodSaving || state.isStartingFocus || state.isUpdatingFocus || state.isFinishingFocus);
     $("#app-sync-retry").addEventListener("click", () => refresh().catch(error => setSyncStatus(error.message,false,true)));
     window.addEventListener("offline", () => { if(state.user) setSyncStatus("网络已断开。页面内容可能不是最新；当前不支持离线保存。",false,true); });
@@ -1554,14 +1590,21 @@
       const vocabularyCatalog = event.target.closest("[data-vocab-catalog]");
       if (vocabularyCatalog) await importVocabularyCatalog(vocabularyCatalog.dataset.vocabCatalog, vocabularyCatalog);
       const vocabularyMode = event.target.closest("[data-vocab-mode]");
-      if (vocabularyMode && !vocabularyMode.disabled) {
+      if (vocabularyMode && !vocabularyMode.disabled && vocabularyMode.dataset.vocabMode !== state.vocabularyMode) {
         state.vocabularyMode = vocabularyMode.dataset.vocabMode;
         state.vocabularyRevealed = false;
         renderVocabulary();
-        if (state.vocabularyMode === "spelling") $("#vocab-spelling-input").focus();
+        if (state.vocabularyMode === "spelling" && !document.body.classList.contains("mobile-product")) $("#vocab-spelling-input").focus();
       }
       const vocabularyRating = event.target.closest("[data-vocab-rating]");
-      if (vocabularyRating) await reviewVocabularyWord(Number(vocabularyRating.dataset.vocabRating));
+      if (vocabularyRating) {
+        const reviewed = currentVocabularyWord()?.id;
+        await reviewVocabularyWord(Number(vocabularyRating.dataset.vocabRating));
+        if (state.currentView === "vocabulary" && !state.vocabularyError && currentVocabularyWord()?.id !== reviewed) {
+          const location = !currentVocabularyWord() ? "#vocab-empty-books" : state.vocabularyMode === "spelling" ? "#vocab-spelling-definition" : "#vocab-term";
+          $(location).focus();
+        }
+      }
       const focusTaskButton = event.target.closest("[data-focus-task-select]");
       if (focusTaskButton && !state.focus && !state.isStartingFocus) {
         $("#focus-task").value = focusTaskButton.dataset.focusTaskSelect;
@@ -1593,17 +1636,24 @@
       if (state.currentView !== "vocabulary" || event.isComposing || event.repeat || state.vocabularyLoading || state.vocabularyReviewing || state.vocabularyError || event.target.closest?.("input, textarea, select, button") || document.querySelector("dialog[open]")) return;
       if (event.key === " " && state.vocabularyMode === "flashcard" && currentVocabularyWord() && !state.vocabularyRevealed) {
         event.preventDefault();
-        state.vocabularyRevealed = true;
-        renderVocabulary();
+        revealVocabularyCard();
       }
       if (/^[1-4]$/.test(event.key) && state.vocabularyRevealed) {
         event.preventDefault();
         reviewVocabularyWord(Number(event.key));
       }
     });
-    $("#todo-search").addEventListener("input", () => {
-      state.todoFilters.query = $("#todo-search").value.trim();
-      renderTodos();
+    const todoSearch = $("#todo-search");
+    const filterTodos = event => {
+      state.todoFilters.query = todoSearch.value;
+      if (!event?.isComposing) renderTodos();
+    };
+    todoSearch.addEventListener("input", filterTodos);
+    todoSearch.addEventListener("compositionend", filterTodos);
+    $("#todo-clear-search").addEventListener("click", () => {
+      todoSearch.value = "";
+      todoSearch.focus();
+      filterTodos();
     });
     $("#todo-priority-filter").addEventListener("change", () => {
       state.todoFilters.priority = $("#todo-priority-filter").value;
@@ -1613,13 +1663,32 @@
       state.todoFilters.tag = $("#todo-tag-filter").value;
       renderTodos();
     });
-    $("#vocab-open-catalog").addEventListener("click",()=>{const drawer=$("#vocab-catalog-drawer");drawer.open=true;drawer.scrollIntoView({block:"start",behavior:"auto"});drawer.querySelector("summary").focus();});
+    const openVocabularyBooks = () => {
+      const drawer = $("#vocab-catalog-drawer");
+      if (!state.vocabularyOverview?.total) drawer.open = true;
+      if (window.DaynestMobileUX?.openVocabularyBooks?.()) return;
+      drawer.open = true;
+      drawer.querySelector("summary").focus();
+    };
+    $("#vocab-open-catalog").addEventListener("click", openVocabularyBooks);
+    $("#vocab-empty-books").addEventListener("click", openVocabularyBooks);
     $("#vocab-refresh").addEventListener("click",()=> (state.vocabularyBookID && state.vocabularyCatalogs.length ? refreshVocabulary() : refresh()).catch(error=>notify(error.message,"error")));
-    $("#vocab-search").addEventListener("input", () => {
-      state.vocabularySearch = $("#vocab-search").value.trim();
+    const vocabularySearch = $("#vocab-search");
+    const filterVocabulary = event => {
+      $("#vocab-search-clear").hidden = !vocabularySearch.value;
+      if (event?.isComposing) return;
+      state.vocabularySearch = vocabularySearch.value.trim();
       state.vocabularyPage = 1;
+      vocabularyLibraryVersion++;
       window.clearTimeout(state.vocabularySearchTimer);
       state.vocabularySearchTimer = window.setTimeout(() => refreshVocabulary({libraryOnly:true}).catch((error) => notify(error.message, "error")), 260);
+    };
+    vocabularySearch.addEventListener("input", filterVocabulary);
+    vocabularySearch.addEventListener("compositionend", filterVocabulary);
+    $("#vocab-search-clear").addEventListener("click", () => {
+      vocabularySearch.value = "";
+      vocabularySearch.focus();
+      filterVocabulary();
     });
     $("#vocab-stage-filter").addEventListener("change", () => {
       state.vocabularyStage = $("#vocab-stage-filter").value;
@@ -1628,10 +1697,7 @@
     });
     $("#vocab-page-prev").addEventListener("click", () => { if (state.vocabularyPage > 1) { state.vocabularyPage--; refreshVocabulary({libraryOnly:true}).catch((error) => notify(error.message, "error")); } });
     $("#vocab-page-next").addEventListener("click", () => { if (state.vocabularyPage < Number(state.vocabularyMeta.total_pages || 1)) { state.vocabularyPage++; refreshVocabulary({libraryOnly:true}).catch((error) => notify(error.message, "error")); } });
-    $("#vocab-reveal").addEventListener("click", () => {
-      state.vocabularyRevealed = true;
-      renderVocabulary();
-    });
+    $("#vocab-reveal").addEventListener("click", revealVocabularyCard);
     $("#vocab-speak").addEventListener("click", speakVocabularyWord);
     $("#vocab-spelling-mode").addEventListener("submit", (event) => {
       event.preventDefault();
@@ -1640,11 +1706,10 @@
       const expected = word.term.trim().toLocaleLowerCase();
       const actual = $("#vocab-spelling-input").value.trim().toLocaleLowerCase();
       const correct = actual === expected;
-      state.vocabularyRevealed = true;
-      renderVocabulary();
       const result = $("#vocab-spelling-result");
       result.textContent = correct ? "拼写正确！请根据回忆难度选择下方反馈。" : `正确拼写：${word.term}`;
       result.className = `vocab-spelling-result ${correct ? "correct" : "incorrect"}`;
+      revealVocabularyCard();
     });
     $$("[data-focus-duration]").forEach((button) => button.addEventListener("click", () => {
       if (state.focus || state.isStartingFocus) return;
@@ -1767,12 +1832,26 @@
 
     $("#todo-list-form").addEventListener("submit", (event) => submitForm(event, () => api("/api/v1/todo-lists", { method: "POST", body: JSON.stringify({ name: $("#todo-list-name").value, color: $("#todo-list-color").value }) }), "分类已创建。"));
     $("#todo-form").addEventListener("submit", (event) => submitForm(event, () => api("/api/v1/todos", { method: "POST", body: JSON.stringify({ list_id: $("#todo-list").value, title: $("#todo-title").value, notes: $("#todo-notes").value, priority: $("#todo-priority").value, due_at: toISO($("#todo-due").value), my_day_date: $("#todo-my-day").checked ? localDateKey(new Date()) : "", repeat_rule: $("#todo-repeat").value, tags: $("#todo-tags").value.split(",").map((tag) => tag.trim()).filter(Boolean), steps: $("#todo-steps").value.split("\n").map((step) => step.trim()).filter(Boolean) }) }), "待办已加入清单。"));
-    $("#focus-form").addEventListener("submit", startFocus);
+    bindFocusDialogs();
+    $("#focus-form").addEventListener("submit", event => {
+      if ($("#focus-setup-dialog").open) {
+        event.preventDefault();
+        $("#focus-setup-done").click();
+        return;
+      }
+      startFocus(event);
+    });
     $("#pause-focus").addEventListener("click", pauseFocus);
     $("#resume-focus").addEventListener("click", resumeFocus);
-    $("#finish-focus").addEventListener("click", () => finishFocus(false));
+    $("#finish-focus").addEventListener("click", () => {
+      $("#focus-end-dialog").close();
+      finishFocus(false);
+    });
     $("#abandon-focus").addEventListener("click", () => {
-      if (state.focus && !state.isUpdatingFocus && !state.isFinishingFocus && window.confirm("确定放弃本次专注？本次不会计入已完成专注。若想保留投入时间，请选择「完成并记录」。")) finishFocus(true);
+      if (state.focus && !state.isUpdatingFocus && !state.isFinishingFocus && window.confirm("确定放弃本次专注？已专注的时间将不计入统计。")) {
+        $("#focus-end-dialog").close();
+        finishFocus(true);
+      }
     });
   }
 
@@ -1826,7 +1905,6 @@
       state.focus = { id: session.id, completeTask: false };
       syncActiveFocus(session);
       renderFocus();
-      notify(breakEnabled ? "倒计时已开始：前半段专注后将自动休息 5 分钟。" : `${session.planned_minutes} 分钟倒计时已开始，享受这一段不被打扰的时间。`);
     } catch (error) {
       setFocusFeedback(`未能确认开启：${error.message}。请核对连接，必要时刷新以恢复已开启的会话。`, true);
       notify(error.message, "error");
@@ -1838,11 +1916,11 @@
   }
 
   async function pauseFocus() {
-    await updateFocusSession("pause", "已暂停，时间不会继续流逝。");
+    await updateFocusSession("pause");
   }
 
   async function resumeFocus() {
-    await updateFocusSession("resume", "已继续倒计时。");
+    await updateFocusSession("resume");
   }
 
   async function advanceFocus(automatic = false) {
@@ -1866,7 +1944,7 @@
     }
   }
 
-  async function updateFocusSession(action, message) {
+  async function updateFocusSession(action) {
     if (!state.focus || state.isUpdatingFocus || state.isFinishingFocus) return;
     const previousControl = document.activeElement;
     setFocusFeedback();
@@ -1876,7 +1954,6 @@
       const session = await api(`/api/v1/focus-sessions/${state.focus.id}/${action}`, { method: "POST" });
       syncActiveFocus(session);
       renderFocus();
-      notify(message);
     } catch (error) {
       setFocusFeedback(`未能确认${action === "pause" ? "暂停" : "继续"}：${error.message}。请刷新核对当前状态。`, true);
       notify(error.message, "error");

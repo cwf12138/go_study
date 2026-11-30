@@ -60,6 +60,11 @@
 .calendar-tools-dialog label{display:grid;gap:10px;margin-bottom:20px;font-size:15px}
 #panel-calendar .calendar-tools-dialog input,#panel-calendar .calendar-tools-dialog select{font-size:16px;min-height:46px;background:var(--paper);color:var(--ink);border-color:var(--studio-rule)}
 .calendar-tools-dialog p{font-size:14px;line-height:1.8;color:var(--muted)}
+.calendar-search-row{display:flex;align-items:center;gap:8px}
+.calendar-search-row input{flex:1;min-width:0}
+.calendar-search-row button{flex:none}
+#calendar-search::-webkit-search-cancel-button{display:none}
+#calendar-search-status:empty{display:none}
 .calendar-tools-dialog footer{display:flex;gap:12px;justify-content:space-between;margin-top:24px}
 #panel-calendar .calendar-tools-dialog button{min-height:44px;font-size:14px}
 #panel-calendar .calendar-toolbar-actions{flex-wrap:wrap;gap:12px}

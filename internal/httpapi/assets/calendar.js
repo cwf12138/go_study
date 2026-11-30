@@ -100,13 +100,14 @@
     };
     $("#calendar-title").textContent = titles[state.view];
     $("#calendar-jump").value = state.selected;
-    $("#calendar-search-open").dataset.filtered = String(Boolean(state.query));
-    $("#calendar-filter-open").dataset.filtered = String(state.source !== "all");
-    $("#calendar-search-open").setAttribute("aria-label", state.query ? "搜索日程，已有搜索条件" : "搜索日程");
-    $("#calendar-filter-open").setAttribute("aria-label", state.source !== "all" ? "筛选与日期跳转，已有来源筛选" : "筛选与日期跳转");
+    const filtered = Boolean(state.query) || state.source !== "all";
+    $("#calendar-filter-open").dataset.filtered = String(filtered);
+    $("#calendar-filter-open").setAttribute("aria-label", filtered ? "搜索、筛选与日期跳转，已有筛选条件" : "搜索、筛选与日期跳转");
+    $("#calendar-clear-search").hidden = !$("#calendar-search").value;
     const count = [...itemsByDate().values()].reduce((n, items) => n + items.length, 0);
-    $("#calendar-view-status").textContent = (state.query || state.source !== 'all' ? '筛选后 · ' : '') + '当前日期范围 ' + count + ' 项安排 · 选择日期查看详情';
+    $("#calendar-view-status").textContent = `${filtered ? "筛选后" : "当前范围"} · ${count} 项安排`;
     if (state.loading && !state.overview) $("#calendar-view-status").textContent = "正在同步日程…";
+    $("#calendar-search-status").textContent = filtered ? (state.loading && !state.overview ? "正在同步日程…" : `当前范围内有 ${count} 项符合条件`) : "";
     document.querySelectorAll("[data-calendar-view]").forEach(button => {
       button.setAttribute('role', 'tab');
       button.setAttribute('aria-selected', String(button.dataset.calendarView === state.view));
@@ -434,20 +435,22 @@
     document.addEventListener('daynest:focus-changed',fitnessChanged);
     document.addEventListener('daynest:actions-changed',fitnessChanged);
     document.addEventListener('daynest:calendar-events-changed',fitnessChanged);
-    window.addEventListener('daynest:calendar-date',event=>{const day=event.detail?.date;if(!token()||typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<'2000-01-01'||day>'2100-12-31'||dateKey(fromDateKey(day))!==day)return;state.selected=day;state.anchor=fromDateKey(day);if($('#panel-calendar').classList.contains('active'))loadCalendar();});
+    window.addEventListener('daynest:calendar-date',event=>{const day=event.detail?.date;if(!token()||typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<'2000-01-01'||day>'2100-12-31'||dateKey(fromDateKey(day))!==day)return;
+      if(event.detail.reveal){
+        state.query = ""; state.source = "all";
+        $("#calendar-search").value = ""; $("#calendar-source").value = "all";
+      }
+      state.selected=day;state.anchor=fromDateKey(day);if($('#panel-calendar').classList.contains('active'))loadCalendar();
+    });
     const tools = $("#calendar-tools-dialog");
     let toolsTrigger = null;
-    function openTools(mode) {
-      toolsTrigger = $("#calendar-" + mode + "-open");
-      $("#calendar-tools-title").textContent = mode === "search" ? "搜索日程" : "筛选与日期跳转";
-      $("#calendar-search-fields").classList.toggle("hidden", mode !== "search");
-      $("#calendar-filter-fields").classList.toggle("hidden", mode !== "filter");
+    function openTools(trigger, field) {
+      toolsTrigger = $(trigger);
       tools.showModal();
-      $(mode === "search" ? "#calendar-search" : "#calendar-source").focus();
+      $(field).focus();
     }
-    $("#calendar-search-open").addEventListener("click", () => openTools("search"));
-    $("#calendar-filter-open").addEventListener("click", () => openTools("filter"));
-    $("#calendar-date-open").addEventListener("click", () => { openTools("filter"); toolsTrigger = $("#calendar-date-open"); $("#calendar-jump").focus(); });
+    $("#calendar-filter-open").addEventListener("click", () => openTools("#calendar-filter-open", "#calendar-tools-close"));
+    $("#calendar-date-open").addEventListener("click", () => openTools("#calendar-date-open", "#calendar-jump"));
     ["close", "done"].forEach(id => $("#calendar-tools-" + id).addEventListener("click", () => tools.close()));
     tools.addEventListener("close", () => toolsTrigger?.focus());
     tools.addEventListener('click', event => {
@@ -465,7 +468,13 @@
       state.source = $("#calendar-source").value || "all";
       renderCalendar(); renderAgenda();
     };
-    $("#calendar-search").addEventListener("input", filter);
+    $("#calendar-search").addEventListener("input", event => { if (!event?.isComposing) filter(); });
+    $("#calendar-search").addEventListener("compositionend", filter);
+    $("#calendar-clear-search").addEventListener("click", () => {
+      $("#calendar-search").value = "";
+      $("#calendar-search").focus();
+      filter();
+    });
     $("#calendar-source").addEventListener("change", filter);
     $("#calendar-reset-filters").addEventListener("click", () => {
       $("#calendar-search").value = ""; $("#calendar-source").value = "all"; filter();

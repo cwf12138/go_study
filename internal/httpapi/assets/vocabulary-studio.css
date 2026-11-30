@@ -10,3 +10,14 @@
 @media(max-width:1000px){#panel-vocabulary .vocab-workspace{grid-template-columns:210px minmax(0,1fr)}#panel-vocabulary .vocab-study-card{padding:22px}#panel-vocabulary .vocab-books-card{padding:16px}#panel-vocabulary .vocab-book-button{display:block}#panel-vocabulary .vocab-book-button b{display:block;margin-top:6px}}
 @media(max-width:720px){#panel-vocabulary .vocab-studio-hero{align-items:flex-start;flex-direction:column;gap:16px}#panel-vocabulary .vocab-workspace{grid-template-columns:1fr}#panel-vocabulary .vocab-books{display:flex;overflow:auto;max-height:none;margin-bottom:8px}#panel-vocabulary .vocab-book-button{flex:0 0 180px}#panel-vocabulary .vocab-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#panel-vocabulary .vocab-stat-grid article{padding:16px}#panel-vocabulary .vocab-rating-actions{grid-template-columns:1fr 1fr}#panel-vocabulary .vocab-catalogs{grid-template-columns:1fr}.vocab-drawer>summary span{display:block;margin:6px 0 0}#panel-vocabulary .vocab-library-head input{width:100%}#panel-vocabulary .vocab-word-row{flex-direction:column;align-items:flex-start}.vocab-status-bar button{flex-shrink:0}}
 @media(prefers-reduced-motion:reduce){#panel-vocabulary *{scroll-behavior:auto;transition:none}}
+
+#panel-vocabulary .vocab-study-tools { display: none; }
+#panel-vocabulary [hidden] { display: none !important; }
+#panel-vocabulary .vocab-library-search { position: relative; min-width: 0; }
+#vocab-search::-webkit-search-cancel-button { display: none; }
+#panel-vocabulary .vocab-library-search:has(#vocab-search-clear:not([hidden])) input { padding-inline-end: 44px; }
+#vocab-search-clear {
+  position: absolute; inset: 0 1px 0 auto; width: 44px; padding: 0; border: 0; border-radius: 9px;
+  color: var(--muted); background: transparent; font-size: 22px;
+}
+#panel-vocabulary #vocab-empty-books { min-height: 44px; margin-top: 14px; }

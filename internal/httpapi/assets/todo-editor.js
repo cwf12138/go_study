@@ -243,6 +243,10 @@
   });
   banner.addEventListener('click', () => { const next = [...pending.values()].find(p => H.current(p.context) && p.state !== 'sending'); if (next) open(next.todo.id, next); });
   document.addEventListener('click', event => { const button = event.target.closest('[data-todo-edit]'); if (button) open(button.dataset.todoEdit); });
+  document.addEventListener('daynest:open-search-todo', event => {
+    const id = event.detail?.id;
+    if (typeof id === 'string' && id && !dialog.open) open(id);
+  });
   document.addEventListener('daynest:account-leaving', () => { clear(); pending.clear(); updateBanner(); });
   document.addEventListener('daynest:account-ready', () => { if (owner && !current()) clear(); for (const [id, p] of pending) if (!H.current(p.context)) pending.delete(id); updateBanner(); });
   document.addEventListener('daynest:auth-expired', () => { if (editor) status('登录已过期，当前文字仍在；可先导出，再重新登录。'); });

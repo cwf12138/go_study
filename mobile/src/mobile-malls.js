@@ -75,7 +75,7 @@ export function installMobileMalls(maps) {
         </form>
         <p class="mall-status" data-mall-status role="status" aria-live="polite"></p>
         <div class="mall-list-header">
-          <label><span class="product-sr-only">搜索商场</span><input type="search" data-mall-search placeholder="搜商场、城市或备注" maxlength="140"></label>
+          <label><span class="product-sr-only">搜索商场足迹</span><input type="search" data-mall-search placeholder="商场、城市或备注" maxlength="140" enterkeyhint="done" autocapitalize="none" spellcheck="false"></label>
           <label><span class="product-sr-only">商场排序</span><select data-mall-sort><option value="recent">最近到访</option><option value="visits">到访次数</option><option value="rating">平均评分</option></select></label>
         </div>
         <button type="button" class="quiet mall-photo-filter" data-mall-photo-filter aria-pressed="false">只看有照片</button>

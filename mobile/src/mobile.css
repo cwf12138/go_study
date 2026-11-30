@@ -83,10 +83,6 @@ body.daynest-native{padding-top:env(safe-area-inset-top);padding-bottom:env(safe
   .daynest-native #panel-bookmarks :is(.bookmark-layout,.bookmark-sidebar,.bookmark-main){min-width:0;max-width:100%}
   .daynest-native #panel-bookmarks :is(#bookmark-views,#bookmark-folders){min-width:0;max-width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px}
   .daynest-native #panel-bookmarks .bookmark-toolbar>*{min-width:0}
-  .daynest-native #panel-focus .focus-timer{max-width:270px;overflow:hidden}
-  .daynest-native #panel-focus .focus-clock-stage{padding:18px 8px;min-width:0}
-  .daynest-native #panel-focus .focus-timer-inner{inset:36px}
-  .daynest-native #panel-focus .focus-session-card{padding:16px;min-width:0}
   .daynest-native #panel-calendar .calendar-nav-actions{gap:6px}
   .daynest-native #panel-calendar .calendar-month-grid{min-height:0;grid-template-rows:repeat(6,54px)}
   .daynest-native .calendar-day-cell{padding:5px 3px}
