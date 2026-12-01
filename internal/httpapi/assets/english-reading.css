@@ -115,3 +115,33 @@ html[data-theme=dark] #panel-english .english-library-status{background:#3c3021;
 @media (prefers-reduced-motion: reduce) {
   .english-mode-picker button { transition: none; }
 }
+#panel-english [hidden] { display: none !important; }
+#panel-english .english-browse { display: grid; gap: 12px; }
+#panel-english .english-browse.hidden { display: none; }
+#panel-english .english-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
+#panel-english .english-filters { display: contents; }
+#panel-english .english-filters summary {
+  position: relative; grid-column: 2; align-self: start; display: grid; place-items: center;
+  min-height: 44px; min-width: 66px; padding: 0 10px; border: 1px solid var(--reading-border);
+  border-radius: 10px; color: var(--reading-accent); background: var(--reading-paper); font-weight: 650; cursor: pointer;
+}
+#panel-english .english-filters summary::-webkit-details-marker { display: none; }
+#panel-english .english-filters[data-filtered=true] summary::after {
+  content: ''; position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+}
+#panel-english .english-filter-fields { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+#panel-english .english-filters:not([open]) .english-filter-fields { display: none; }
+#panel-english .english-filter-fields :is(button,select) { min-height: 44px; }
+#panel-english .english-search { min-width: 0; grid-column: 1; }
+#panel-english .english-search input { min-width: 0; min-height: 44px; }
+#panel-english .english-search:has(button:not([hidden])) input { padding-inline-end: 42px; }
+#english-search::-webkit-search-cancel-button { display: none; }
+#english-search-clear {
+  position: absolute; inset: 0 1px 0 auto; width: 42px; padding: 0; border: 0; border-radius: 9px;
+  color: var(--reading-muted); background: transparent; font-size: 21px;
+}
+#panel-english #english-result-count { margin: 0; color: var(--reading-muted); font-size: 13px; }
+#panel-english :is(#english-result-count,.english-feed-status,#english-article-grid):empty { display: none; }
+#panel-english .english-library-toolbar { display: flex; align-items: center; gap: 12px; margin-block: 8px 12px; color: var(--reading-muted); }
+#panel-english .english-library-toolbar select { min-height: 44px; width: auto; }
+#panel-english .english-empty button { display: block; margin: 10px auto 0; min-height: 44px; }

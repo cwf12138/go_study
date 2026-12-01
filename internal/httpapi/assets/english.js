@@ -5,6 +5,7 @@
   let lastAttempt = 0;
 
   const state = { feed: null, articles: [], practice: [], practiceLoading: false, mode: "news", library: [], overview: {}, books: [], selected: null, words: [], initialized: false, loading: false, query: "", category: "", level: "", token: "" };
+  let feedScroll = 0;
   const $ = (selector) => document.querySelector(selector);
   const escapeHTML = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
 
@@ -63,6 +64,8 @@
     loadVersion++; state.loading = false;
     setRefreshBusy(false);
     state.token = token; state.feed = null; state.articles = []; state.practice = []; state.practiceLoading = false; state.library = []; state.overview = {}; state.books = []; state.selected = null; state.words = []; state.initialized = false;
+    $("#english-library-filter").value = "";
+    renderLibrary();
     return token;
   }
 
@@ -80,19 +83,30 @@
   function renderFeed() {
     const articles = filteredArticles();
     const featured = $("#english-featured"); const grid = $("#english-article-grid");
+    const filtered = Boolean(state.query || state.category || state.level);
+    const count = $("#english-result-count");
+    $("#english-search-clear").hidden = !$("#english-search").value;
+    $(".english-filters").setAttribute("data-filtered", String(filtered));
+    count.textContent = "";
+    featured.hidden = false;
     if (state.mode === "practice" && !state.practice.length) {
       featured.innerHTML = state.practiceLoading ? '<div class="english-loading">正在打开练习库…</div>' : '<div class="english-loading">练习库暂未加载。<button class="quiet" type="button" data-english-practice-retry>重试</button></div>';
-      grid.replaceChildren();
+      grid.innerHTML = "";
       return;
     }
+    count.textContent = `${articles.length} 篇文章`;
+    featured.hidden = filtered || !articles.length;
     if (!articles.length) {
-      featured.innerHTML = '<div class="english-loading">没有符合当前筛选条件的内容。</div>';
-      grid.innerHTML = '<div class="english-empty">换一个主题、难度或搜索词试试。</div>';
+      grid.innerHTML = filtered ? '<div class="english-empty">没有符合条件的文章。<button class="quiet" type="button" data-english-clear-filters>清除筛选</button></div>' : '<div class="english-empty">暂无可读文章。</div>';
+      return;
+    }
+    if (filtered) {
+      grid.innerHTML = articles.map(articleCard).join("");
       return;
     }
     const lead = articles[0];
-    featured.innerHTML = `<div class="english-featured-content"><p class="eyebrow">TODAY'S PICK · ${escapeHTML(lead.source)}</p><h2>${escapeHTML(lead.title)}</h2><p>${escapeHTML(lead.summary)}</p><div class="english-featured-meta"><span class="english-level">${escapeHTML(lead.difficulty)}</span><span>${categoryLabel(lead.category)}</span><span>约 ${lead.reading_minutes || 1} 分钟</span><span>${articleDate(lead)}</span></div><button class="english-featured-open" type="button" data-english-open="${escapeHTML(lead.id)}">进入沉浸阅读 →</button></div>`;
-    grid.innerHTML = articles.slice(1).map(articleCard).join("") || '<div class="english-empty">今天先认真读完这一篇吧。</div>';
+    featured.innerHTML = `<div class="english-featured-content"><p class="eyebrow">${escapeHTML(lead.source)}</p><h2>${escapeHTML(lead.title)}</h2><p>${escapeHTML(lead.summary)}</p><div class="english-featured-meta"><span class="english-level">${escapeHTML(lead.difficulty)}</span><span>${categoryLabel(lead.category)}</span><span>约 ${lead.reading_minutes || 1} 分钟</span><span>${articleDate(lead)}</span></div><button class="english-featured-open" type="button" data-english-open="${escapeHTML(lead.id)}">开始精读 →</button></div>`;
+    grid.innerHTML = articles.slice(1).map(articleCard).join("");
   }
 
   async function loadPractice() {
@@ -152,10 +166,30 @@
     $("#english-streak-count").textContent = `${state.overview.streak_days || 0} 天`;
   }
 
+  function setLibraryOpen(show) {
+    const library = $("#english-library");
+    if (show === !library.classList.contains("hidden")) return;
+    if (show) feedScroll = window.scrollY;
+    library.classList.toggle("hidden", !show);
+    $("#english-browse").classList.toggle("hidden", show);
+    $("#english-library-toggle").setAttribute("aria-expanded", String(show));
+    if (show) $("#english-library-filter").focus({ preventScroll: true });
+    window.scrollTo({ top: show ? 0 : feedScroll, behavior: "instant" });
+  }
+
+  function resetFilters() {
+    state.query = state.category = state.level = "";
+    for (const selector of ["#english-search", "#english-category", "#english-level"]) $(selector).value = "";
+    renderFeed();
+  }
+
   function renderLibrary() {
     const container = $("#english-library-list");
-    if (!state.library.length) { container.innerHTML = '<div class="english-empty">阅读清单还是空的。打开一篇资讯，保存或标记精读后会出现在这里。</div>'; return; }
-    container.innerHTML = state.library.map((reading) => `<article class="english-library-row"><div><div><span class="english-library-status ${reading.status}">${reading.status === "completed" ? "已精读" : "稍后读"}</span> <span class="english-source-label">${escapeHTML(reading.article.source)}</span></div><h4>${escapeHTML(reading.article.title)}</h4><p>${reading.article.reading_minutes || 1} 分钟 · ${reading.new_words?.length || 0} 个生词 · 更新于 ${formatPublished(reading.updated_at)}</p></div><div class="english-library-row-actions"><button class="quiet" type="button" data-english-open="${escapeHTML(reading.article.id)}">打开</button><button class="quiet" type="button" data-english-toggle="${escapeHTML(reading.id)}">${reading.status === "completed" ? "转为待读" : "标记完成"}</button><button class="quiet danger-text" type="button" data-english-delete="${escapeHTML(reading.id)}">删除</button></div></article>`).join("");
+    const filter = $("#english-library-filter").value;
+    const items = state.library.filter(reading => !filter || reading.status === filter);
+    $("#english-library-count").textContent = `${items.length} 篇`;
+    if (!items.length) { container.innerHTML = filter ? '<div class="english-empty">该状态下暂无记录。</div>' : '<div class="english-empty">阅读清单还是空的。打开文章后可保存为待读或标记完成。</div>'; return; }
+    container.innerHTML = items.map((reading) => `<article class="english-library-row"><div><div><span class="english-library-status ${reading.status}">${reading.status === "completed" ? "已读" : "待读"}</span> <span class="english-source-label">${escapeHTML(reading.article.source)}</span></div><h4>${escapeHTML(reading.article.title)}</h4><p>${reading.article.reading_minutes || 1} 分钟 · ${reading.new_words?.length || 0} 个生词 · 更新于 ${formatPublished(reading.updated_at)}</p></div><div class="english-library-row-actions"><button class="quiet" type="button" data-english-open="${escapeHTML(reading.article.id)}">打开</button><button class="quiet" type="button" data-english-toggle="${escapeHTML(reading.id)}">${reading.status === "completed" ? "转为待读" : "标记完成"}</button><button class="quiet danger-text" type="button" data-english-delete="${escapeHTML(reading.id)}">删除</button></div></article>`).join("");
   }
 
   async function loadReadingData(version, token) {
@@ -199,7 +233,11 @@
       if (version !== loadVersion || token !== (localStorage.getItem("studyflow.token") || "")) return;
       $("#english-feed-status").classList.add("warning");
       $("#english-feed-status").textContent = `${error.message}${state.articles.length ? " 已保留上次内容。" : " 请点击更新内容重试。"}`;
-      if (state.mode === "news" && !state.articles.length) $("#english-article-grid").innerHTML = `<div class="english-empty">${escapeHTML(error.message)}<br><button class="quiet" type="button" data-english-retry>重新加载</button></div>`;
+      if (state.mode === "news" && !state.articles.length) {
+        $("#english-featured").hidden = true;
+        $("#english-result-count").textContent = "";
+        $("#english-article-grid").innerHTML = '<div class="english-empty"><button class="quiet" type="button" data-english-retry>重新加载</button></div>';
+      }
       notify(error.message, "error");
     } finally { if (version === loadVersion) { state.loading = false; setRefreshBusy(false); } }
   }
@@ -269,11 +307,26 @@
       if (event.target.closest("[data-english-practice-retry]")) loadPractice();
     });
     $("#english-refresh").addEventListener("click", () => loadEnglish(true));
-    $("#english-search").addEventListener("input", () => { state.query = $("#english-search").value.trim(); renderFeed(); });
+    const search = $("#english-search");
+    const applyQuery = event => {
+      if (event?.isComposing) return;
+      state.query = search.value.trim(); renderFeed();
+    };
+    search.addEventListener("input", applyQuery);
+    search.addEventListener("compositionend", applyQuery);
+    $("#english-search-clear").addEventListener("click", () => { search.value = ""; applyQuery(); search.focus(); });
+    $("#english-reset-filters").addEventListener("click", resetFilters);
+    $("#english-article-grid").addEventListener("click", event => {
+      if (event.target.closest("[data-english-clear-filters]")) { resetFilters(); search.focus(); }
+    });
     $("#english-category").addEventListener("change", () => { state.category = $("#english-category").value; renderFeed(); });
     $("#english-level").addEventListener("change", () => { state.level = $("#english-level").value; renderFeed(); });
-    $("#english-library-toggle").addEventListener("click", () => { $("#english-library").classList.remove("hidden"); $("#english-featured").classList.add("hidden"); $("#english-article-grid").classList.add("hidden"); $("#english-feed-status").classList.add("hidden"); });
-    $("#english-library-close").addEventListener("click", () => { $("#english-library").classList.add("hidden"); $("#english-featured").classList.remove("hidden"); $("#english-article-grid").classList.remove("hidden"); $("#english-feed-status").classList.remove("hidden"); });
+    $("#english-library-toggle").addEventListener("click", () => setLibraryOpen(true));
+    $("#english-library-close").addEventListener("click", () => {
+      setLibraryOpen(false);
+      if (document.activeElement?.closest("#english-library")) $("#english-library-toggle").focus({ preventScroll: true });
+    });
+    $("#english-library-filter").addEventListener("change", renderLibrary);
     $("#english-reader-close").addEventListener("click", () => $("#english-reader-dialog").close());
     $("#english-reader-dialog").addEventListener("click", (event) => { if (event.target === event.currentTarget) event.currentTarget.close(); });
     $("#english-speak").addEventListener("click", speakArticle); $("#english-speak-stop").addEventListener("click", () => window.speechSynthesis?.cancel());

@@ -8,6 +8,10 @@
 
   function dateKey(date) { return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`; }
   function fromDateKey(value) { const [year, month, day] = value.split("-").map(Number); return new Date(year, month - 1, day); }
+  function isSelectableDate(value) {
+    return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+      value >= "2000-01-01" && value <= "2100-12-31" && dateKey(fromDateKey(value)) === value;
+  }
   function addDays(date, count) { const next = new Date(date); next.setDate(next.getDate() + count); return next; }
   function startOfWeek(date) { const start = new Date(date); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); return start; }
   function formatDateTimeLocal(date) { return `${dateKey(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}`; }
@@ -77,6 +81,7 @@
       await loadDayDetail(state.selected);
     } catch (error) {
       if (requestID !== state.requestID || owner !== token()) return;
+      state.loading = false;
       renderCalendar();
       showCalendarError(error.message);
       $("#calendar-view-status").textContent = "扩展数据加载失败；日期仍可浏览，请点击重试。";
@@ -96,24 +101,29 @@
       month: new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "long" }).format(anchor),
       week: `${shortDate(startOfWeek(anchor))} – ${shortDate(addDays(startOfWeek(anchor), 6))}`,
       day: new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "long", day: "numeric", weekday: "long" }).format(anchor),
-      agenda: `${shortDate(anchor)}起的日程`,
+      agenda: `${shortDate(anchor)}起`,
     };
     $("#calendar-title").textContent = titles[state.view];
-    $("#calendar-jump").value = state.selected;
+    $("#calendar-date-open").setAttribute("aria-label", `跳转日期，${titles[state.view]}`);
+    const period = { year: "一年", month: "一个月", week: "一周", day: "一天", agenda: "一段日程" }[state.view];
+    $("#calendar-prev").setAttribute("aria-label", `上${period}`);
+    $("#calendar-next").setAttribute("aria-label", `下${period}`);
+    $("#calendar-prev-label").textContent = `上${period}`;
+    $("#calendar-next-label").textContent = `下${period}`;
     const filtered = Boolean(state.query) || state.source !== "all";
     $("#calendar-filter-open").dataset.filtered = String(filtered);
-    $("#calendar-filter-open").setAttribute("aria-label", filtered ? "搜索、筛选与日期跳转，已有筛选条件" : "搜索、筛选与日期跳转");
+    $("#calendar-filter-open").setAttribute("aria-label", filtered ? "日历选项，已有筛选条件" : "日历选项");
     $("#calendar-clear-search").hidden = !$("#calendar-search").value;
     const count = [...itemsByDate().values()].reduce((n, items) => n + items.length, 0);
     $("#calendar-view-status").textContent = `${filtered ? "筛选后" : "当前范围"} · ${count} 项安排`;
     if (state.loading && !state.overview) $("#calendar-view-status").textContent = "正在同步日程…";
     $("#calendar-search-status").textContent = filtered ? (state.loading && !state.overview ? "正在同步日程…" : `当前范围内有 ${count} 项符合条件`) : "";
     document.querySelectorAll("[data-calendar-view]").forEach(button => {
-      button.setAttribute('role', 'tab');
-      button.setAttribute('aria-selected', String(button.dataset.calendarView === state.view));
+      const active = button.dataset.calendarView === state.view;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
     });
     $("#panel-calendar").dataset.calendarMode = state.view;
-    document.querySelectorAll("[data-calendar-view]").forEach((button) => button.classList.toggle("active", button.dataset.calendarView === state.view));
     $("#calendar-weekdays").classList.toggle("hidden", state.view !== "month");
     if (state.view === "year") renderYear(); else if (state.view === "month") renderMonth(); else if (state.view === "agenda") renderListView(); else renderTimeView();
 	if (!state.detail) renderDayPlaceholder();
@@ -170,7 +180,9 @@
       const date = addDays(start, index), key = dateKey(date), info = days.get(key) || { date: key, lunar: "" };
       const cellItems = items.get(key) || [], outside = date.getMonth() !== state.anchor.getMonth();
       const special = info.solar_term || info.festivals?.[0];
-      html += `<button class="calendar-day-cell ${outside ? "outside" : ""} ${isToday(key) ? "today" : ""} ${key === state.selected ? "selected" : ""}" type="button" data-calendar-date="${key}" aria-label="${key}，${cellItems.length} 项安排" aria-pressed="${key === state.selected}" tabindex="${key === state.selected ? 0 : -1}">
+      const today = isToday(key);
+      const label = [key, today ? "今天" : "", special || info.lunar, info.holiday_type === "work" ? "调休上班" : info.holiday_name, `${cellItems.length} 项安排`].filter(Boolean).join("，");
+      html += `<button class="calendar-day-cell ${outside ? "outside" : ""} ${today ? "today" : ""} ${key === state.selected ? "selected" : ""}" type="button" data-calendar-date="${key}" aria-label="${escapeHTML(label)}"${today ? ' aria-current="date"' : ""} aria-pressed="${key === state.selected}" tabindex="${key === state.selected ? 0 : -1}">
         <span class="calendar-cell-head"><span class="calendar-solar-day">${date.getDate()}</span><span class="calendar-lunar-day ${special ? "special" : ""}">${escapeHTML(special || info.lunar)}</span></span>
         ${info.holiday_name ? `<span class="calendar-holiday-tag ${info.holiday_type === "work" ? "work" : ""}">${escapeHTML(info.holiday_type === "work" ? "班" : info.holiday_name)}</span>` : ""}
         <span class="calendar-cell-items">${cellItems.slice(0, 3).map((item) => `<span class="calendar-cell-item${item.type === "mood" ? " has-mood" : ""}" style="--item-color:${item.color}">${escapeHTML(item.time)} ${calendarItemTitle(item)}</span>`).join("")}${cellItems.length > 3 ? `<span class="calendar-cell-more">另 ${cellItems.length - 3} 项</span>` : ""}</span>
@@ -371,8 +383,15 @@
   function renderAgenda() {
     const items = itemsByDate().get(state.selected) || [];
     const agenda = $("#calendar-day-agenda");
-    $("#calendar-agenda-title").textContent = `${shortDate(fromDateKey(state.selected))} · ${items.length} 项安排`;
+    const day = fromDateKey(state.selected);
+    const loading = state.loading && !state.overview;
+    $("#calendar-agenda-title").textContent = `${shortDate(day)} · ${new Intl.DateTimeFormat("zh-CN", { weekday: "long" }).format(day)}`;
+    $("#calendar-agenda-count").textContent = loading ? "" : `${items.length} 项安排`;
     agenda.classList.toggle("empty-state", !items.length);
+    if (loading) {
+      agenda.textContent = "正在同步当日安排…";
+      return;
+    }
     agenda.innerHTML = items.length ? items.map((item) => `<div class="calendar-agenda-item" ${item.type === "event" ? `role="button" tabindex="0" aria-label="编辑 ${escapeHTML(item.title)}" ${eventAttributes(item)}` : ""}><span class="calendar-agenda-time">${escapeHTML(item.time)}</span><i class="calendar-agenda-color" style="--item-color:${item.color}"></i><span><b>${calendarItemTitle(item)}</b><small>${escapeHTML(item.type === "event" ? item.raw.category : item.type === "fitness" ? fitnessDescription(item.raw) : item.type === "focus" ? `${item.raw.actual_minutes} 分钟 · 已完成` : typeLabel(item.type))}</small>${(item.type === "todo" || (item.type === "focus" && item.raw.todo_id)) ? `<button type="button" class="calendar-fitness-link" ${item.raw.memo_action_id ? `data-action-link="${escapeHTML(item.raw.memo_action_id)}"` : `data-action-todo-context="${escapeHTML(item.type === "todo" ? item.id : item.raw.todo_id)}"`}>查看待办与专注 ↗</button>` : ""}${item.type === "fitness" ? `<button type="button" class="calendar-fitness-link" data-calendar-fitness="${escapeHTML(item.raw.date)}">查看运动记录 ↗</button>` : ""}</span></div>`).join("") : "这一天还没有安排。";
   }
 
@@ -388,6 +407,15 @@
     state.selected = dateKey(anchor);
     loadCalendar(true);
   }
+
+  function jumpToDate(value) {
+    state.selected = value;
+    state.anchor = fromDateKey(value);
+    state.direction = 0;
+    loadCalendar(true);
+  }
+
+  function goToToday() { jumpToDate(eventDay(new Date().toISOString())); }
 
   function setView(view) {
     if (!["year", "month", "week", "day", "agenda"].includes(view) || state.view === view) return;
@@ -435,34 +463,43 @@
     document.addEventListener('daynest:focus-changed',fitnessChanged);
     document.addEventListener('daynest:actions-changed',fitnessChanged);
     document.addEventListener('daynest:calendar-events-changed',fitnessChanged);
-    window.addEventListener('daynest:calendar-date',event=>{const day=event.detail?.date;if(!token()||typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<'2000-01-01'||day>'2100-12-31'||dateKey(fromDateKey(day))!==day)return;
+    window.addEventListener('daynest:calendar-date',event=>{const day=event.detail?.date;if(!token()||!isSelectableDate(day))return;
       if(event.detail.reveal){
         state.query = ""; state.source = "all";
         $("#calendar-search").value = ""; $("#calendar-source").value = "all";
       }
       state.selected=day;state.anchor=fromDateKey(day);if($('#panel-calendar').classList.contains('active'))loadCalendar();
     });
+    const dateDialog = $("#calendar-date-dialog");
+    const dateTrigger = $("#calendar-date-open");
+    const dateInput = $("#calendar-jump");
+    dateTrigger.addEventListener("click", () => {
+      dateInput.value = state.selected;
+      dateDialog.showModal();
+      dateInput.focus();
+    });
+    $("#calendar-date-close").addEventListener("click", () => dateDialog.close());
+    $("#calendar-date-form").addEventListener("submit", event => {
+      event.preventDefault();
+      if (!isSelectableDate(dateInput.value)) return;
+      dateDialog.close();
+      jumpToDate(dateInput.value);
+    });
+    dateDialog.addEventListener("close", () => dateTrigger.focus({ preventScroll: true }));
+
     const tools = $("#calendar-tools-dialog");
-    let toolsTrigger = null;
-    function openTools(trigger, field) {
-      toolsTrigger = $(trigger);
+    const toolsTrigger = $("#calendar-filter-open");
+    toolsTrigger.addEventListener("click", () => {
       tools.showModal();
-      $(field).focus();
-    }
-    $("#calendar-filter-open").addEventListener("click", () => openTools("#calendar-filter-open", "#calendar-tools-close"));
-    $("#calendar-date-open").addEventListener("click", () => openTools("#calendar-date-open", "#calendar-jump"));
+      $("#calendar-tools-close").focus();
+    });
     ["close", "done"].forEach(id => $("#calendar-tools-" + id).addEventListener("click", () => tools.close()));
-    tools.addEventListener("close", () => toolsTrigger?.focus());
+    tools.addEventListener("close", () => toolsTrigger.focus({ preventScroll: true }));
     tools.addEventListener('click', event => {
       if (event.target.closest('#calendar-drafts-open, #calendar-recovery-open, #calendar-offline-open')) tools.close();
     });
     $("#calendar-search").addEventListener("keydown", event => { if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); tools.close(); } });
     if (!["year","month","week","day","agenda"].includes(state.view)) state.view = "month";
-    $("#calendar-jump").addEventListener("change", () => {
-      const value = $("#calendar-jump").value;
-      if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) || value < '2000-01-01' || value > '2100-12-31' || dateKey(fromDateKey(value)) !== value) return;
-      state.anchor = fromDateKey(value); state.selected = value; loadCalendar(true);
-    });
     const filter = () => {
       state.query = $("#calendar-search").value.trim().toLowerCase();
       state.source = $("#calendar-source").value || "all";
@@ -499,6 +536,7 @@
       state.initialized = false;
       state.overview = null; state.detail = null; state.loading = false;
       state.selected = eventDay(new Date().toISOString()); state.anchor = fromDateKey(state.selected);
+      if (dateDialog.open) dateDialog.close();
       tools.close();
       state.query = ""; state.source = "all";
       $("#calendar-search").value = ""; $("#calendar-source").value = "all";
@@ -517,10 +555,17 @@
 	  state.initialized = true;
 	  loadCalendar();
 	});
-    $("#calendar-prev").addEventListener("click", () => navigate(-1));
-    $("#calendar-next").addEventListener("click", () => navigate(1));
-    $("#calendar-today").addEventListener("click", () => { state.selected = eventDay(new Date().toISOString()); state.anchor = fromDateKey(state.selected); state.direction = 0; loadCalendar(true); });
-    document.querySelectorAll("[data-calendar-view]").forEach((button) => button.addEventListener("click", () => setView(button.dataset.calendarView)));
+    for (const [id, direction] of [["#calendar-prev", -1], ["#calendar-next", 1]]) {
+      $(id).addEventListener("click", () => {
+        if (dateDialog.open) dateDialog.close();
+        navigate(direction);
+      });
+    }
+    $("#calendar-today").addEventListener("click", goToToday);
+    document.querySelectorAll("[data-calendar-view]").forEach(button => button.addEventListener("click", () => {
+      if (tools.open && tools.contains(button)) tools.close();
+      setView(button.dataset.calendarView);
+    }));
     $("#calendar-create").addEventListener("click", () => openEventDialog());
     $("#calendar-quick-create").addEventListener("click", () => openEventDialog());
     $("#calendar-notification-enable").addEventListener('click', async () => {
@@ -544,9 +589,9 @@
     $("#calendar-day-agenda").addEventListener("click", (event) => { const fitness=event.target.closest("[data-calendar-fitness]");if(fitness){openFitness(fitness.dataset.calendarFitness);return;}const target = event.target.closest("[data-calendar-event]"); if (target) openCalendarItem(target); });
 	$("#calendar-history").addEventListener("click", (event) => { if (event.target.closest("[data-history-retry]")) loadHistory(state.selected); });
     window.addEventListener("keydown", (event) => {
-      if (!$("#panel-calendar").classList.contains("active") || $("#calendar-event-dialog").open || tools.open || /INPUT|TEXTAREA|SELECT|BUTTON/.test(event.target.tagName) || event.target.isContentEditable || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (!$("#panel-calendar").classList.contains("active") || $("#calendar-event-dialog").open || dateDialog.open || tools.open || /INPUT|TEXTAREA|SELECT|BUTTON/.test(event.target.tagName) || event.target.isContentEditable || event.ctrlKey || event.metaKey || event.altKey) return;
       const key = event.key.toLowerCase();
-      if (key === "arrowleft") navigate(-1); else if (key === "arrowright") navigate(1); else if (key === "t") { state.selected = eventDay(new Date().toISOString()); state.anchor = fromDateKey(state.selected); loadCalendar(true); }
+      if (key === "arrowleft") navigate(-1); else if (key === "arrowright") navigate(1); else if (key === "t") goToToday();
       else if (key === "c") openEventDialog(); else if ({ m: "month", w: "week", d: "day", y: "year" }[key]) setView({ m: "month", w: "week", d: "day", y: "year" }[key]);
     });
     if (location.hash === "#calendar" && token()) { state.initialized = true; window.setTimeout(loadCalendar, 0); }

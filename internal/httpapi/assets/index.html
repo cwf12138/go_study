@@ -15,15 +15,15 @@
     <link rel="stylesheet" href="/static/vocabulary-studio.css?v=20261130-lesson">
     <link rel="stylesheet" href="/static/calendar.css?v=20261019-fitness-1">
     <link rel="stylesheet" href="/static/record-drafts.css?v=20261124-retire&retired=20261126">
-    <link rel="stylesheet" href="/static/auth-state.css?v=20261103-1">
+    <link rel="stylesheet" href="/static/auth-state.css?v=20261201">
     <link rel="stylesheet" href="/static/todo-editor.css?v=20261105-1">
     <link rel="stylesheet" href="/static/todo-ai.css?v=20261122">
     <link rel="stylesheet" href="/static/english.css?v=20261007-1">
     <link rel="stylesheet" href="/static/literature.css?v=20260902-1">
-    <link rel="stylesheet" href="/static/literature-product.css?v=20261125">
+    <link rel="stylesheet" href="/static/literature-product.css?v=20261201-shelf">
     <link rel="stylesheet" href="/static/organizer-studio.css?v=20260914-1&retired=20261126">
     <link rel="stylesheet" href="/static/action-studio.css?v=20260915-1">
-    <link rel="stylesheet" href="/static/english-reading.css?v=20261125">
+    <link rel="stylesheet" href="/static/english-reading.css?v=20261201-browse">
     <link rel="stylesheet" href="/static/reading-translation.css?v=1">
     <link rel="stylesheet" href="/static/playrooms.css?v=20260920-1">
     <link rel="stylesheet" href="/static/daily-card.css?v=20260923-dialog">
@@ -51,7 +51,7 @@
     <link rel="stylesheet" href="/static/save-status.css?v=20261105-1">
     <link rel="stylesheet" href="/static/todo-drafts.css?v=20261118-1">
     <link rel="stylesheet" href="/static/product-scope.css?v=20261125&retired=20261126">
-    <link rel="stylesheet" href="/static/calendar-workspace.css?v=20261113-1&search=20261130">
+    <link rel="stylesheet" href="/static/calendar-workspace.css?v=20261202">
     <link rel="stylesheet" href="/static/layout.css?v=20260922-1&retired=20261126">
   </head>
   <body>
@@ -87,6 +87,7 @@
           <button class="tab" type="button" data-auth-tab="register">创建账号</button>
         </div>
         <section id="auth-connection" class="auth-connection" hidden aria-label="恢复连接"><p id="auth-connection-status" role="status"></p><div><button id="auth-reconnect" class="primary" type="button">重试连接</button><button id="auth-reset" class="quiet" type="button">切换账号</button></div><a id="auth-offline-open" class="rc-auth-link" href="/offline/" target="_blank" rel="noopener noreferrer">查看已保留的离线资料 ↗</a></section>
+        <p id="auth-session-expired" class="auth-connection" role="status" hidden>上次登录已失效，请重新登录。</p>
         <form id="login-form" class="auth-form">
           <label>邮箱<input id="login-email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
           <label>密码<input id="login-password" type="password" autocomplete="current-password" required minlength="8" placeholder="至少 8 位"></label>
@@ -307,10 +308,36 @@
 
             <div class="calendar-shell">
               <div class="calendar-toolbar">
-                <div class="calendar-nav-actions"><button id="calendar-today" class="quiet" type="button">今天</button><button id="calendar-prev" class="icon-button" type="button" aria-label="上一段">‹</button><button id="calendar-next" class="icon-button" type="button" aria-label="下一段">›</button><h3><button id="calendar-date-open" type="button" aria-label="选择日期" aria-haspopup="dialog" aria-controls="calendar-tools-dialog"><span id="calendar-title">日历</span><span aria-hidden="true">⌄</span></button></h3></div>
-                <div class="calendar-toolbar-actions"><div class="calendar-daily-entry"><button id="daily-trigger" class="daily-trigger" type="button" aria-haspopup="dialog" aria-controls="daily-dialog" aria-label="打开今日签"><span aria-hidden="true">签</span><b id="daily-trigger-label">今日签</b></button></div><div class="calendar-tool-icons"><button id="calendar-filter-open" type="button" class="icon-button" aria-label="搜索、筛选与日期跳转" title="搜索、筛选与日期跳转" aria-haspopup="dialog" aria-controls="calendar-tools-dialog"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="8" cy="18" r="2" fill="currentColor"/></svg></button></div><div class="calendar-view-switch" role="tablist" aria-label="日历视图"><button type="button" data-calendar-view="year">年</button><button class="active" type="button" data-calendar-view="month">月</button><button type="button" data-calendar-view="week">周</button><button type="button" data-calendar-view="day">日</button><button type="button" data-calendar-view="agenda">日程</button></div><button id="calendar-create" class="primary" type="button" aria-label="新建日程" aria-haspopup="dialog" aria-controls="calendar-event-dialog"><span aria-hidden="true">＋</span><span class="calendar-create-label"> 新建日程</span></button></div>
+                <div class="calendar-nav-actions">
+                  <div class="calendar-period" role="group" aria-label="日期导航">
+                    <button id="calendar-prev" class="icon-button" type="button" aria-label="上一段"><span aria-hidden="true">‹</span><span id="calendar-prev-label" class="calendar-step-label">上一段</span></button>
+                    <h3><button id="calendar-date-open" type="button" aria-label="跳转日期" aria-haspopup="dialog" aria-controls="calendar-date-dialog"><span id="calendar-title">日历</span><span class="calendar-date-chevron" aria-hidden="true"></span></button></h3>
+                    <button id="calendar-next" class="icon-button" type="button" aria-label="下一段"><span id="calendar-next-label" class="calendar-step-label">下一段</span><span aria-hidden="true">›</span></button>
+                  </div>
+                  <button id="calendar-today" class="quiet" type="button">今天</button>
+                  <button id="calendar-create" class="primary" type="button" aria-label="新建日程" aria-haspopup="dialog" aria-controls="calendar-event-dialog"><span aria-hidden="true">＋</span><span class="calendar-create-label">新建日程</span></button>
+                </div>
+                <div class="calendar-toolbar-actions">
+                  <div class="calendar-view-switch" role="group" aria-label="日历视图">
+                    <button type="button" data-calendar-view="year" aria-pressed="false">年</button>
+                    <button class="active" type="button" data-calendar-view="month" aria-pressed="true">月</button>
+                    <button type="button" data-calendar-view="week" aria-pressed="false">周</button>
+                    <button type="button" data-calendar-view="day" aria-pressed="false">日</button>
+                    <button type="button" data-calendar-view="agenda" aria-pressed="false">日程</button>
+                  </div>
+                  <div class="calendar-tool-icons"><button id="calendar-filter-open" type="button" class="icon-button" aria-label="日历选项" aria-haspopup="dialog" aria-controls="calendar-tools-dialog"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="8" cy="18" r="2" fill="currentColor"/></svg><span class="calendar-tools-label">筛选</span><span class="calendar-mobile-view-label">视图</span></button></div>
+                  <div class="calendar-daily-entry"><button id="daily-trigger" class="daily-trigger" type="button" aria-haspopup="dialog" aria-controls="daily-dialog" aria-label="打开今日签"><span aria-hidden="true">签</span><b id="daily-trigger-label">今日签</b></button></div>
+                </div>
               </div>
-              <dialog id="calendar-tools-dialog" class="calendar-tools-dialog" aria-labelledby="calendar-tools-title"><header><h3 id="calendar-tools-title">搜索与筛选日程</h3><button id="calendar-tools-close" type="button" class="icon-button" aria-label="关闭搜索与筛选">×</button></header><div id="calendar-search-fields"><label>当前日期范围内按标题搜索<span class="calendar-search-row"><input id="calendar-search" type="search" maxlength="100" placeholder="日程、计划或任务标题" autocomplete="off" enterkeyhint="done" autocapitalize="none" spellcheck="false"><button id="calendar-clear-search" class="quiet" type="button" aria-label="清空日程关键词" hidden>清空</button></span></label><p id="calendar-search-status" role="status"></p></div><div id="calendar-filter-fields"><label>直达日期<input id="calendar-jump" min="2000-01-01" max="2100-12-31" type="date"></label><label>显示内容<select id="calendar-source"><option value="all">全部内容</option><option value="event">个人日程</option><option value="plan">学习计划</option><option value="tasks">任务与待办</option><option value="mood">心情记录</option><option value="fitness">锻炼记录</option><option value="focus">已完成专注</option></select></label><div class="calendar-extra-actions"><button id="calendar-offline-open" type="button" class="icon-button" title="离线资料与保留设置" aria-label="离线资料与保留设置" aria-haspopup="dialog">▤</button><button id="calendar-recovery-open" class="quiet" type="button" hidden>待核对日程</button></div></div><footer><button id="calendar-reset-filters" class="quiet" type="button">清除全部条件</button><button id="calendar-tools-done" class="primary" type="button">查看日历</button></footer></dialog>
+              <dialog id="calendar-date-dialog" class="calendar-tools-dialog" aria-labelledby="calendar-date-heading">
+                <header><h3 id="calendar-date-heading">跳转日期</h3><button id="calendar-date-close" type="button" class="icon-button" aria-label="关闭日期跳转">×</button></header>
+                <form id="calendar-date-form">
+                  <label>日期<input id="calendar-jump" min="2000-01-01" max="2100-12-31" type="date" required></label>
+                  <button class="primary" type="submit">跳转</button>
+                </form>
+                <div id="calendar-date-navigation" role="group" aria-label="前后浏览" hidden></div>
+              </dialog>
+              <dialog id="calendar-tools-dialog" class="calendar-tools-dialog" aria-labelledby="calendar-tools-title"><header><h3 id="calendar-tools-title">日历选项</h3><button id="calendar-tools-close" type="button" class="icon-button" aria-label="关闭日历选项">×</button></header><div id="calendar-view-options" hidden></div><div id="calendar-search-fields"><label>搜索当前范围内的安排<span class="calendar-search-row"><input id="calendar-search" type="search" maxlength="100" placeholder="日程、计划或任务标题" autocomplete="off" enterkeyhint="done" autocapitalize="none" spellcheck="false"><button id="calendar-clear-search" class="quiet" type="button" aria-label="清空日程关键词" hidden>清空</button></span></label><p id="calendar-search-status" role="status"></p></div><div id="calendar-filter-fields"><label>显示内容<select id="calendar-source"><option value="all">全部内容</option><option value="event">个人日程</option><option value="plan">学习计划</option><option value="tasks">任务与待办</option><option value="mood">心情记录</option><option value="fitness">锻炼记录</option><option value="focus">已完成专注</option></select></label><div class="calendar-extra-actions"><button id="calendar-offline-open" type="button" class="icon-button" title="离线资料与保留设置" aria-label="离线资料与保留设置" aria-haspopup="dialog">▤</button><button id="calendar-recovery-open" class="quiet" type="button" hidden>待核对日程</button></div></div><footer><button id="calendar-reset-filters" class="quiet" type="button">清除筛选</button><button id="calendar-tools-done" class="primary" type="button">完成</button></footer></dialog>
               <p id="calendar-view-status" class="calendar-view-status" role="status" aria-live="polite"></p>
               <div class="calendar-layout">
                 <article class="surface calendar-main-card">
@@ -321,7 +348,7 @@
                 </article>
                 <aside class="calendar-side">
                   <details class="surface calendar-day-card"><summary>农历与黄历</summary><div class="calendar-day-hero"><div><p id="calendar-detail-weekday" class="eyebrow">TODAY</p><strong id="calendar-detail-number">—</strong></div><div><h3 id="calendar-detail-date">选择一天</h3><p id="calendar-detail-lunar">农历信息</p><span id="calendar-detail-ganzhi"></span></div></div><div id="calendar-day-badges" class="calendar-day-badges"></div><div class="calendar-almanac"><div><b>宜</b><p id="calendar-yi">—</p></div><div><b>忌</b><p id="calendar-ji">—</p></div></div><div id="calendar-almanac-extra" class="calendar-almanac-extra"></div><p class="calendar-disclaimer">黄历内容来自传统民俗，仅供文化了解与日常趣味参考。</p></details>
-                  <article class="surface calendar-agenda-card"><div class="calendar-card-head"><div><p class="eyebrow">DAY AGENDA</p><h3 id="calendar-agenda-title">当日安排</h3></div><button id="calendar-quick-create" class="text-button" type="button">添加</button></div><div id="calendar-day-agenda" class="calendar-day-agenda empty-state">这一天还没有安排。</div></article>
+                  <article class="surface calendar-agenda-card"><div class="calendar-card-head"><div><h3 id="calendar-agenda-title">当日安排</h3></div><span id="calendar-agenda-count"></span><button id="calendar-quick-create" class="text-button" type="button">添加</button></div><div id="calendar-day-agenda" class="calendar-day-agenda empty-state">这一天还没有安排。</div></article>
                   <article class="surface calendar-quote-card"><p class="eyebrow">DAILY NOTE</p><blockquote id="calendar-quote">每天向前一点点。</blockquote><span id="calendar-quote-author">StudyFlow</span></article>
                   <details class="surface calendar-history-card" open><summary>历史上的今天</summary><div id="calendar-history" class="calendar-history"><div class="empty-state">选择日期后加载历史事件。</div></div><small id="calendar-history-source"></small></details>
                 </aside>
@@ -423,7 +450,7 @@
           <section id="panel-english" class="panel">
             <div class="english-intro">
               <div><p class="eyebrow">THE READING ROOM · 每日英文</p><h3>慢慢读，读懂更大的世界。</h3><p>从一段英文开始：理解主旨，发现新词，再写下自己的思考。</p></div>
-              <div class="english-intro-actions"><button id="english-refresh" class="quiet" type="button">↻ 更新内容</button><button id="english-library-toggle" class="primary" type="button">我的阅读</button></div>
+              <div class="english-intro-actions"><button id="english-library-toggle" class="primary" type="button" aria-controls="english-library" aria-expanded="false">我的阅读</button></div>
             </div>
             <div class="english-stat-grid">
               <article><span class="english-stat-icon blue">R</span><div><small>本周读完</small><strong id="english-week-count">0</strong></div></article>
@@ -433,20 +460,23 @@
             </div>
             <div class="english-layout">
               <main class="english-feed-column">
+                <section id="english-browse" class="english-browse" aria-label="浏览精读文章">
                 <div class="english-mode-picker" role="group" aria-label="阅读内容">
                   <button type="button" data-english-mode="news" aria-pressed="true">最新资讯</button>
                   <button type="button" data-english-mode="practice" aria-pressed="false">分级练习</button>
                 </div>
-                <article id="english-featured" class="english-featured surface"><div class="english-loading">正在连接英语资讯源…</div></article>
                 <div class="english-toolbar surface">
-                  <div class="english-search"><span aria-hidden="true">⌕</span><input id="english-search" type="search" aria-label="搜索英文文章标题、摘要或来源" placeholder="搜索标题、摘要或来源" enterkeyhint="done" autocapitalize="none" spellcheck="false"></div>
-                  <select id="english-category" aria-label="主题"><option value="">全部主题</option><option value="world">生活</option><option value="science">科学</option><option value="technology">科技</option><option value="space">太空</option><option value="learning">学习</option></select>
-                  <select id="english-level" aria-label="难度"><option value="">全部难度</option><option value="B1">B1 进阶基础</option><option value="B2">B2 中高级</option><option value="C1">C1 高级</option></select>
+                  <div class="english-search"><span aria-hidden="true">⌕</span><input id="english-search" type="search" aria-label="搜索英文文章标题、摘要或来源" placeholder="搜索标题、摘要或来源" enterkeyhint="done" autocapitalize="none" spellcheck="false"><button id="english-search-clear" type="button" aria-label="清空文章搜索" hidden>×</button></div>
+                  <details class="english-filters"><summary>筛选</summary><div class="english-filter-fields"><select id="english-category" aria-label="主题"><option value="">全部主题</option><option value="world">生活</option><option value="science">科学</option><option value="technology">科技</option><option value="space">太空</option><option value="learning">学习</option></select>
+                  <select id="english-level" aria-label="难度"><option value="">全部难度</option><option value="B1">B1 进阶基础</option><option value="B2">B2 中高级</option><option value="C1">C1 高级</option></select><button id="english-reset-filters" class="quiet" type="button">清除条件</button><button id="english-refresh" class="quiet" type="button">更新内容</button></div></details>
                 </div>
                 <div id="english-feed-status" class="english-feed-status" role="status" aria-live="polite"></div>
                 <div id="english-practice-status" class="english-feed-status hidden" role="status" aria-live="polite"></div>
+                <p id="english-result-count" role="status"></p>
+                <article id="english-featured" class="english-featured surface"><div class="english-loading">正在连接英语资讯源…</div></article>
                 <div id="english-article-grid" class="english-article-grid"><div class="english-loading">正在准备今日精读…</div></div>
-                <section id="english-library" class="english-library-section hidden"><div class="english-section-head"><div><p class="eyebrow">MY READING</p><h3>阅读清单与学习记录</h3></div><button id="english-library-close" class="quiet" type="button">返回资讯</button></div><div id="english-library-list" class="english-library-list"></div></section>
+                </section>
+                <section id="english-library" class="english-library-section hidden"><div class="english-section-head"><div><h3>阅读清单</h3></div><button id="english-library-close" class="quiet" type="button">返回文章</button></div><div class="english-library-toolbar"><select id="english-library-filter" aria-label="筛选阅读记录"><option value="">全部记录</option><option value="saved">待读</option><option value="completed">已读</option></select><span id="english-library-count" role="status"></span></div><div id="english-library-list" class="english-library-list"></div></section>
               </main>
               <aside class="english-side-column">
                 <article class="surface english-routine-card"><p class="eyebrow">10-MINUTE ROUTINE</p><h3>一篇文章，三遍读法</h3><ol><li><b>01</b><span><strong>扫读主旨</strong><small>只看标题与摘要，先判断作者在说什么。</small></span></li><li><b>02</b><span><strong>精读语言</strong><small>朗读句子，记录真正影响理解的词。</small></span></li><li><b>03</b><span><strong>主动输出</strong><small>写下一句英文总结或自己的观点。</small></span></li></ol></article>
@@ -457,13 +487,16 @@
           </section>
 
           <section id="panel-literature" class="panel">
-            <div class="literature-intro"><div><p class="eyebrow">LITERATURE STUDIO</p><h3>在经典里，慢慢建立自己的精神书架</h3><p>世界名著按需导入阅读，古诗文逐段理解；进度、书签、笔记与诵读记录都留在同一条学习轨迹中。</p></div><div class="literature-mode-tabs"><button class="active" type="button" data-literature-mode="books">世界名著</button><button type="button" data-literature-mode="classics">古诗文研习</button></div></div>
+            <div class="literature-intro"><div><p class="eyebrow">LITERATURE STUDIO</p><h3>在经典里，慢慢建立自己的精神书架</h3><p>世界名著按需导入阅读，古诗文逐段理解；进度、书签、笔记与诵读记录都留在同一条学习轨迹中。</p></div><div class="literature-mode-tabs" role="group" aria-label="阅读书房栏目"><button class="active" type="button" data-literature-mode="books" aria-pressed="true">书架</button><button type="button" data-literature-mode="discover" aria-pressed="false">找书</button><button type="button" data-literature-mode="classics" aria-pressed="false">古诗文</button></div></div>
             <div class="literature-stats"><article><span>藏</span><div><small>我的书架</small><strong id="lit-books-count">0</strong></div></article><article><span>✓</span><div><small>已读完</small><strong id="lit-completed-count">0</strong></div></article><article><span>时</span><div><small>阅读时长</small><strong id="lit-minutes-count">0 分</strong></div></article><article><span>文</span><div><small>古诗文已学</small><strong id="lit-classics-count">0</strong></div></article></div>
             <section id="literature-books-view" class="literature-view">
               <article id="reading-resume" class="reading-resume"><div><p class="eyebrow">YOUR QUIET CORNER</p><h3>让阅读成为日常</h3><p>正在整理你的书架…</p></div></article>
               <div class="library-controls"><label>书架搜索<input id="shelf-query" type="search" placeholder="书名或作者" enterkeyhint="done" autocapitalize="none" spellcheck="false"></label><label>阅读状态<select id="shelf-status"><option value="">全部</option><option value="reading">阅读中</option><option value="completed">已读完</option></select></label><button class="quiet" type="button" data-literature-retry>重新同步</button><span id="literature-health" role="status">等待同步</span></div>
-              <article class="surface literature-search-hero"><div><p class="eyebrow">PUBLIC-DOMAIN LIBRARY</p><h2>下一本想读什么？</h2><p>可用精选书名、英文原名、作者或 Gutenberg 编号查找。标有“内置全文”的作品可直接打开。</p></div><form id="ebook-search-form"><span>⌕</span><input id="ebook-search" type="search" maxlength="120" aria-label="按书名、作者或编号搜索世界名著" placeholder="傲慢与偏见 / Jane Austen / 1342" enterkeyhint="search" autocapitalize="none" spellcheck="false"><button class="primary" type="submit">搜索名著</button></form><div class="literature-source-note"><span id="ebook-provider">精选书目</span><span>导入时核对版本版权</span><a href="https://www.gutenberg.org/policy/license" target="_blank" rel="noreferrer">版权说明 ↗</a></div></article>
-              <div class="literature-books-layout"><main><div class="literature-section-head"><div><p class="eyebrow">DISCOVER</p><h3 id="ebook-catalog-title">精选世界名著</h3></div><button id="ebook-reset-search" class="text-button" type="button">查看精选</button></div><div id="ebook-catalog" class="ebook-catalog"><div class="literature-loading">正在整理经典书目…</div></div></main><aside class="surface literature-shelf"><div class="literature-section-head"><div><p class="eyebrow">MY SHELF</p><h3>我的书架</h3></div><span id="ebook-shelf-meta" class="pill">0 本</span></div><div id="ebook-shelf" class="ebook-shelf-list"><div class="literature-empty">还没有导入书籍。</div></div></aside></div>
+              <aside class="surface literature-shelf"><div class="literature-section-head"><div><p class="eyebrow">MY SHELF</p><h3>我的书架</h3></div><span id="ebook-shelf-meta" class="pill">0 本</span></div><div id="ebook-shelf" class="ebook-shelf-list"><div class="literature-empty">还没有导入书籍。</div></div></aside>
+            </section>
+            <section id="literature-discover-view" class="literature-view hidden">
+              <article class="surface literature-search-hero"><h3>查找世界名著</h3><form id="ebook-search-form"><span>⌕</span><input id="ebook-search" type="search" maxlength="120" aria-label="按书名、作者或编号搜索世界名著" placeholder="书名、作者或编号" enterkeyhint="search" autocapitalize="none" spellcheck="false"><button class="primary" type="submit">搜索</button></form><div class="literature-source-note"><span id="ebook-provider">精选书目</span><a href="https://www.gutenberg.org/policy/license" target="_blank" rel="noreferrer">版权说明 ↗</a></div></article>
+              <div class="literature-books-layout"><main><div class="literature-section-head"><div><p class="eyebrow">DISCOVER</p><h3 id="ebook-catalog-title">精选世界名著</h3></div><button id="ebook-reset-search" class="text-button" type="button" hidden>返回精选</button></div><div id="ebook-catalog" class="ebook-catalog"><div class="literature-loading">正在整理经典书目…</div></div></main></div>
             </section>
             <section id="literature-classics-view" class="literature-view hidden">
               <div class="classics-toolbar surface"><div class="classics-search"><span>⌕</span><input id="classics-search" type="search" placeholder="搜索篇名、作者、名句或主题" enterkeyhint="done" autocapitalize="none" spellcheck="false"></div><select id="classics-dynasty"><option value="">全部朝代</option><option value="先秦">先秦</option><option value="晋">晋</option><option value="唐">唐</option><option value="宋">宋</option></select><select id="classics-genre"><option value="">全部体裁</option><option value="诗">诗</option><option value="词">词</option><option value="古文">古文</option><option value="语录">语录</option></select><button id="classics-random" class="quiet" type="button">换一篇</button></div>
@@ -694,7 +727,7 @@
     <script src="/static/todo-drafts.js?v=20261109-1" defer></script>
     <script src="/static/todo-editor.js?v=20261108-1&save=20261105&search=20261130" defer></script>
     <script src="/static/todo-ai.js?v=20261122" defer></script>
-    <script src="/static/app.js?v=20261103-session&actions=20261103&offline=1&planning=2&outbox=3&todos=20261105&save=20261105&today=20261122&learn=20261124-retired&memories=retired&care=retired&retired=20261126&home=20261127&mood=20261128&stickers=4&search=20261130&focus=20261130&vocab=2" defer></script>
+    <script src="/static/app.js?v=20261201-session&actions=20261103&offline=1&planning=2&outbox=3&todos=20261105&save=20261105&today=20261122&learn=20261124-retired&memories=retired&care=retired&retired=20261126&home=20261127&mood=20261128&stickers=4&search=20261130&focus=20261130&vocab=2" defer></script>
     <script src="/static/gentle-reminders-core.js?v=20261022-1" defer></script>
     <script src="/static/important-days-core.js?v=20261022-1" defer></script>
     <script src="/static/important-days.js?v=20261022-1" defer></script>
@@ -721,17 +754,17 @@
     <script src="/static/calendar-drafts-core.js?v=20261118-2" defer></script>
     <script src="/static/calendar-drafts.js?v=20261109-1" defer></script>
     <script src="/static/calendar-editor.js?v=20261118-2&save=20261105" defer></script>
-    <script src="/static/calendar.js?v=20261020-care-1&actions=20261103&planning=2&editing=20261118-2&care=retired&stickers=4&search=20261130&layout=2" defer></script>
+    <script src="/static/calendar.js?v=20261202&actions=20261103&planning=2&editing=20261118-2&care=retired&stickers=4&search=20261130&layout=4" defer></script>
     <script src="/static/commands.js?v=20260925-daynest&retired=20261126" defer></script>
     <script src="/static/content-search.js?v=20261124-20261020-1&care=retired&retired=20261126&search=20261130" defer></script>
     <script src="/static/transfers-core.js?v=20261021-1" defer></script>
     <script src="/static/text-clips-core.js?v=20261029-1" defer></script>
     <script src="/static/reading-translation.js?v=1" defer></script>
-    <script src="/static/english.js?v=20261125-translation" defer></script>
+    <script src="/static/english.js?v=20261201-browse" defer></script>
     <script src="/static/english-reading.js?v=20260915-1" defer></script>
     <div id="sound-mini" class="sound-mini hidden"><span id="sound-mini-label">♫ 声音小屋播放中</span><button id="sound-mini-stop" type="button">停止声音</button></div>
     <script src="/static/playrooms.js?v=20260920-1" defer></script>
     <script src="/static/daily-card.js?v=20260923-dialog" defer></script>
-    <script src="/static/literature.js?v=20261125-translation" defer></script>
+    <script src="/static/literature.js?v=20261201-shelf" defer></script>
   </body>
 </html>

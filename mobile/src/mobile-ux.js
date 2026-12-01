@@ -120,15 +120,26 @@ export function installMobileUX() {
           moveForPhone(dashboardGrid?.querySelector(selector), dashboardGrid, dashboardGrid?.firstElementChild);
         }
         const calendar = byID('panel-calendar');
-        const calendarActions = calendar?.querySelector('.calendar-toolbar-actions');
-        const calendarDates = calendar?.querySelector('.calendar-nav-actions');
-        moveForPhone(calendarDates?.querySelector('h3'), calendarDates, calendarDates?.firstChild);
-        moveForPhone(calendar?.querySelector('.calendar-view-switch'), calendarActions, calendarActions?.firstChild);
+        const dateNavigation = byID('calendar-date-navigation');
+        const viewOptions = byID('calendar-view-options');
+        moveForPhone(byID('calendar-prev'), dateNavigation);
+        moveForPhone(byID('calendar-next'), dateNavigation);
+        moveForPhone(calendar?.querySelector('.calendar-view-switch'), viewOptions);
+        moveForPhone(calendar?.querySelector('.calendar-tool-icons'), calendar?.querySelector('.calendar-nav-actions'), byID('calendar-create'));
+        moveForPhone(calendar?.querySelector('.calendar-daily-entry'), calendar?.querySelector('.calendar-extra-actions'));
+        const calendarSurface = calendar?.querySelector('.calendar-main-card');
+        moveForPhone(calendar?.querySelector('.calendar-toolbar'), calendarSurface, calendarSurface?.firstChild);
+        if (dateNavigation) dateNavigation.hidden = false;
+        if (viewOptions) viewOptions.hidden = false;
         const lesson = byID('panel-vocabulary');
         moveForPhone(lesson?.querySelector('.vocab-status-bar'), lesson, lesson?.querySelector('.vocab-study-tools'));
         moveForPhone(lesson?.querySelector('.vocab-stat-grid'), lesson, lesson?.querySelector('.vocab-footnote'));
       } else {
         for (const [node, marker] of restoreLayout) marker.after(node);
+        for (const id of ['calendar-date-navigation', 'calendar-view-options']) {
+          const section = byID(id);
+          if (section) section.hidden = true;
+        }
       }
     }
     narrow.addEventListener('change', () => { arrangePages(); schedule(); });

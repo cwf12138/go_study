@@ -45,7 +45,8 @@ function harness(saved, existingToken = '', defaultServer = '', primaryMarker) {
   }
   const body = new Node('body'), workspace = new Node(), placeholders = ['/static/ui-core.js', '/static/app.js'].map(src => ({ dataset: { mobileSrc: src } }));
   nodes.set('auth-view', new Node());
-  nodes.set('logout', new Node()); nodes.set('app-sync-retry', { click() { nodes.set('refreshed', true); } });
+  nodes.set('auth-reconnect', { click() { nodes.set('session-retried', true); } });
+  nodes.set('app-sync-retry', { click() { nodes.set('refreshed', true); } });
   const document = {
     body, createElement: tag => new Node(tag), getElementById: id => nodes.get(id),
     addEventListener: (type, handler) => { (events[type] ||= []).push(handler); },
@@ -179,6 +180,11 @@ function harness(saved, existingToken = '', defaultServer = '', primaryMarker) {
   rejectOldProbe(Error('stale connection result'));
   await oldProbe; await settle();
   assert.equal(offline.nodes.get('server-bar').dataset.connectionState, 'online');
+  assert.equal(offline.nodes.get('session-retried'), true, 'foreground reconnect retries the saved session before refreshing data');
+  assert.equal(offline.nodes.get('refreshed'), undefined);
+  offline.nodes.get('auth-view').classList.add('hidden');
+  await offline.appEvents.appStateChange({ isActive: true });
+  assert.equal(offline.nodes.get('refreshed'), true, 'foreground reconnect refreshes data after authentication');
 
   const storage = harness(JSON.stringify({ server: origin, httpAcknowledged: true }), 'first-server-token'); await storage.init();
   storage.nodes.get('auth-view').classList.add('hidden');

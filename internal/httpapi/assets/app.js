@@ -128,12 +128,13 @@
       const payload = response.status === 204 ? null : await response.json().catch(error => { if (response.ok) throw error; return null; });
       if (state.token !== requestToken || (localStorage.getItem("studyflow.token") || "") !== storedToken || (requestContext&&!window.DaynestHTTP.current(requestContext))) throw new Error("账号已切换，已忽略旧请求结果。");
       if (!response.ok) {
-        if (response.status === 401 && state.token) {
+        if (response.status === 401 && state.user && state.token && !path.startsWith("/api/v1/auth/")) {
           if(window.DaynestHTTP?.reportUnauthorized)window.DaynestHTTP.reportUnauthorized(requestContext);
           else leaveApp();
         }
         const error = new Error(payload?.error?.message || `请求失败（${response.status}）`);
         error.status = response.status;
+        error.code = payload?.error?.code;
         throw error;
       }
       if (response.status === 204) return null;
@@ -251,6 +252,7 @@
 
   function enterApp(user) {
     recordAccountEpoch++;
+    $("#auth-session-expired").hidden = true;
     state.user = user;
     try { state.vocabularyBookID = localStorage.getItem(`studyflow.vocabularyBook.${user.id}`) || ""; } catch (_) { /* Storage may be disabled. */ }
     setFocusFeedback();
@@ -279,8 +281,9 @@
     document.dispatchEvent(new CustomEvent('daynest:account-leaving',{detail:{keepStoredSession}}));
     recordDrafts?.capture("mood"); recordAccountEpoch++;
     coreReadyToken = "";
-    restoringSession = "";
+    restoringSession = null;
     $("#auth-reconnect").disabled = false;
+    $("#auth-session-expired").hidden = true;
     window.DaynestUI?.reset();
     document.querySelectorAll("form[data-draft-guard]").forEach(form => form.reset());
     const connection = document.getElementById("auth-connection");
@@ -1544,7 +1547,10 @@
     window.DaynestUI?.registerGuard?.('main', () => savingForms.size || state.moodDraftRevision || state.moodSaving || state.isStartingFocus || state.isUpdatingFocus || state.isFinishingFocus);
     $("#app-sync-retry").addEventListener("click", () => refresh().catch(error => setSyncStatus(error.message,false,true)));
     window.addEventListener("offline", () => { if(state.user) setSyncStatus("网络已断开。页面内容可能不是最新；当前不支持离线保存。",false,true); });
-    window.addEventListener("online", () => { if(state.user) refresh().catch(error => setSyncStatus(error.message,false,true)); });
+    window.addEventListener("online", () => {
+      if (state.user) refresh().catch(error => setSyncStatus(error.message, false, true));
+      else restoreSession();
+    });
     $$("[data-auth-tab]").forEach((button) => button.addEventListener("click", () => authTab(button.dataset.authTab)));
     $("#theme-toggle").addEventListener("click", toggleTheme);
     $("#logout").addEventListener("click", () => { leaveApp(); notify("已退出登录"); });
@@ -1795,7 +1801,6 @@
       notify(`每日专注目标已设置为 ${state.dailyFocusGoalMinutes} 分钟。`);
     });
 
-    let authSubmitting = false;
     function handleAuthError(form, error) {
       if (!window.DaynestMobile?.showAuthError?.(form.id, error)) notify(error.message, "error");
     }
@@ -2003,23 +2008,39 @@
     }
   }
 
-  let restoringSession = "";
+  let restoringSession = null, authSubmitting = false;
   async function restoreSession() {
-    if (!state.token || restoringSession === state.token) return;
+    if (!state.token || state.user || authSubmitting || restoringSession) return;
     const owner = state.token;
     const button = $("#auth-reconnect");
-    restoringSession = owner; button.disabled = true;
+    const connection = $("#auth-connection");
+    const status = $("#auth-connection-status");
+    const attempt = {};
+    const current = () => restoringSession === attempt && owner === state.token && owner === localStorage.getItem("studyflow.token");
+    restoringSession = attempt;
+    button.disabled = true;
+    connection.hidden = false;
+    status.textContent = "正在恢复已保存的登录…";
     try {
       const user = await api("/api/v1/me");
-      if (owner !== state.token) return;
+      if (!current()) return;
       if (!user || typeof user.id !== 'string' || !user.id || typeof user.name !== 'string') throw new Error('服务返回的账号信息不完整，请检查后端版本。');
-      $("#auth-connection").hidden = true;
+      connection.hidden = true;
       enterApp(user);
     } catch (error) {
-      if (owner !== state.token) return;
-      $("#auth-connection").hidden = false;
-      $("#auth-connection-status").textContent = `连接尚未完成：${error.message} 登录状态已保留，可重试连接或切换账号。`;
-    } finally { if (restoringSession === owner) { restoringSession = ""; button.disabled = false; } }
+      if (!current()) return;
+      if (error.status === 401 && error.code === "unauthorized") {
+        leaveApp();
+        $("#auth-session-expired").hidden = false;
+      } else {
+        status.textContent = `连接尚未完成：${error.message} 登录状态已保留，可重试连接或切换账号。`;
+      }
+    } finally {
+      if (restoringSession === attempt) {
+        restoringSession = null;
+        button.disabled = false;
+      }
+    }
   }
 
   async function bootstrap() {

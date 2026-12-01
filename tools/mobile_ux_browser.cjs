@@ -16,6 +16,11 @@ async function go(view) {
   await page.evaluate(view => document.querySelector('.nav-link[data-view="' + view + '"]').click(), view);
   await page.waitForFunction(view => document.body.dataset.mobileView === view, view);
 }
+async function setCalendarView(view) {
+  await page.click('#calendar-filter-open');
+  await page.click(`#calendar-view-options [data-calendar-view=${view}]`);
+  await page.locator('#calendar-tools-dialog').waitFor({state:'hidden'});
+}
 (async () => {
   const reservation = net.createServer(), port = await listen(reservation); await new Promise(resolve => reservation.close(resolve));
   const origin = 'http://127.0.0.1:' + port, chosen = 'https://mobile-fixture.daynest.test';
@@ -24,7 +29,8 @@ async function go(view) {
   let ready = false;
   for (let i = 0; i < 100; i++) { try { if ((await fetch(origin + '/healthz')).ok) { ready = true; break; } } catch {} await new Promise(resolve => setTimeout(resolve, 100)); }
   assert(ready, 'isolated API starts');
-  const account = (await (await fetch(origin + '/api/v1/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Mobile UX', email: 'mobile-ux@example.test', password: crypto.randomBytes(24).toString('hex') }) })).json()).data;
+  const fixturePassword = crypto.randomBytes(24).toString('hex');
+  const account = (await (await fetch(origin + '/api/v1/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Mobile UX', email: 'mobile-ux@example.test', password: fixturePassword }) })).json()).data;
   const bridge = fs.readFileSync(path.join(root, 'mobile/src/core.js'), 'utf8') + '\n' + fs.readFileSync(path.join(root, 'mobile/src/mobile-client.js'), 'utf8').replace('export function boot', 'function boot') + '\n' + fs.readFileSync(path.join(root, 'mobile/src/mobile-ux.js'), 'utf8').replace('export function installMobileUX', 'function installMobileUX') + '\n' +
     fs.readFileSync(path.join(root, 'mobile/src/mobile-today.js'), 'utf8').replaceAll('export function ', 'function ') + '\n' +
     fs.readFileSync(path.join(root, 'mobile/src/mobile-reminders.js'), 'utf8').replaceAll('export function ', 'function ') + '\n' +
@@ -57,10 +63,11 @@ async function go(view) {
   let todoAIGate, todoAIReceived;
   const todoAIRequests = [];
   const translationRequests = [];
-  let delayedTranslation, serviceAvailable = true;
+  let delayedTranslation, serviceAvailable = true, canVerifyAccount = true;
   await page.exposeFunction('__nativeHTTP', async options => {
     const url = new URL(options.url); assert.equal(url.origin, chosen);
     if (!serviceAvailable) throw Error('测试服务暂不可达');
+    if (url.pathname === '/api/v1/me' && !canVerifyAccount) return { status: 503, data: '{}', url: options.url };
     if (url.pathname === '/api/v1/todo-assist/steps') {
       assert.equal(options.method, 'POST');
       assert.equal(options.readTimeout, 65000);
@@ -83,7 +90,12 @@ async function go(view) {
     const response = await fetch(origin + url.pathname + url.search, { method: options.method, headers: options.headers, body: options.data });
     return { status: response.status, data: response.status === 204 ? '' : await response.text(), headers: Object.fromEntries(response.headers.entries()), url: options.url };
   });
-  await page.addInitScript(({ server, token }) => { localStorage.setItem('daynest.mobile.connection.v1', JSON.stringify({ server, httpAcknowledged: false })); localStorage.setItem('studyflow.token', token); }, { server: chosen, token: account.token });
+  await page.addInitScript(({ server, token }) => {
+    if (sessionStorage.getItem('fixture-seeded')) return;
+    localStorage.setItem('daynest.mobile.connection.v1', JSON.stringify({ server, httpAcknowledged: false }));
+    localStorage.setItem('studyflow.token', token);
+    sessionStorage.setItem('fixture-seeded', '1');
+  }, { server: chosen, token: account.token });
   await page.goto('http://127.0.0.1:' + webPort); await page.waitForFunction(() => !!window.DaynestAccount?.current?.() && !document.getElementById('mobile-tabs').hidden);
   const views = await page.locator('.nav-link[data-view]').evaluateAll(nodes => [...new Set(nodes.map(node => node.dataset.view))]);
   for (const width of [320, 360, 390]) {
@@ -97,8 +109,10 @@ async function go(view) {
       assert.equal(await page.locator('#mobile-menu').isVisible(), false, 'portrait navigation stays in the bottom tabs');
       assert.equal(await page.locator('.workspace > .topbar').isVisible(), !['calendar', 'todo', 'moods'].includes(view));
       if (view === 'calendar') {
-        for (const selector of ['#calendar-date-open', '#daily-trigger', '#calendar-filter-open', '#calendar-create']) {
-          await contained(page.locator('#panel-calendar ' + selector), selector);
+        for (const selector of ['#calendar-date-open', '#calendar-today', '#calendar-filter-open', '#calendar-create']) {
+          const control = page.locator('#panel-calendar ' + selector);
+          await contained(control, selector);
+          assert((await control.boundingBox()).height >= 44, selector + ' should have a 44px touch target');
         }
       }
       if (view === 'todo') {
@@ -431,34 +445,81 @@ async function go(view) {
     await page.waitForFunction(() => document.querySelectorAll('dialog[open]').length === 0);
     pass('dialog_' + view + '_fits_and_back_closes');
   }
-  await go('calendar'); assert(await page.locator('#panel-calendar #daily-trigger').isVisible());
+  await go('calendar');
+  await page.click('#calendar-filter-open');
+  assert(await page.locator('#calendar-tools-dialog #daily-trigger').isVisible());
   assert.equal(await page.locator('.topbar #daily-trigger').count(),0);
   await page.click('#daily-trigger'); await page.locator('#daily-dialog[open]').waitFor();
-  await page.evaluate(() => window.__nativeEvents.backButton({canGoBack:true})); pass('daily_card_lives_in_calendar');
+  await page.evaluate(() => window.__nativeEvents.backButton({canGoBack:true}));
+  assert(await page.locator('#calendar-tools-dialog[open]').isVisible());
+  await page.evaluate(() => window.__nativeEvents.backButton({canGoBack:true}));
+  pass('daily_card_is_accessible_from_calendar_tools');
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.click('[data-calendar-view=month]');
+  await setCalendarView('month');
   const monthGrid = await page.locator('.calendar-month-grid').boundingBox();
   const tabs = await page.locator('#mobile-tabs').boundingBox();
   assert(monthGrid.height <= 360 && monthGrid.y + monthGrid.height <= tabs.y, 'complete month should fit above the mobile tabs');
-  assert.equal(await page.locator('[data-calendar-view=agenda]').evaluate(button => {
-    const range = document.createRange(); range.selectNodeContents(button); return range.getClientRects().length;
-  }), 1);
-  await page.screenshot({path:path.join(out,'calendar-month.png')}); pass('calendar_complete_month_fits_first_screen');
+  assert.equal(await page.locator('.calendar-main-card > .calendar-toolbar').count(), 1);
+  assert(await page.locator('#calendar-view-options [data-calendar-view=agenda]').isHidden());
+  const weekday = await page.locator('#calendar-weekdays span').first().boundingBox();
+  const cell = await page.locator('.calendar-month-grid button').first().boundingBox();
+  assert(Math.abs(weekday.x - cell.x) < 1 && Math.abs(weekday.width - cell.width) < 1, 'weekday headings align with the date columns');
+  await page.screenshot({path:path.join(out,'calendar-integrated-month.png')}); pass('calendar_complete_month_fits_first_screen');
+  await page.evaluate(() => document.getElementById('theme-toggle').click());
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+  await page.screenshot({path:path.join(out,'calendar-integrated-dark.png')});
+  await page.evaluate(() => document.getElementById('theme-toggle').click());
   const previousTitle = await page.textContent('#calendar-title');
   await page.locator('#calendar-canvas').dispatchEvent('pointerdown', {clientX:250,clientY:300,pointerId:1,isPrimary:true,button:0});
   await page.locator('#calendar-canvas').dispatchEvent('pointerup', {clientX:100,clientY:305,pointerId:1,isPrimary:true,button:0});
   await page.waitForFunction(title=>document.getElementById('calendar-title').textContent!==title,previousTitle);
   await page.waitForTimeout(450); pass('calendar_horizontal_swipe_changes_month');
+  await page.setViewportSize({ width: 320, height: 680 });
+  for (const [view, label] of [['week', '下一周'], ['day', '下一天']]) {
+    await setCalendarView(view);
+    assert.equal(await page.locator(`[data-calendar-view=${view}]`).getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#calendar-next').getAttribute('aria-label'), label);
+    await contained(page.locator('#calendar-title'), view + ' title on narrow screen');
+  }
+  const dayTitle = await page.textContent('#calendar-title');
   await page.click('#calendar-date-open');
-  await page.fill('#calendar-jump','2026-11-13'); await page.locator('#calendar-jump').dispatchEvent('change');
-  await page.click('#calendar-tools-done');
+  await page.click('#calendar-next');
+  assert.notEqual(await page.textContent('#calendar-title'), dayTitle);
+  await page.click('#calendar-date-open');
+  await page.click('#calendar-prev');
+  assert.equal(await page.textContent('#calendar-title'), dayTitle);
+  await page.click('#calendar-today');
+  const today = await page.evaluate(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date()));
+  await page.click('#calendar-date-open');
+  assert.equal(await page.inputValue('#calendar-jump'), today);
+  await page.click('#calendar-date-close');
+  pass('calendar_narrow_header_switches_views_and_returns_to_today');
+  await page.setViewportSize({ width: 360, height: 800 });
+  await setCalendarView('month');
+  await page.click('#calendar-date-open');
+  assert(await page.locator('#calendar-date-dialog[open]').isVisible());
+  assert(await page.locator('#calendar-tools-dialog').isHidden());
+  await contained(page.locator('#calendar-date-dialog'), 'date jump sheet');
+  await page.fill('#calendar-jump','2026-11-13');
+  await page.screenshot({path:path.join(out,'calendar-integrated-date.png')});
+  await page.evaluate(() => window.__nativeEvents.backButton({canGoBack:true}));
+  await page.waitForFunction(() => document.activeElement.id === 'calendar-date-open');
+  await page.click('#calendar-date-open');
+  assert.equal(await page.inputValue('#calendar-jump'), today, 'canceling a date jump keeps the previous date');
+  await page.fill('#calendar-jump','2026-11-13');
+  await page.click('#calendar-date-form button[type=submit]');
   await page.waitForFunction(()=>document.querySelector('[data-calendar-date="2026-11-13"][aria-pressed=true]'));
+  assert.match(await page.locator('#calendar-agenda-title').textContent(), /11月13日.*星期五/);
+  await page.click('[data-calendar-date="2026-11-14"]');
+  assert.match(await page.locator('#calendar-agenda-title').textContent(), /11月14日.*星期六/);
+  await page.click('[data-calendar-date="2026-11-13"]');
   await page.click('#calendar-create');
   await page.locator('#calendar-event-dialog[open]').waitFor();
   assert((await page.inputValue('#calendar-event-start')).startsWith('2026-11-13'));
   await page.click('#calendar-dialog-close');
   pass('calendar_title_opens_direct_date_jump');
-  await page.click('#calendar-date-open');
+  await page.click('#calendar-filter-open');
+  await page.screenshot({path:path.join(out,'calendar-view-options.png')});
   await page.getByRole('button', { name: '手机日程提醒', exact: true }).click();
   const quietDialog = page.locator('#mobile-calendar-reminders[open]');
   await quietDialog.getByLabel('启用免打扰').check();
@@ -475,7 +536,7 @@ async function go(view) {
   await quietDialog.getByRole('button', { name: '关闭手机日程提醒' }).click();
   await page.click('#calendar-tools-done');
   pass('calendar_quiet_hours_accepts_cross_midnight_and_restores_saved_settings');
-  await page.click('[data-calendar-view=day]');
+  await setCalendarView('day');
   await page.waitForFunction(()=>!!document.querySelector('.calendar-time-column'));
   await page.locator('.calendar-time-column').evaluate(node => {
     const { left, top } = node.getBoundingClientRect();
@@ -488,7 +549,7 @@ async function go(view) {
   await page.click('#calendar-event-save');
   await page.waitForFunction(()=>document.getElementById('calendar-event-save').textContent==='保存修改');
   await page.click('#calendar-dialog-close'); pass('calendar_time_slot_creates_event_with_selected_time');
-  await page.click('[data-calendar-view=agenda]');
+  await setCalendarView('agenda');
   await page.getByRole('button',{name:/Calendar timeline fixture/}).first().waitFor();
   await page.screenshot({path:path.join(out,'calendar-agenda.png')}); pass('calendar_agenda_lists_saved_events');
   assert.equal(await page.locator('#calendar-search-open').count(), 0);
@@ -508,11 +569,11 @@ async function go(view) {
   await page.getByRole('button',{name:/Calendar timeline fixture/}).first().waitFor();
   assert.equal(await page.locator('#calendar-filter-open').getAttribute('data-filtered'), 'false');
   pass('calendar_search_and_source_share_one_entry_and_record_search_reveals_result');
-  await page.click('[data-calendar-view=day]');
+  await setCalendarView('day');
   const timeline = await page.locator('.calendar-time-scroll').boundingBox();
   assert(timeline.width <= 360);
   assert.equal(await page.locator('.calendar-time-grid').evaluate(node=>node.scrollWidth <= innerWidth),true);
-  await page.click('[data-calendar-view=month]');
+  await setCalendarView('month');
   assert.equal(await page.locator('#panel-transfers,#panel-bookmarks,#panel-explore,[data-view=explore]').count(),0);
   await go('focus');
   await contained(page.locator('#start-focus'), 'focus start above the fold');
@@ -620,6 +681,7 @@ async function go(view) {
   await go('english');
   await page.click('#mobile-page-action');
   await page.locator('#english-library').waitFor();
+  assert(await page.locator('#english-browse').isHidden());
   await page.waitForFunction(() => document.getElementById('mobile-page-action').textContent === '回文章');
   await page.evaluate(() => window.__nativeEvents.backButton({ canGoBack: true }));
   assert.equal(await page.locator('#english-library').isVisible(), false);
@@ -627,8 +689,20 @@ async function go(view) {
   pass('english_library_has_contextual_back');
   await page.click('[data-english-mode=practice]');
   await page.waitForFunction(() => document.getElementById('english-practice-status').textContent.includes('篇原创短文'));
+  await page.click('.english-filters summary');
   await page.selectOption('#english-level', 'B1');
-  await page.click('#english-featured [data-english-open]');
+  assert.equal(await page.locator('.english-filters').getAttribute('data-filtered'), 'true');
+  assert(await page.locator('#english-featured').isHidden());
+  await page.fill('#english-search', 'no-such-mobile-fixture-article');
+  await page.locator('#english-article-grid [data-english-open]').first().waitFor({state:'hidden'});
+  await page.click('#english-search-clear');
+  assert.equal(await page.locator('#english-level').inputValue(), 'B1');
+  const filteredArticle = page.locator('#english-article-grid [data-english-open]').first();
+  await filteredArticle.waitFor();
+  await page.click('.english-filters summary');
+  await contained(filteredArticle, 'filtered English article');
+  await page.screenshot({path:path.join(out,'english-browse-redesign.png')});
+  await filteredArticle.click();
   await page.locator('#english-reader-dialog[open]').waitFor();
   assert((await page.locator('#english-reader-summary').textContent()).trim().length > 80);
   await page.fill('#english-reading-notes', 'private fixture note');
@@ -655,9 +729,18 @@ async function go(view) {
   pass('english_translation_sends_only_excerpt_and_opens_native_browser');
 
   await go('literature');
+  await page.locator('#literature-books-view').waitFor();
+  assert(await page.locator('#ebook-search').isHidden());
+  await page.click('#ebook-shelf [data-literature-show=discover]');
+  assert.equal(await page.locator('[data-literature-mode=discover]').getAttribute('aria-pressed'), 'true');
+  const bookSearch = await page.locator('#ebook-search').boundingBox();
+  const bookSubmit = await page.locator('#ebook-search-form button[type=submit]').boundingBox();
+  assert(bookSearch && bookSubmit && Math.abs(bookSearch.y - bookSubmit.y) <= 1, 'book search has an inline submit button');
   await page.fill('#ebook-search', '爱丽丝梦游仙境');
   await page.click('#ebook-search-form button[type=submit]');
   await page.locator('#ebook-catalog [data-ebook-add=pg-11]').waitFor();
+  await contained(page.locator('#ebook-catalog .ebook-card'), 'ebook search result');
+  await page.screenshot({path:path.join(out,'literature-discover-redesign.png')});
   assert.match(await page.locator('#ebook-catalog .ebook-card').textContent(), /内置全文/);
   await page.click('#ebook-catalog [data-ebook-add=pg-11]');
   await page.waitForFunction(() => document.getElementById('ebook-content-origin').textContent === '服务器内置全文');
@@ -676,11 +759,36 @@ async function go(view) {
   assert.equal(translationRequests.at(-1), await page.locator('#ebook-page-content').textContent());
   await page.click('#ebook-reader-close');
   await page.locator('#ebook-reader-dialog[open]').waitFor({state:'detached'});
+  await page.click('[data-literature-mode=books]');
+  await page.locator('#reading-resume [data-ebook-open]').waitFor();
+  await contained(page.locator('#reading-resume'), 'reading resume');
+  await page.screenshot({path:path.join(out,'literature-shelf-redesign.png')});
   await page.click('#reading-resume [data-ebook-open]');
   await page.waitForFunction(() => document.getElementById('ebook-reader-page').textContent.startsWith('2 /'));
   await page.click('#ebook-reader-close');
   await page.locator('#ebook-reader-dialog[open]').waitFor({state:'detached'});
+  await page.click('[data-literature-mode=classics]');
+  await page.locator('#literature-classics-view').waitFor();
+  assert(await page.locator('#reading-resume').isHidden());
+  await page.selectOption('#classics-dynasty', '唐');
+  await page.locator('#classics-grid [data-classic-open]').first().waitFor();
+  assert(await page.locator('#classics-featured').isHidden());
+  await page.click('#classics-random');
+  const recommended = page.locator('#classics-featured [data-classic-open]');
+  const recommendedId = await recommended.getAttribute('data-classic-open');
+  assert.equal(await page.locator(`#literature-classics-view [data-classic-open="${recommendedId}"]`).count(), 1);
+  await page.screenshot({path:path.join(out,'literature-classics-redesign.png')});
+  await recommended.click();
+  await page.locator('#classic-reader-dialog[open]').waitFor();
+  await page.click('#classic-reader-close');
+  await page.locator('#classic-reader-dialog[open]').waitFor({state:'detached'});
+  await page.click('[data-literature-mode=discover]');
+  assert.equal(await page.locator('#ebook-search').inputValue(), '爱丽丝梦游仙境');
+  await page.click('#ebook-reset-search');
+  assert.equal(await page.locator('#ebook-search').inputValue(), '');
   pass('literature_bundled_book_can_resume_on_mobile');
+  pass('literature_tabs_keep_catalog_query_until_reset');
+  pass('literature_classics_filter_recommendation_and_reader');
   pass('ebook_translation_tracks_current_page');
 
   await go('meals');
@@ -753,6 +861,38 @@ async function go(view) {
   await page.evaluate(() => window.__nativeEvents.backButton({ canGoBack: true }));
   await page.locator('#login-form').waitFor();
   pass('mobile_auth_dark_mode_and_small_screen_registration');
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.fill('#login-email', 'mobile-ux@example.test');
+  await page.fill('#login-password', fixturePassword);
+  await page.click('#login-form button[type=submit]');
+  await page.locator('#app-view').waitFor();
+  canVerifyAccount = false;
+  await page.reload();
+  await page.locator('#auth-connection-status').getByText(/登录状态已保留/).waitFor();
+  assert(await page.locator('#login-form').isHidden());
+  assert(await page.evaluate(() => !!localStorage.getItem('studyflow.token')));
+  await page.locator('#auth-view[data-mobile-connection=ready]').waitFor();
+  canVerifyAccount = true;
+  await page.evaluate(() => window.__nativeEvents.appStateChange({ isActive: true }));
+  await page.locator('#app-view').waitFor();
+  pass('saved_login_survives_restart_and_temporary_account_api_failure');
+
+  serviceAvailable = false;
+  await page.reload();
+  await page.locator('#mobile-auth-offline').waitFor();
+  assert(await page.evaluate(() => !!localStorage.getItem('studyflow.token')));
+  serviceAvailable = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.locator('#app-view').waitFor();
+  pass('offline_start_restores_saved_login_when_network_returns');
+
+  await page.evaluate(() => localStorage.setItem('studyflow.token', 'invalid-fixture-session'));
+  await page.reload();
+  await page.locator('#auth-session-expired').waitFor();
+  await page.locator('#login-form input[type=email]').waitFor();
+  assert(await page.evaluate(() => !localStorage.getItem('studyflow.token')));
+  pass('rejected_saved_login_prompts_for_password_without_retry_loop');
   assert.deepEqual(report.errors, []); report.passed = true;
 })().catch(async error => { console.error(error); report.error = error.message; process.exitCode = 1; try { await page?.screenshot({ path: path.join(out, 'failure.png') }); } catch {} }).finally(async () => {
   fs.writeFileSync(path.join(out, 'browser-report.json'), JSON.stringify(report, null, 2) + '\n');

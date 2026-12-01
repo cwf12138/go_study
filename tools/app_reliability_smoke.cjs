@@ -27,7 +27,10 @@ const response=(data,status=200)=>({ok:status>=200&&status<300,status,headers:{g
  let release;ctx.fetch=()=>new Promise(r=>release=r);const stale=app.api('/api/v1/tasks');saved.set('studyflow.token','two');release(response([]));await assert.rejects(stale,/账号已切换/);saved.set('studyflow.token','one');
  saved.set('studyflow.token','other');let sent=false;ctx.fetch=async()=>{sent=true;return response([]);};await assert.rejects(app.api('/api/v1/tasks'),/账号已切换/);assert(!sent,'do not start an old-account request before the storage event arrives');saved.set('studyflow.token','one');
  assert.equal(app.loadDailyFocusGoal(),60,'missing goal must default to 60, not Number(null)');
- ctx.fetch=async()=>response(null,503);await app.restoreSession();assert.equal(app.state.token,'one');assert.equal(saved.get('studyflow.token'),'one');assert.equal(node('#auth-connection').hidden,false);assert.match(node('#auth-connection-status').textContent,/登录状态已保留/);
+ app.state.user=null;
+ let resolveRestore;ctx.fetch=()=>new Promise(resolve=>{resolveRestore=resolve;});
+ const coldRestore=app.restoreSession();assert.equal(node('#auth-connection').hidden,false);assert.match(node('#auth-connection-status').textContent,/正在恢复/);assert(node('#auth-reconnect').disabled);
+ resolveRestore(response(null,503));await coldRestore;assert.equal(app.state.token,'one');assert.equal(saved.get('studyflow.token'),'one');assert.equal(node('#auth-connection').hidden,false);assert.match(node('#auth-connection-status').textContent,/登录状态已保留/);
  ctx.fetch=async()=>response({id:'alice',name:'Test'});await app.restoreSession();assert.equal(createdUser.id,'alice');assert(node('#auth-connection').hidden);
  const field={id:'title',value:'first',checked:false},button={disabled:false},form={elements:[field],querySelector:()=>button,reportValidity:()=>true,resets:0,reset(){this.resets++;field.value='';}},event={currentTarget:form,preventDefault(){}};let writes=0,finish;
  const write=()=>{writes++;return new Promise(r=>finish=r);};const first=app.submitForm(event,write,'已创建');await app.submitForm(event,write,'已创建');assert.equal(writes,1);assert(button.disabled);field.value='new draft';finish();await first;assert.equal(field.value,'new draft');assert.equal(form.resets,0);assert.match(notices.at(-1)[0],/新内容已保留/);
@@ -35,9 +38,12 @@ const response=(data,status=200)=>({ok:status>=200&&status<300,status,headers:{g
  field.value='must survive';await app.submitForm(event,async()=>{throw Error('offline');},'已创建');assert.equal(field.value,'must survive');assert(!button.disabled);
  const old=app.submitForm(event,write,'已创建');app.state.token='two';finish();await old;assert.equal(field.value,'must survive','old-account save cannot reset new-account editor');app.state.token='one';
  saved.set('studyflow.token','two');ctx.fetch=async()=>response({id:'bob',name:'Bob'});await app.handleAccountStorage({key:'studyflow.token'});assert.equal(app.state.token,'two');assert.equal(saved.get('studyflow.token'),'two');assert.equal(createdUser.id,'bob');
+ app.state.user=null;
  ctx.fetch=async()=>response(null);await app.restoreSession();assert.equal(app.state.token,'two');assert.match(node('#auth-connection-status').textContent,/账号信息不完整/);
  const restoring=[];ctx.fetch=()=>new Promise(r=>restoring.push(r));const previousRestore=app.restoreSession();saved.set('studyflow.token','three');const newRestore=app.handleAccountStorage({key:'studyflow.token'});assert.equal(restoring.length,2,'new-account restoration must not be blocked behind old one');restoring[0](response({id:'old',name:'Old'}));await previousRestore;assert(node('#auth-reconnect').disabled,'old request must not unlock new-account restoration');restoring[1](response({id:'new',name:'New'}));await newRestore;assert.equal(app.state.token,'three');assert.equal(createdUser.id,'new');assert(!node('#auth-reconnect').disabled);
- ctx.fetch=async()=>response(null,401);await app.restoreSession();assert.equal(app.state.token,'');assert(!saved.has('studyflow.token'),'only invalid authentication clears persisted login');
+ app.state.user=null;
+ ctx.fetch=async()=>response(null,401);await app.restoreSession();assert.equal(saved.get('studyflow.token'),'three','a proxy 401 without the Daynest error body cannot discard the saved session');
+ ctx.fetch=async()=>({...response(null,401),json:async()=>({error:{code:'unauthorized'}})});await app.restoreSession();assert.equal(app.state.token,'');assert(!saved.has('studyflow.token'),'only invalid authentication clears persisted login');assert.equal(node('#auth-session-expired').hidden,false);
  app.state.token='renewed';app.state.user={id:'alice'};saved.set('studyflow.token','renewed');let sharedContext={session:1},expiredNotices=0;
  win.DaynestHTTP={capture:()=>sharedContext,current:c=>c===sharedContext,authExpired:()=>false,reportUnauthorized:c=>{assert.equal(c,sharedContext);expiredNotices++;}};
  ctx.fetch=async()=>response(null,401);await assert.rejects(app.api('/api/v1/tasks'),e=>e.status===401);assert.equal(expiredNotices,1);assert.equal(app.state.user.id,'alice');assert.equal(app.state.token,'renewed','shared expiry must preserve editor session until confirmation');

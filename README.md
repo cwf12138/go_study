@@ -298,7 +298,7 @@ curl -N http://localhost:8080/api/v1/events/stream \
 | `HTTP_ADDR` | `:8080` | HTTP 监听地址 |
 | `JWT_SECRET` | 开发密钥 | 生产环境必须替换，至少 24 字符 |
 | `JWT_ISSUER` | `studyflow` | token 签发者 |
-| `TOKEN_TTL` | `24h` | token 有效期 |
+| `TOKEN_TTL` | `720h`（30 天） | 登录令牌有效期，可显式覆盖 |
 | `DATA_FILE` | `data/studyflow.json` | 快照路径 |
 | `SNAPSHOT_INTERVAL` | `15s` | 快照周期 |
 | `WORKER_COUNT` | `4` | 后台事件 worker 数 |

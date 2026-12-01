@@ -32,3 +32,10 @@ html[data-theme="dark"] .ebook-card-foot .ebook-source-badge.included {
   background: #243f38;
 }
 .ebook-content-origin { min-height: 1.3em; font-weight: 650; color: var(--ink); }
+#panel-literature [hidden] { display: none !important; }
+#panel-literature #literature-discover-view .literature-books-layout { display: block; }
+#panel-literature .literature-search-hero { display: grid; gap: 10px; }
+#panel-literature .literature-search-hero h3 { margin: 0; }
+#panel-literature #literature-books-view.is-empty .library-controls label { display: none; }
+#panel-literature #ebook-shelf .literature-empty button { display: block; margin: 12px auto 0; min-height: 44px; }
+#panel-literature .literature-section-head h3 { overflow-wrap: anywhere; }

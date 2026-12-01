@@ -23,7 +23,7 @@ func Load() (Config, error) {
 		HTTPAddr:         env("HTTP_ADDR", ":8080"),
 		JWTSecret:        env("JWT_SECRET", "development-secret-change-me-please"),
 		JWTIssuer:        env("JWT_ISSUER", "studyflow"),
-		TokenTTL:         duration("TOKEN_TTL", 24*time.Hour),
+		TokenTTL:         duration("TOKEN_TTL", 30*24*time.Hour),
 		DataFile:         env("DATA_FILE", "data/studyflow.json"),
 		SnapshotInterval: duration("SNAPSHOT_INTERVAL", 15*time.Second),
 		WorkerCount:      integer("WORKER_COUNT", 4),

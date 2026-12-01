@@ -69,7 +69,7 @@ if [[ ! -e /etc/daynest/daynest.env ]]; then
 HTTP_ADDR=0.0.0.0:80
 JWT_SECRET=$jwt_secret
 JWT_ISSUER=studyflow
-TOKEN_TTL=24h
+TOKEN_TTL=720h
 DATA_FILE=/var/lib/daynest/data/studyflow.json
 FRONTEND_DIR=/opt/daynest/current/assets
 SNAPSHOT_INTERVAL=15s

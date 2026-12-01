@@ -169,6 +169,7 @@ export function boot({ Http, App, Files, defaultServer = '', appVersion = '' }) 
       openSettings,
       retry: () => fatal ? location.reload() : connect(),
       offline: () => window.DaynestMobile.openOfflineReader(),
+      hasSavedSession: () => !!connection && !!token(),
     });
     window.DaynestMobile.showAuthError = auth.showError;
     $('offline-close').addEventListener('click',closeReader);
@@ -179,7 +180,8 @@ export function boot({ Http, App, Files, defaultServer = '', appVersion = '' }) 
       if (loaded || loading) return; if (fatal) { location.reload(); return; }
       loading = true;
       try {
-        await Files.setSession({ token: token() });
+        session = token();
+        await Files.setSession({ token: session });
         for (const placeholder of document.querySelectorAll('script[data-mobile-src]')) {
           const src = placeholder.dataset.mobileSrc; if (!src.startsWith('/static/')) throw Error('安装包脚本路径无效');
           await new Promise((resolve, reject) => { const script = document.createElement('script'); script.src = src; script.onload = resolve; script.onerror = () => reject(Error('安装包资源不完整，请重载或重新打包。')); document.body.append(script); });
@@ -218,7 +220,9 @@ export function boot({ Http, App, Files, defaultServer = '', appVersion = '' }) 
         connection = next;
         if (changed) generation++;
         if (loaded && changed) { history.replaceState(null, '', '/#dashboard'); location.reload(); return; }
+        const alreadyLoaded = loaded;
         await activate(); updateConnectionStatus(true); state('已连接'); auth.connection('ready', '', !!connection); setup.close();
+        if (alreadyLoaded && authVisible() && token()) document.getElementById('auth-reconnect')?.click();
       } catch (error) {
         if (credentialsChanged && loaded) fatal = true;
         const message = (error.message || '暂时无法连接，请检查手机网络后重试。') + (fatal ? ' 请重新加载后再试。' : '');
@@ -247,7 +251,7 @@ export function boot({ Http, App, Files, defaultServer = '', appVersion = '' }) 
 
     function syncSession() { const next = token(); if (next !== session) { session = next; for (const id of pending) Files.cancel({ id }).catch(() => {}); pending.clear(); Files.setSession({ token: next }).catch(() => {}); } }
     document.addEventListener('daynest:account-ready', syncSession);
-    document.getElementById('logout').addEventListener('click', () => { queueMicrotask(syncSession); });
+    document.addEventListener('daynest:account-leaving', () => { queueMicrotask(syncSession); });
     window.addEventListener('storage', event => { if (event.key === 'studyflow.token' || event.key === null) syncSession(); });
     document.addEventListener('click', event => {
       const anchor = event.target.closest?.('a[download]'); if (!anchor || !/^(blob:|data:)/.test(anchor.href)) return;
@@ -264,12 +268,18 @@ export function boot({ Http, App, Files, defaultServer = '', appVersion = '' }) 
       if (window.DaynestMobileUX?.back()) return;
       if (canGoBack) history.back(); else App.minimizeApp();
     });
+    function reconnectOnStartup() {
+      const expected = connection?.server || primaryServer;
+      if (expected && $('server').value === expected) return connect();
+    }
+    window.addEventListener('online', () => {
+      if (!loaded && !busy && !fatal && !setup.open && !reader.open) reconnectOnStartup();
+    });
     await App.addListener('appStateChange', async ({ isActive }) => {
       if (!isActive) { foregroundCheck?.abort(); window.dispatchEvent(new Event('daynest:mobile-pause')); return; }
       if (busy || fatal || setup.open || reader.open) return;
       if (!loaded) {
-        const expected = connection?.server || primaryServer;
-        if (expected && $('server').value === expected) await connect();
+        await reconnectOnStartup();
         return;
       }
       if (!connection || (foregroundCheck && !foregroundCheck.signal.aborted)) return;
@@ -281,7 +291,7 @@ export function boot({ Http, App, Files, defaultServer = '', appVersion = '' }) 
         updateConnectionStatus(true);
         state('已连接');
         if (authVisible()) auth.connection('ready', '', true);
-        if (token()) document.getElementById('app-sync-retry')?.click();
+        if (token()) document.getElementById(authVisible() ? 'auth-reconnect' : 'app-sync-retry')?.click();
       } catch (error) {
         if (!check.signal.aborted) {
           updateConnectionStatus(false);
@@ -363,7 +373,9 @@ function installMobileAuth(actions) {
     const restoring = !card.querySelector('#auth-connection').hidden;
     const pending = submitButtons.some(button => button.disabled);
     const ready = root.dataset.mobileConnection === 'ready';
-    heading.textContent = registering ? '创建 Daynest 账号' : '欢迎回来';
+    const recovering = restoring || (!ready && actions.hasSavedSession());
+    heading.textContent = recovering ? '恢复登录' : registering ? '创建 Daynest 账号' : '欢迎回来';
+    description.hidden = recovering;
     description.textContent = registering ? '填写昵称、邮箱和密码。' : '使用邮箱登录你的 Daynest 账号。';
     note.textContent = registering ? '已有账号？' : '第一次使用？';
     for (const [index, button] of [...tabs.querySelectorAll('button')].entries()) {
@@ -397,7 +409,8 @@ function installMobileAuth(actions) {
     connection(phase, message = '', canReadOffline = false) {
       root.dataset.mobileConnection = phase;
       status.hidden = phase === 'ready';
-      status.querySelector('p').textContent = phase === 'connecting' ? '正在检查服务连接…' : message;
+      status.querySelector('p').textContent = phase === 'connecting' ? '正在检查服务连接…'
+        : phase === 'offline' && actions.hasSavedSession() ? message + ' 登录状态已保留。' : message;
       retry.hidden = phase !== 'offline';
       settings.hidden = phase !== 'offline';
       offline.hidden = phase !== 'offline' || !canReadOffline;
