@@ -18,7 +18,7 @@ const A=ctx.window.searchTesting,settle=()=>new Promise(r=>setImmediate(r));
 (async()=>{
  assert(A,'test harness injection');A.open();assert(E('dialog').open);E('input').value='中文';assert(await A.search());
  assert.equal(requests.at(-1).path,'/api/v1/search');assert.equal(requests.at(-1).method,'POST');assert(!requests.at(-1).path.includes('中文'));assert.equal(requests.at(-1).headers.Authorization,'Bearer alice');
- assert.deepEqual(JSON.parse(requests.at(-1).body).sources.sort(),['calendar','fitness','moods','todos']);
+ assert.deepEqual(JSON.parse(requests.at(-1).body).sources.sort(),['calendar','moods','todos']);
  assert(E('results').innerHTML.includes('<mark>中文</mark>'));assert(E('preview').innerHTML.includes('&lt;img'));assert(!E('preview').innerHTML.includes('<img'));assert(!E('open').hidden);
  A.state.query='[a] .*';assert(A.highlight('[a] .* <script>').includes('<mark>[a]</mark>'));assert(A.highlight('[a] .* <script>').includes('&lt;script&gt;'));
  A.state.selectedSources.clear();const before=requests.length;assert.equal(await A.search(),false);assert.equal(requests.length,before);assert(E('status').textContent.includes('至少选择'));

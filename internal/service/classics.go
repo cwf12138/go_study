@@ -42,6 +42,17 @@ func (s *Service) ClassicalWork(id string) (domain.ClassicalWork, error) {
 			return work, nil
 		}
 	}
+	if strings.HasPrefix(id, "online-") {
+		s.classicsMu.RLock()
+		defer s.classicsMu.RUnlock()
+		for _, collection := range s.classicsOnline {
+			for _, work := range collection.Works {
+				if work.ID == id {
+					return work, nil
+				}
+			}
+		}
+	}
 	return domain.ClassicalWork{}, domain.ErrNotFound
 }
 func (s *Service) ListClassicalStudies(ctx context.Context, userID string) ([]domain.ClassicalStudy, error) {

@@ -53,16 +53,27 @@ func (b *BigModel) Recommend(ctx context.Context, in MealRequest) (Recommendatio
 }
 
 func (b *BigModel) complete(ctx context.Context, instructions string, in any, maxTokens int) (string, error) {
+	release, err := b.acquire()
+	if err != nil {
+		return "", err
+	}
+	defer release()
+	return b.completeAcquired(ctx, instructions, in, maxTokens, false)
+}
+
+func (b *BigModel) acquire() (func(), error) {
 	if strings.ContainsAny(b.apiKey, " \t\r\n") {
-		return "", errors.New("智谱密钥含空格或换行，请检查服务配置")
+		return nil, errors.New("智谱密钥含空格或换行，请检查服务配置")
 	}
 	select {
 	case b.active <- struct{}{}:
-		defer func() { <-b.active }()
+		return func() { <-b.active }, nil
 	default:
-		return "", errors.New("智谱正在处理另一条请求，请稍后重试")
+		return nil, errors.New("智谱正在处理另一条请求，请稍后重试")
 	}
+}
 
+func (b *BigModel) completeAcquired(ctx context.Context, instructions string, in any, maxTokens int, fast bool) (string, error) {
 	input, _ := json.Marshal(in)
 	payload := map[string]any{
 		"model": b.model, "stream": false, "max_tokens": maxTokens, "temperature": 0.4,
@@ -72,29 +83,13 @@ func (b *BigModel) complete(ctx context.Context, instructions string, in any, ma
 			{"role": "user", "content": string(input)},
 		},
 	}
-	if b.model == "glm-4.7" || strings.HasPrefix(b.model, "glm-4.7-") {
+	if b.model == "glm-4.7" || strings.HasPrefix(b.model, "glm-4.7-") ||
+		fast && (strings.HasPrefix(b.model, "glm-4.5") || strings.HasPrefix(b.model, "glm-4.6")) {
 		payload["thinking"] = map[string]string{"type": "disabled"}
 	}
-	body, _ := json.Marshal(payload)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, bigModelEndpoint, bytes.NewReader(body))
+	raw, err := b.postJSON(ctx, bigModelEndpoint, payload, "bigmodel_inference")
 	if err != nil {
-		return "", errors.New("无法创建智谱请求")
-	}
-	req.Header.Set("Authorization", "Bearer "+b.apiKey)
-	req.Header.Set("Content-Type", "application/json")
-	res, err := b.client.Do(req)
-	if err != nil {
-		return "", bigModelTransportFailure(req, err)
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return "", bigModelFailure(res.StatusCode)
-	}
-
-	const maxResponse = 256 << 10
-	raw, err := io.ReadAll(io.LimitReader(res.Body, maxResponse+1))
-	if err != nil || len(raw) > maxResponse {
-		return "", errors.New("智谱响应中断或超出大小限制")
+		return "", err
 	}
 	var result struct {
 		Choices []struct {
@@ -112,6 +107,33 @@ func (b *BigModel) complete(ctx context.Context, instructions string, in any, ma
 		return "", errors.New("智谱没有完成这次生成，可以简化描述后重试")
 	}
 	return choice.Message.Content, nil
+}
+
+func (b *BigModel) postJSON(ctx context.Context, endpoint string, payload any, stage string) ([]byte, error) {
+	body, _ := json.Marshal(payload)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return nil, errors.New("无法创建智谱请求")
+	}
+	req.Header.Set("Authorization", "Bearer "+b.apiKey)
+	req.Header.Set("Content-Type", "application/json")
+	res, err := b.client.Do(req)
+	if err != nil {
+		failure := bigModelTransportFailure(req, err)
+		failure.Stage = stage
+		return nil, failure
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return nil, bigModelFailure(res.StatusCode)
+	}
+
+	const maxResponse = 256 << 10
+	raw, err := io.ReadAll(io.LimitReader(res.Body, maxResponse+1))
+	if err != nil || len(raw) > maxResponse {
+		return nil, errors.New("智谱响应中断或超出大小限制")
+	}
+	return raw, nil
 }
 
 func bigModelTransportFailure(req *http.Request, err error) *RequestFailure {

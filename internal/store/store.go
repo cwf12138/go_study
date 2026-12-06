@@ -62,9 +62,12 @@ type Repository interface {
 	SaveLedger(context.Context, domain.LedgerEntry, int) (domain.LedgerEntry, error)
 	SaveKeepsake(context.Context, domain.Keepsake, int) (domain.Keepsake, error)
 	CreateHabit(context.Context, domain.Habit) error
+	EditHabit(context.Context, string, string, string, string, time.Time) (domain.Habit, error)
 	HabitByID(context.Context, string) (domain.Habit, error)
 	ListHabits(context.Context, string) ([]domain.Habit, error)
 	CreateExploration(context.Context, domain.Exploration) error
+	UpdateCheckin(context.Context, domain.Exploration) (domain.Exploration, error)
+	DeleteCheckin(context.Context, string, string) error
 	SaveDailyCard(context.Context, domain.Exploration, *bool, *string) (domain.Exploration, error)
 	ListExplorations(context.Context, string) ([]domain.Exploration, error)
 	CompleteExploration(context.Context, string, string, string, time.Time) (domain.Exploration, error)

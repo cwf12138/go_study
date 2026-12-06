@@ -11,12 +11,28 @@ import (
 )
 
 type TimelineItem struct {
-	ID      string    `json:"id"`
-	Kind    string    `json:"kind"`
-	Title   string    `json:"title"`
-	At      time.Time `json:"at"`
-	Minutes int       `json:"minutes,omitempty"`
+	ID      string           `json:"id"`
+	Kind    string           `json:"kind"`
+	Title   string           `json:"title"`
+	At      time.Time        `json:"at"`
+	Minutes int              `json:"minutes,omitempty"`
+	Checkin *TimelineCheckin `json:"checkin,omitempty"`
 }
+
+type TimelineCheckin struct {
+	ID       string                  `json:"id"`
+	Title    string                  `json:"title"`
+	PlaceKey string                  `json:"place_key"`
+	Date     string                  `json:"date"`
+	City     string                  `json:"city"`
+	Notes    string                  `json:"notes"`
+	Location *domain.CheckinLocation `json:"location,omitempty"`
+}
+
+func checkinView(entry domain.Exploration) TimelineCheckin {
+	return TimelineCheckin{ID: entry.ID, Title: entry.Title, PlaceKey: domain.CheckinPlaceKey(entry.Title, entry.Place), Date: entry.Date, City: entry.Place, Notes: entry.Body, Location: entry.Location}
+}
+
 type TimelineResult struct {
 	Items        []TimelineItem `json:"items"`
 	Total        int            `json:"total"`
@@ -32,7 +48,7 @@ func (s *Service) Timeline(ctx context.Context, userID, month, kind string, offs
 	if offset < -840 || offset > 840 || page < 1 || page > 100000 {
 		return result, fmt.Errorf("%w: invalid timeline parameters", domain.ErrInvalidInput)
 	}
-	valid := map[string]bool{"": true, "task": true, "todo": true, "focus": true, "book": true, "memo": true}
+	valid := map[string]bool{"": true, "task": true, "todo": true, "focus": true, "book": true, "memo": true, "checkin": true}
 	if !valid[kind] {
 		return result, fmt.Errorf("%w: invalid activity type", domain.ErrInvalidInput)
 	}
@@ -91,6 +107,25 @@ func (s *Service) Timeline(ctx context.Context, userID, month, kind string, offs
 	for _, item := range memos {
 		if item.DeletedAt == nil {
 			add(item.ID, "memo", item.Title, item.CreatedAt, 0)
+		}
+	}
+	if kind == "" || kind == "checkin" {
+		explorations, err := s.repo.ListExplorations(ctx, userID)
+		if err != nil {
+			return result, err
+		}
+		for _, entry := range explorations {
+			if entry.Kind != "checkin" {
+				continue
+			}
+			at, err := time.ParseInLocation("2006-01-02", entry.Date, zone)
+			if err == nil && !at.Before(start) && at.Before(end) {
+				checkin := checkinView(entry)
+				items = append(items, TimelineItem{
+					ID: "checkin:" + entry.ID, Kind: "checkin", Title: entry.Title, At: at,
+					Checkin: &checkin,
+				})
+			}
 		}
 	}
 	sort.Slice(items, func(i, j int) bool {

@@ -1,7 +1,7 @@
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const root = path.join(__dirname, '../internal/httpapi/assets');
 const css = fs.readFileSync(path.join(root, 'layout.css'), 'utf8');
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
 assert(html.lastIndexOf('<link rel="stylesheet"') === html.indexOf('<link rel="stylesheet" href="/static/layout.css'));
 assert(css.includes('--page-width: 1440px'));
 assert(css.includes('--page-width: 1680px'));

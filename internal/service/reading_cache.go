@@ -29,6 +29,7 @@ func (s *Service) SetReadingCache(dir string) error {
 		}
 	}
 	s.loadBookIndex()
+	s.loadOnlineClassicsCache()
 	return nil
 }
 

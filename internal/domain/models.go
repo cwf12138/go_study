@@ -823,6 +823,8 @@ type ClassicalWork struct {
 	Appreciation string                `json:"appreciation"`
 	Tags         []string              `json:"tags"`
 	Featured     bool                  `json:"featured,omitempty"`
+	Collection   string                `json:"collection,omitempty"`
+	SourceURL    string                `json:"source_url,omitempty"`
 }
 
 type ClassicalStudy struct {

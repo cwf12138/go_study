@@ -2,23 +2,43 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"github.com/example/studyflow/internal/domain"
-	"github.com/example/studyflow/internal/platform"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
 	_ "time/tzdata"
 	"unicode/utf8"
+
+	"github.com/example/studyflow/internal/domain"
+	"github.com/example/studyflow/internal/platform"
 )
 
 type CreateHabitInput struct {
+	ID           string `json:"id"`
 	Title        string `json:"title"`
 	Description  string `json:"description"`
 	Icon         string `json:"icon"`
 	TimeZone     string `json:"time_zone"`
 	WeeklyTarget int    `json:"weekly_target"`
 }
+
+type EditHabitInput struct {
+	Title       string `json:"title"`
+	Description string `json:"description"`
+}
+
+var habitRequestID = regexp.MustCompile(`^[a-f0-9]{32}$`)
+
+func habitDetails(title, description string) (EditHabitInput, error) {
+	details := EditHabitInput{Title: strings.TrimSpace(title), Description: strings.TrimSpace(description)}
+	if details.Title == "" || utf8.RuneCountInString(details.Title) > 80 || utf8.RuneCountInString(details.Description) > 300 {
+		return details, fmt.Errorf("%w: 名称须为 1–80 字，说明不超过 300 字", domain.ErrInvalidInput)
+	}
+	return details, nil
+}
+
 type HabitView struct {
 	domain.Habit
 	Today           string `json:"today"`
@@ -31,10 +51,15 @@ type HabitView struct {
 }
 
 func (s *Service) CreateHabit(ctx context.Context, user string, in CreateHabitInput) (HabitView, error) {
-	in.Title = strings.TrimSpace(in.Title)
-	in.Description = strings.TrimSpace(in.Description)
-	if in.Title == "" || utf8.RuneCountInString(in.Title) > 80 || utf8.RuneCountInString(in.Description) > 300 {
-		return HabitView{}, fmt.Errorf("%w: 名称须为 1–80 字，说明不超过 300 字", domain.ErrInvalidInput)
+	details, err := habitDetails(in.Title, in.Description)
+	if err != nil {
+		return HabitView{}, err
+	}
+	id := in.ID
+	if id == "" {
+		id = platform.NewID()
+	} else if !habitRequestID.MatchString(id) {
+		return HabitView{}, fmt.Errorf("%w: 无效的任务标识", domain.ErrInvalidInput)
 	}
 	if in.TimeZone == "" {
 		in.TimeZone = "Asia/Shanghai"
@@ -58,12 +83,31 @@ func (s *Service) CreateHabit(ctx context.Context, user string, in CreateHabitIn
 		return HabitView{}, fmt.Errorf("%w: 无效图标", domain.ErrInvalidInput)
 	}
 	now := s.now().UTC()
-	h := domain.Habit{ID: platform.NewID(), UserID: user, Title: in.Title, Description: in.Description, Icon: in.Icon, TimeZone: in.TimeZone, StartDate: now.In(zone).Format("2006-01-02"), Checkins: []string{}, CreatedAt: now, UpdatedAt: now}
+	h := domain.Habit{ID: id, UserID: user, Title: details.Title, Description: details.Description, Icon: in.Icon, TimeZone: in.TimeZone, StartDate: now.In(zone).Format("2006-01-02"), Checkins: []string{}, CreatedAt: now, UpdatedAt: now}
 	h.WeeklyTarget = in.WeeklyTarget
 	if err := s.repo.CreateHabit(ctx, h); err != nil {
+		if in.ID != "" && errors.Is(err, domain.ErrConflict) {
+			old, lookupErr := s.repo.HabitByID(ctx, id)
+			if lookupErr == nil && old.UserID == user && old.Title == h.Title && old.Description == h.Description && old.Icon == h.Icon && old.TimeZone == h.TimeZone && old.WeeklyTarget == h.WeeklyTarget {
+				return habitView(old, now), nil
+			}
+		}
 		return HabitView{}, err
 	}
 	return habitView(h, now), nil
+}
+
+func (s *Service) EditHabit(ctx context.Context, user, id string, in EditHabitInput) (HabitView, error) {
+	details, err := habitDetails(in.Title, in.Description)
+	if err != nil {
+		return HabitView{}, err
+	}
+	now := s.now().UTC()
+	habit, err := s.repo.EditHabit(ctx, user, id, details.Title, details.Description, now)
+	if err != nil {
+		return HabitView{}, err
+	}
+	return habitView(habit, now), nil
 }
 func (s *Service) ListHabits(ctx context.Context, user string) ([]HabitView, error) {
 	items, err := s.repo.ListHabits(ctx, user)
@@ -71,8 +115,9 @@ func (s *Service) ListHabits(ctx context.Context, user string) ([]HabitView, err
 		return nil, err
 	}
 	result := make([]HabitView, 0, len(items))
+	now := s.now()
 	for _, h := range items {
-		result = append(result, habitView(h, s.now()))
+		result = append(result, habitView(h, now))
 	}
 	return result, nil
 }
@@ -89,14 +134,15 @@ func (s *Service) CheckHabit(ctx context.Context, user, id, date string, checked
 		return HabitView{}, fmt.Errorf("%w: 习惯时区无效", domain.ErrInvalidInput)
 	}
 	d, err := time.Parse("2006-01-02", date)
-	if err != nil || d.Format("2006-01-02") != date || date < h.StartDate || date > s.now().In(zone).Format("2006-01-02") {
+	now := s.now()
+	if err != nil || d.Format("2006-01-02") != date || date < h.StartDate || date > now.In(zone).Format("2006-01-02") {
 		return HabitView{}, fmt.Errorf("%w: 只能记录创建日起至今天的日期", domain.ErrInvalidInput)
 	}
-	h, err = s.repo.SetHabitCheck(ctx, user, id, date, checked, s.now().UTC())
+	h, err = s.repo.SetHabitCheck(ctx, user, id, date, checked, now.UTC())
 	if err != nil {
 		return HabitView{}, err
 	}
-	return habitView(h, s.now()), nil
+	return habitView(h, now), nil
 }
 func (s *Service) ArchiveHabit(ctx context.Context, user, id string, archived bool) (HabitView, error) {
 	h, err := s.repo.SetHabitArchived(ctx, user, id, archived, s.now().UTC())

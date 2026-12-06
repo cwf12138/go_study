@@ -13,7 +13,37 @@ func cloneExploration(e domain.Exploration) domain.Exploration {
 		t := *e.CompletedAt
 		e.CompletedAt = &t
 	}
+	if e.Location != nil {
+		point := *e.Location
+		e.Location = &point
+	}
 	return e
+}
+
+func (m *Memory) UpdateCheckin(_ context.Context, updated domain.Exploration) (domain.Exploration, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	old, ok := m.explorations[updated.ID]
+	if !ok || old.UserID != updated.UserID || old.Kind != "checkin" {
+		return domain.Exploration{}, domain.ErrNotFound
+	}
+	updated.CreatedAt = old.CreatedAt
+	if (old.Date != updated.Date || domain.CheckinPlaceKey(old.Title, old.Place) != domain.CheckinPlaceKey(updated.Title, updated.Place)) && m.hasCheckinOnDay(updated) {
+		return domain.Exploration{}, domain.ErrConflict
+	}
+	m.explorations[updated.ID] = cloneExploration(updated)
+	return cloneExploration(updated), nil
+}
+
+func (m *Memory) DeleteCheckin(_ context.Context, user, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	old, ok := m.explorations[id]
+	if !ok || old.UserID != user || old.Kind != "checkin" {
+		return domain.ErrNotFound
+	}
+	delete(m.explorations, id)
+	return nil
 }
 func (m *Memory) CreateExploration(_ context.Context, e domain.Exploration) error {
 	m.mu.Lock()
@@ -23,6 +53,9 @@ func (m *Memory) CreateExploration(_ context.Context, e domain.Exploration) erro
 			return domain.ErrConflict
 		}
 		return domain.ErrNotFound
+	}
+	if e.Kind == "checkin" && m.hasCheckinOnDay(e) {
+		return domain.ErrConflict
 	}
 	count := 0
 	for _, v := range m.explorations {
@@ -35,6 +68,18 @@ func (m *Memory) CreateExploration(_ context.Context, e domain.Exploration) erro
 	}
 	m.explorations[e.ID] = cloneExploration(e)
 	return nil
+}
+
+// hasCheckinOnDay requires m.mu to be held by the caller.
+func (m *Memory) hasCheckinOnDay(entry domain.Exploration) bool {
+	key := domain.CheckinPlaceKey(entry.Title, entry.Place)
+	for _, item := range m.explorations {
+		if item.ID != entry.ID && item.UserID == entry.UserID && item.Kind == "checkin" &&
+			item.Date == entry.Date && domain.CheckinPlaceKey(item.Title, item.Place) == key {
+			return true
+		}
+	}
+	return false
 }
 func (m *Memory) ListExplorations(_ context.Context, user string) ([]domain.Exploration, error) {
 	m.mu.RLock()

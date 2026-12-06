@@ -114,7 +114,9 @@ public final class MallMapActivity extends AppCompatActivity {
     private void showConsent() {
         AlertDialog consent = new AlertDialog.Builder(this)
                 .setTitle("使用高德地图")
-                .setMessage("地图由北京高德图强科技有限公司的高德开放平台地图 SDK 提供，用于显示底图和选择商场位置。高德可能处理用于展示和鉴权的设备、应用及网络信息。Daynest 不通过此功能请求手机定位权限，也不会把评分和备注发送给高德。")
+                .setMessage(getIntent().getBooleanExtra("checkin", false)
+                        ? "地图由北京高德图强科技有限公司的高德开放平台地图 SDK 提供，用于显示底图和选择打卡位置。高德可能处理用于展示和鉴权的设备、应用及网络信息。Daynest 不通过此功能请求手机定位权限，也不会把备注发送给高德。"
+                        : "地图由北京高德图强科技有限公司的高德开放平台地图 SDK 提供，用于显示底图和选择商场位置。高德可能处理用于展示和鉴权的设备、应用及网络信息。Daynest 不通过此功能请求手机定位权限，也不会把评分和备注发送给高德。")
                 .setNegativeButton("暂不使用", (dialog, button) -> finish())
                 .setPositiveButton("同意并打开", (dialog, button) -> {
                     getPreferences(MODE_PRIVATE).edit().putBoolean(CONSENT, true).apply();
@@ -172,9 +174,9 @@ public final class MallMapActivity extends AppCompatActivity {
                 try {
                     showSavedAndCandidatePoints(map, state == null);
                     if (pending != null) select(map, pending, candidate, pendingName);
-                    else status.setText("轻点地图或商场标记，然后确认位置。");
+                    else status.setText(getIntent().getBooleanExtra("checkin", false) ? "轻点地图，然后确认打卡位置。" : "轻点地图或商场标记，然后确认位置。");
                 } catch (RuntimeException | JSONException error) {
-                    reportFailure("商场位置暂时无法在地图上显示。");
+                    reportFailure(getIntent().getBooleanExtra("checkin", false) ? "打卡位置暂时无法在地图上显示。" : "商场位置暂时无法在地图上显示。");
                 }
             });
         } catch (RuntimeException | LinkageError error) {
@@ -243,7 +245,7 @@ public final class MallMapActivity extends AppCompatActivity {
         handler.removeCallbacks(loadTimeout);
         status.setText(message);
         confirm.setEnabled(true);
-        confirm.setText("返回商场足迹");
+        confirm.setText(getIntent().getBooleanExtra("checkin", false) ? "返回打卡表单" : "返回商场足迹");
         confirm.setOnClickListener(view -> {
             setResult(RESULT_OK, new Intent().putExtra("error", true));
             finish();

@@ -3,7 +3,7 @@ const root = path.resolve(__dirname, '..'), android = path.join(root, 'android')
 if (!fs.existsSync(path.join(android, 'app/src/main/AndroidManifest.xml'))) throw Error('先执行 npm run android:init 创建 Android 工程。');
 const java = path.join(android, 'app/src/main/java/app/daynest/personal'), xml = path.join(android, 'app/src/main/res/xml');
 fs.mkdirSync(java, { recursive: true }); fs.mkdirSync(xml, { recursive: true });
-for (const file of ['MainActivity.java', 'DaynestFilesPlugin.java', 'DaynestRemindersPlugin.java', 'CalendarReminderReceiver.java', 'DaynestBrowsersPlugin.java']) fs.copyFileSync(path.join(root, 'native', file), path.join(java, file));
+for (const file of ['MainActivity.java', 'DaynestFilesPlugin.java', 'DaynestRemindersPlugin.java', 'CalendarReminderReceiver.java', 'DaynestGentlePlugin.java', 'GentleReminderReceiver.java', 'DaynestBrowsersPlugin.java', 'DaynestSpeechPlugin.java']) fs.copyFileSync(path.join(root, 'native', file), path.join(java, file));
 fs.copyFileSync(path.join(root, 'native/network_security_config.xml'), path.join(xml, 'network_security_config.xml'));
 fs.copyFileSync(path.join(root, 'native/daynest_icon.xml'), path.join(android, 'app/src/main/res/drawable/daynest_icon.xml'));
 const manifest = path.join(android, 'app/src/main/AndroidManifest.xml');
@@ -12,6 +12,9 @@ if (!content.includes('android.intent.category.APP_BROWSER')) {
   const browserQuery = '        <intent>\n            <action android:name="android.intent.action.MAIN" />\n            <category android:name="android.intent.category.APP_BROWSER" />\n        </intent>\n';
   content = content.includes('</queries>') ? content.replace('</queries>', browserQuery + '    </queries>') :
     content.replace('<application', '<queries>\n' + browserQuery + '    </queries>\n\n    <application');
+}
+if (!content.includes('android.intent.action.TTS_SERVICE')) {
+  content = content.replace(/ *<\/queries>/, '        <intent>\n            <action android:name="android.intent.action.TTS_SERVICE" />\n        </intent>\n    </queries>');
 }
 content = content.replace(/android:allowBackup="[^"]*"/, 'android:allowBackup="false"');
 content = content.replace(/android:icon="[^"]*"/, 'android:icon="@drawable/daynest_icon"').replace(/android:roundIcon="[^"]*"/, 'android:roundIcon="@drawable/daynest_icon"');
@@ -23,7 +26,7 @@ if (!content.includes('android:name=".MallMapActivity"')) content = content.repl
 for (const permission of ['ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION']) {
   if (!content.includes('android.permission.'+permission)) content = content.replace('</manifest>', '    <uses-permission android:name="android.permission.'+permission+'" />\n</manifest>');
 }
-for (const permission of ['POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED', 'SCHEDULE_EXACT_ALARM']) {
+for (const permission of ['POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED', 'SCHEDULE_EXACT_ALARM', 'PACKAGE_USAGE_STATS', 'VIBRATE']) {
   if (!content.includes('android.permission.' + permission)) content = content.replace('</manifest>', '    <uses-permission android:name="android.permission.' + permission + '" />\n</manifest>');
 }
 if (!content.includes('android:name=".CalendarReminderReceiver"')) content = content.replace('</application>', `    <receiver android:name=".CalendarReminderReceiver" android:exported="false">
@@ -37,6 +40,15 @@ if (!content.includes('android:name=".CalendarReminderReceiver"')) content = con
 if (!content.includes('android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED')) {
   content = content.replace('<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />', '<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />\n                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />');
 }
+if (!content.includes('android:name=".GentleReminderReceiver"')) content = content.replace('</application>', `    <receiver android:name=".GentleReminderReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+    </application>`);
 fs.writeFileSync(manifest, content);
 const styles = path.join(android, 'app/src/main/res/values/styles.xml');
 let style = fs.readFileSync(styles, 'utf8');

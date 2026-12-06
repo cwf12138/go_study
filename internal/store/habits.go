@@ -39,6 +39,18 @@ func (m *Memory) HabitByID(_ context.Context, id string) (domain.Habit, error) {
 	}
 	return cloneHabit(h), nil
 }
+
+func (m *Memory) EditHabit(_ context.Context, user, id, title, description string, now time.Time) (domain.Habit, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	habit, ok := m.habits[id]
+	if !ok || habit.UserID != user {
+		return domain.Habit{}, domain.ErrNotFound
+	}
+	habit.Title, habit.Description, habit.UpdatedAt = title, description, now
+	m.habits[id] = habit
+	return cloneHabit(habit), nil
+}
 func (m *Memory) ListHabits(_ context.Context, user string) ([]domain.Habit, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()

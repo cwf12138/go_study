@@ -28,7 +28,6 @@
 }
 
 #mobile-page-action, #mobile-profile-open, #mobile-channel-back, .mobile-product-sheet, .mobile-home-tabs, .mobile-mood-review-head, .mobile-mood-footer, .mobile-mood-scene { display: none; }
-#mobile-todo-add[hidden], #mobile-todo-filter[hidden], .mobile-todo-options-body [hidden] { display: none; }
 .mobile-home-section:not([hidden]) { display: contents; }
 .mobile-product [data-channel-group="记录"] { --channel-ink: var(--dn-record-mark); --channel-bg: var(--dn-record-tint); }
 .mobile-product [data-channel-group="学习"] { --channel-ink: var(--dn-study-mark); --channel-bg: var(--dn-study-tint); }
@@ -72,7 +71,7 @@
     background: var(--paper);
     border-bottom: 1px solid var(--line);
   }
-  .mobile-product:is([data-mobile-view="calendar"], [data-mobile-view="todo"], [data-mobile-view="moods"]) .workspace > .topbar { display: none; }
+  .mobile-product:is([data-mobile-view="calendar"], [data-mobile-view="moods"]) .workspace > .topbar { display: none; }
   .mobile-product .topbar > div:first-of-type { grid-area: 1 / 1; text-align: start; min-width: 0; }
   .mobile-product .topbar h2 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(18px, 5vw, 24px); font-weight: 760; line-height: 1.3; }
   .mobile-product .topbar > div:first-of-type:has(#mobile-channel-back:not([hidden])) { display: flex; align-items: center; gap: 2px; }
@@ -119,7 +118,7 @@
     font-size: 23px; font-weight: 650;
   }
   .mobile-product .topbar #mobile-page-action.mobile-action-label { font-size: 14px; white-space: nowrap; }
-  .mobile-product:is([data-mobile-view="timeline"], [data-mobile-view="vocabulary"], [data-mobile-view="english"], [data-mobile-view="focus"]) .topbar #mobile-page-action {
+  .mobile-product:is([data-mobile-view="timeline"], [data-mobile-view="vocabulary"], [data-mobile-view="english"]) .topbar #mobile-page-action {
     background: var(--dn-accent-soft); color: var(--dn-accent);
   }
   .mobile-product .topbar #mobile-page-action:disabled { opacity: .58; }
@@ -133,13 +132,13 @@
     padding: 16px var(--dn-gutter) calc(var(--mobile-nav-height) + 24px);
     scroll-margin-top: 65px;
   }
-  .mobile-product:is([data-mobile-view="calendar"], [data-mobile-view="todo"], [data-mobile-view="moods"]) .workspace > .content {
+  .mobile-product:is([data-mobile-view="calendar"], [data-mobile-view="moods"]) .workspace > .content {
     padding-top: 10px; scroll-margin-top: 12px;
   }
   .mobile-product[data-mobile-view="moods"]:has(#panel-moods[data-mobile-mood-pane="calendar"]) .workspace > .content {
     padding-bottom: var(--mobile-nav-height);
   }
-  .mobile-product :is(#panel-calendar, #panel-todo, #panel-moods) :is(form, section, article, [tabindex="-1"]) { scroll-margin-top: 12px; }
+  .mobile-product :is(#panel-calendar, #panel-moods) :is(form, section, article, [tabindex="-1"]) { scroll-margin-top: 12px; }
   .mobile-product .workspace-tabs {
     padding: 0; gap: 8px; margin: 0 0 16px; border: 0; border-radius: 0;
     box-shadow: none; background: transparent; overflow-x: auto; scrollbar-width: none;
@@ -166,7 +165,7 @@
   .mobile-product #mobile-channel-back:focus-visible,
   .mobile-product #mobile-profile-open:focus-visible { outline: 2px solid var(--dn-accent); outline-offset: 2px; }
   .mobile-product .mobile-tabs:not([hidden]) {
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); position: fixed;
     inset: auto 0 0; z-index: 60; min-height: 62px; gap: 2px;
     padding: 3px 6px calc(3px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line);
     background: var(--paper); box-shadow: none;
@@ -274,31 +273,18 @@
   .mobile-profile-actions [data-profile-action="logout"] { color: var(--danger); }
 
   /* Shared page rhythm, without the large decorative headers carried over from desktop. */
-  .mobile-product .panel > :is(.action-heading, .mood-journal-hero, .fit-hero, .food-hero, .trail-hero, .sub-heading, .ledger-heading, .vocab-studio-hero, .section-intro) {
+  .mobile-product .panel > :is(.action-heading, .mood-journal-hero, .trail-hero, .sub-heading, .ledger-heading, .vocab-studio-hero, .section-intro) {
     min-height: 0; margin: 0 0 var(--dn-space); padding: 0; gap: 12px;
     border: 0; border-radius: 0; box-shadow: none; background: transparent; color: var(--ink);
   }
-  .mobile-product .panel > :is(.action-heading, .mood-journal-hero, .fit-hero, .food-hero, .trail-hero, .sub-heading, .ledger-heading, .vocab-studio-hero) > :is(div, section) > :is(p, h2, h3) { display: none; }
+  .mobile-product .panel > :is(.action-heading, .mood-journal-hero, .trail-hero, .sub-heading, .ledger-heading, .vocab-studio-hero) > :is(div, section) > :is(p, h2, h3) { display: none; }
   .mobile-product .panel > :is(.trail-hero, .ledger-heading),
   .mobile-product .panel > .growth-heading,
-  .mobile-product #panel-todo > .action-heading, .mobile-product .panel > .trail-hero > [aria-hidden],
-  .mobile-product .panel > :is(.food-hero-art, .action-heading-mark),
-  .mobile-product .panel > .food-hero .food-hero-art { display: none; }
-  .mobile-product .panel > :is(.fit-hero, .food-hero, .trail-hero)::before,
-  .mobile-product .panel > :is(.fit-hero, .food-hero, .trail-hero)::after { content: none; }
-  .mobile-product .fit-hero > div { min-width: 0; width: 100%; }
-  .mobile-product .fit-hero { display: grid; grid-template-columns: minmax(0, 1fr); }
-  .mobile-product .fit-hero .fit-week-orbit {
-    display: flex; align-items: center; justify-content: space-between; width: 100%; height: auto; min-height: 0;
-    aspect-ratio: auto; padding: 10px 13px; border-radius: 12px; background: var(--paper);
-  }
-  .mobile-product .fit-week-orbit > svg { display: none; }
-  .mobile-product .fit-week-orbit > div { position: static; display: flex; align-items: baseline; gap: 6px; text-align: start; }
-  .mobile-product .fit-week-orbit strong { font-size: 23px; }
-  .mobile-product .fit-week-orbit > button { position: static; min-height: 44px; }
-  .mobile-product .fit-hero-actions { display: flex; flex-wrap: wrap; margin: 0; gap: 8px; }
-  .mobile-product :is(.fit-hero-actions, .sub-heading) button { min-height: 44px; }
-  .mobile-product .food-hero:has(.food-hero-art) { display: none; }
+  .mobile-product .panel > .trail-hero > [aria-hidden],
+  .mobile-product .panel > .action-heading-mark { display: none; }
+  .mobile-product .panel > .trail-hero::before,
+  .mobile-product .panel > .trail-hero::after { content: none; }
+  .mobile-product .sub-heading button { min-height: 44px; }
   .mobile-product .panel .surface { min-width: 0; box-shadow: none; }
   .mobile-product .panel :is(.surface-head, .ledger-card-head) h3 { font-size: 19px; line-height: 1.4; letter-spacing: -.01em; }
   .mobile-product .panel :is(form, section, article, [tabindex="-1"]) { scroll-margin-top: 74px; }
@@ -309,7 +295,7 @@
   .mobile-product .today-heading { display: flex; min-height: 0; margin: 0 0 12px; padding: 0; background: transparent; border: 0; box-shadow: none; }
   .mobile-product .today-heading h3, .mobile-product .today-heading p:not(#today-date), .mobile-product .today-emblem { display: none; }
   .mobile-product #today-date { margin: 0; font-size: 14px; color: var(--muted); letter-spacing: 0; }
-  .mobile-product .today-shortcuts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 0 14px; }
+  .mobile-product .today-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0 0 14px; }
   .mobile-product .today-shortcuts > button {
     min-width: 0; min-height: 74px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 7px;
     padding: 8px 2px; border: 0; border-radius: 12px; background: var(--paper); text-align: center; box-shadow: none;
@@ -328,28 +314,7 @@
   .mobile-product .today-grid .today-empty > p { margin: 0; }
   .mobile-product .today-agenda .today-empty [data-goto="calendar"] { display: none; }
 
-  /* The list and composer share the existing To-do model and form controls. */
-  .mobile-product #panel-todo .todo-workspace { display: block; }
-  .mobile-product #panel-todo .todo-main-card { min-height: 0; padding: 0; border: 0; background: transparent; }
-  .mobile-product #panel-todo .todo-view-list { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0; }
-  .mobile-product #panel-todo .todo-view-list > button {
-    flex: 0 0 auto; width: auto; min-height: 44px; padding: 8px 12px; white-space: nowrap;
-    border: 0; border-radius: 999px; font-size: 14px; background: var(--paper); color: var(--ink);
-  }
-  .mobile-product #panel-todo .todo-view-list > button.active { background: var(--dn-accent-soft); color: var(--dn-accent); }
-  .mobile-product #panel-todo .todo-view-list > button > span { display: none; }
-  .mobile-product #panel-todo .todo-main-head { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; margin-bottom: 10px; }
-  .mobile-product #panel-todo .todo-main-head h3 { font-size: 22px; margin: 0; overflow-wrap: anywhere; }
-  .mobile-product #panel-todo .todo-main-head > div:first-child { width: auto; min-width: 0; flex: 0 1 auto; }
-  .mobile-product #panel-todo .todo-main-head :is(.eyebrow, #todo-view-description) { display: none; }
-  .mobile-product #panel-todo #todo-view-count { margin: 0; white-space: nowrap; }
-  .mobile-product #panel-todo #mobile-todo-add { flex: none; min-height: 44px; padding-inline: 12px; margin-inline-start: auto; border-radius: 12px; white-space: nowrap; }
-  .mobile-product #panel-todo .todo-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin: 9px 0 12px; gap: 6px; }
-  .mobile-product #panel-todo .todo-search { grid-column: 1; min-width: 0; border-radius: 12px; background: var(--paper); }
-  .mobile-product #panel-todo .todo-search input { min-height: 46px; padding-inline: 8px; font-size: 16px; }
-  .mobile-product #panel-todo .todo-search:has(#todo-clear-search:not([hidden])) input { padding-inline-end: 44px; }
-  .mobile-product #panel-todo #mobile-todo-filter { position: relative; min-width: 56px; min-height: 46px; padding-inline: 10px; border-radius: 12px; white-space: nowrap; }
-  .mobile-product :is(#mobile-todo-filter, #calendar-filter-open)[data-filtered="true"]::after {
+  .mobile-product #calendar-filter-open[data-filtered="true"]::after {
     content: ''; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
   }
 
@@ -369,20 +334,11 @@
     width: 44px; height: 44px; border: 0; border-radius: 13px;
     background: var(--dn-background); color: var(--ink); font-size: 25px;
   }
-  .mobile-capture-options, .mobile-todo-options-body { display: grid; gap: 10px; padding: 16px var(--dn-gutter) 24px; }
+  .mobile-capture-options { display: grid; gap: 10px; padding: 16px var(--dn-gutter) 24px; }
   .mobile-capture-options button {
     min-height: 52px; display: flex; align-items: center; justify-content: space-between;
     border: 0; border-radius: 12px; padding-inline: 14px; background: var(--dn-background); color: var(--ink); font: inherit; font-weight: 650;
   }
-  .mobile-capture-options button small { margin-inline-start: 6px; color: var(--muted); font-size: 12px; font-weight: 550; }
-  #mobile-todo-create .todo-create-card, #mobile-todo-options .todo-nav-card { padding: 16px var(--dn-gutter) 24px; border: 0; box-shadow: none; background: var(--paper); }
-  #mobile-todo-create .todo-create-card > div:first-child, #mobile-todo-options .todo-nav-head { display: none; }
-  #mobile-todo-create .form-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  #mobile-todo-create .form-grid button[type=submit] { min-height: 48px; }
-  #mobile-todo-options .todo-nav-card { padding: 10px 0 0; }
-  .mobile-todo-filter-fields, .mobile-todo-tools { display: flex; flex-wrap: wrap; gap: 8px; }
-  .mobile-todo-filter-fields select { flex: 1 1 120px; min-width: 0; min-height: 44px; }
-  .mobile-todo-tools button { min-height: 44px; }
 
   /* Dense workspaces keep one readable lane at phone widths. */
   .mobile-product #panel-moods .mood-workspace {
@@ -607,20 +563,14 @@
   .mobile-product #panel-calendar #calendar-date-navigation button { display: flex; justify-content: center; gap: 8px; width: 100%; }
 
   /* Use the same reading scale and tap targets in workspaces with their own desktop styles. */
-  .mobile-product :is(.toolkit-heading, .section-intro) > div:first-child { display: none; }
-  .mobile-product .toolkit-heading { margin: 0 0 10px; }
-  .mobile-product #panel-toolkit .toolkit-tabs { display: flex; gap: 6px; overflow: auto; margin-bottom: 12px; scrollbar-width: none; }
-  .mobile-product #panel-toolkit .toolkit-tabs button { flex: none; min-height: 44px; padding: 6px 10px; white-space: nowrap; }
-  .mobile-product #panel-toolkit .toolkit-tabs button > b { width: 25px; height: 25px; font-size: 17px; }
-  .mobile-product #panel-toolkit .toolkit-content { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .mobile-product #panel-toolkit > .workspace-extra { margin-top: 14px; }
-  .mobile-product .fit-nav > [role="group"], .mobile-product .literature-mode-tabs, .mobile-product #sub-views { max-width: 100%; display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .mobile-product :is(.fit-nav, .literature-mode-tabs, #sub-views) button { flex: none; min-height: 44px; white-space: nowrap; }
-  .mobile-product :is(.fit-stats, .sub-metrics, .trail-metrics, .vocab-stat-grid, .english-stat-grid, .literature-stats) { gap: 8px; margin-block: 10px 14px; }
+  .mobile-product .section-intro > div:first-child { display: none; }
+  .mobile-product .literature-mode-tabs, .mobile-product #sub-views { max-width: 100%; display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .mobile-product :is(.literature-mode-tabs, #sub-views) button { flex: none; min-height: 44px; white-space: nowrap; }
+  .mobile-product :is(.sub-metrics, .trail-metrics, .vocab-stat-grid, .english-stat-grid, .literature-stats) { gap: 8px; margin-block: 10px 14px; }
   .mobile-product #panel-vocabulary .vocab-stat-grid > article { padding: 10px; }
-  .mobile-product #panel-vocabulary #vocab-open-catalog, .mobile-product #panel-tasks #task-create-shortcut, .mobile-product #panel-fitness #fit-log-open { display: none; }
+  .mobile-product #panel-vocabulary #vocab-open-catalog, .mobile-product #panel-tasks #task-create-shortcut { display: none; }
   .mobile-product #panel-vocabulary .vocab-studio-hero { display: none; }
-  .mobile-product .vocab-workspace, .mobile-product .food-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .mobile-product .vocab-workspace { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .mobile-product:has(#panel-vocabulary.active) .workspace-tabs { margin-bottom: 10px; }
   .mobile-product #panel-vocabulary { --blue: var(--dn-study-mark); }
   .mobile-product #panel-vocabulary :is(.eyebrow, .vocab-plan-summary, .vocab-footnote, #vocab-library-drawer) { display: none; }
@@ -681,10 +631,8 @@
   .mobile-product #panel-vocabulary .mobile-vocab-sheet .vocab-library-head :is(input,select) { min-width: 0; min-height: 44px; width: 100%; font-size: 16px; }
   .mobile-product #panel-vocabulary .mobile-vocab-sheet .vocab-word-row { display: block; padding: 10px; }
   .mobile-product #panel-vocabulary .mobile-vocab-sheet .vocab-word-meta { display: flex; flex-wrap: wrap; margin-top: 5px; }
-  .mobile-product :is(.food-question,.food-answer,.reading-resume,.literature-search-hero,.trail-controls,.ledger-toolbar) { padding: 14px; border-radius: var(--dn-radius); }
-  .mobile-product :is(.food-question,.food-answer) h3 { font-size: 19px; }
-  .mobile-product .food-layout #food-prompt { min-height: 102px; }
-  .mobile-product :is(.food-actions,.reading-resume,.library-controls) button { min-height: 44px; }
+  .mobile-product :is(.reading-resume,.literature-search-hero,.trail-controls,.ledger-toolbar) { padding: 14px; border-radius: var(--dn-radius); }
+  .mobile-product :is(.reading-resume,.library-controls) button { min-height: 44px; }
   .mobile-product #panel-english .english-intro,
   .mobile-product #panel-english .english-routine-card,
   .mobile-product #panel-english:has(#english-library.hidden) .english-stat-grid,
@@ -758,8 +706,6 @@
   .mobile-product #panel-literature :is(.classic-card footer button,.classics-featured button) { min-height: 44px; }
   .mobile-product .today-glance, .mobile-product .trail-controls { min-width: 0; }
   .mobile-product .trail-controls input { min-width: 0; }
-  .mobile-product #panel-focus #focus-progress-open { display: none; }
-  .mobile-product[data-mobile-view="focus"]:has(#panel-focus.is-quiet) #mobile-page-action { display: none; }
 
   .mobile-product .mobile-inline-filters { border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; padding-inline: 12px; }
   .mobile-product .mobile-inline-filters summary { min-height: 44px; padding-block: 11px; font-weight: 640; }
@@ -805,3 +751,4 @@
   .mobile-product .topbar #mobile-page-action:not([hidden]) { padding-inline: 8px; }
   .mobile-product .today-shortcuts b { font-size: 12px; }
 }
+.daynest-native[data-mobile-view="fitness"] #fit-running { display: none; }

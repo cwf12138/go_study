@@ -15,7 +15,7 @@ export function boot({ Http, App, Files, defaultServer = '', appVersion = '' }) 
   async function nativeRequest(origin, path, options = {}) {
     if (options.signal?.aborted) throw abortError();
     const headers = Object.fromEntries(new Headers(options.headers || {}));
-    const longResponse = path === '/api/v1/meals/ai/recommend' || path === '/api/v1/todo-assist/steps' || path === '/api/v1/reading/translate' || /^\/api\/v1\/literature\/shelf\/[^/]+\/content$/.test(path);
+    const longResponse = path === '/api/v1/destinations/recommend' || path === '/api/v1/reading/translate' || /^\/api\/v1\/literature\/shelf\/[^/]+\/content$/.test(path);
     const readTimeout = longResponse ? 65000 : 25000;
     const response = await race(Http.request({ url: origin + path, method: options.method || 'GET', headers, data: options.body, connectTimeout: 8000, readTimeout, disableRedirects: true, responseType: 'text' }), options.signal);
     if (response.status >= 300 && response.status < 400) throw Error('服务返回重定向，请填写最终服务地址；不会自动转发登录令牌。');
@@ -91,14 +91,7 @@ export function boot({ Http, App, Files, defaultServer = '', appVersion = '' }) 
       return await race(Files.upload({ id, path: '/api/v1/transfers/' + id, filename: item.name, ttl: item.ttl, token: owner, data }), signal);
     } finally { if (listener) await listener.remove(); pending.delete(id); signal?.removeEventListener('abort', cancel); }
   }
-  async function todoOutboxRequest(path,options={}) {
-    const method=(options.method||'GET').toUpperCase(),allowed=method==='GET'&&(path==='/api/v1/me'||/^\/api\/v1\/todo-imports\/[A-Za-z0-9_-]{16,100}$/.test(path))||method==='POST'&&path==='/api/v1/todo-imports';
-    if(!allowed||!connection||connection.server!==options.expectedServer)throw Error('本机收集的请求或电脑地址不匹配。');
-    const owner=token(),version=generation,headers=new Headers(options.headers||{});
-    if(!owner||headers.get('Authorization')!=='Bearer '+owner)throw Error('账号已变化，请重新核验后提交。');
-    const response=await nativeRequest(connection.server,path,{method,headers,body:options.body,signal:options.signal});current(owner,version);return response;
-  }
-  window.DaynestMobile = { native: true, saveBlob, todoOutboxRequest, downloadServer, uploadFile, maxUploadBytes: 8 * 1024 * 1024,
+  window.DaynestMobile = { native: true, saveBlob, downloadServer, uploadFile, maxUploadBytes: 8 * 1024 * 1024,
     copyText: text => Files.writeClipboard({ text }), readText: async () => (await Files.readClipboard()).text };
 
   document.addEventListener('DOMContentLoaded', async () => {
@@ -123,10 +116,10 @@ export function boot({ Http, App, Files, defaultServer = '', appVersion = '' }) 
         <p id="mobile-state" role="status" aria-live="polite"></p>
         <button id="mobile-connect" type="submit">连接服务</button>
       </form>
-      <button id="mobile-offline" type="button" class="mobile-offline-button">离线资料与本机收集</button>`;
+      <button id="mobile-offline" type="button" class="mobile-offline-button">离线资料</button>`;
     document.body.append(setup);
-    const reader=document.createElement('dialog');reader.id='mobile-offline-reader';reader.className='mobile-offline-reader';reader.setAttribute('aria-label','离线资料与本机收集');
-    reader.innerHTML='<button id="mobile-offline-close" type="button" aria-label="关闭离线资料与本机收集">‹ 返回应用</button><iframe id="mobile-offline-frame" title="离线资料与本机收集"></iframe>';
+    const reader=document.createElement('dialog');reader.id='mobile-offline-reader';reader.className='mobile-offline-reader';reader.setAttribute('aria-label','离线资料');
+    reader.innerHTML='<button id="mobile-offline-close" type="button" aria-label="关闭离线资料">‹ 返回应用</button><iframe id="mobile-offline-frame" title="离线资料"></iframe>';
     document.body.append(reader);
 
     const $ = id => document.getElementById('mobile-' + id), state = text => { $('state').textContent = text; };
@@ -157,11 +150,11 @@ export function boot({ Http, App, Files, defaultServer = '', appVersion = '' }) 
     function openSettings() { if (!setup.open) setup.showModal(); controls(); }
     window.DaynestMobile.openConnectionSettings=openSettings;
     window.DaynestMobile.getConnectionInfo=()=>({server:connection?.server||''});
-    async function closeReader(){const guard=$('offline-frame').contentWindow?.DaynestLocalInbox;if(guard&&!(await guard.prepareClose()))return;reader.close();$('offline-frame').src='about:blank';}
-    window.DaynestMobile.openOfflineReader=section=>{
-      if(!connection){state('请先在线登录一次，再使用离线资料或本机收集。');return;}
-      if(reader.open)return;
-      $('offline-frame').src='/static/offline-reader.html?server='+encodeURIComponent(connection.server)+(['todos','agenda','capture'].includes(section)?'#'+section:'');
+    function closeReader() { reader.close(); }
+    window.DaynestMobile.openOfflineReader = () => {
+      if (!connection) { state('请先在线登录一次，再使用离线资料。'); return; }
+      if (reader.open) return;
+      $('offline-frame').src = '/static/offline-reader.html?server=' + encodeURIComponent(connection.server) + '#agenda';
       reader.showModal();
     };
     $('offline').addEventListener('click',window.DaynestMobile.openOfflineReader);
@@ -173,7 +166,7 @@ export function boot({ Http, App, Files, defaultServer = '', appVersion = '' }) 
     });
     window.DaynestMobile.showAuthError = auth.showError;
     $('offline-close').addEventListener('click',closeReader);
-    reader.addEventListener('cancel',event=>{event.preventDefault();closeReader();});reader.addEventListener('close',()=>{const frame=$('offline-frame'),guard=frame.contentWindow?.DaynestLocalInbox;Promise.resolve(guard?.beforeDetach?.()).finally(()=>{if(!reader.open)frame.src='about:blank';});});
+    reader.addEventListener('close', () => { if (!reader.open) $('offline-frame').src = 'about:blank'; });
     window.addEventListener('message',event=>{if(event.origin===location.origin&&event.source===$('offline-frame').contentWindow&&event.data?.type==='daynest:offline-close')closeReader();});
 
     async function activate() {
@@ -277,6 +270,7 @@ export function boot({ Http, App, Files, defaultServer = '', appVersion = '' }) 
     });
     await App.addListener('appStateChange', async ({ isActive }) => {
       if (!isActive) { foregroundCheck?.abort(); window.dispatchEvent(new Event('daynest:mobile-pause')); return; }
+      window.dispatchEvent(new Event('daynest:mobile-resume'));
       if (busy || fatal || setup.open || reader.open) return;
       if (!loaded) {
         await reconnectOnStartup();

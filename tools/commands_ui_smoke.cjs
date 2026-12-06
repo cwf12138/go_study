@@ -5,7 +5,7 @@ let token='one',nav=0;
 const calendarNav=element();calendarNav.textContent='智能日历';calendarNav.click=()=>nav++;
 const doc={activeElement:null,body:element(),listeners:{},getElementById:get,createElement:element,
   querySelector(){return calendarNav},querySelectorAll(){return [calendarNav]},addEventListener(name,fn){this.listeners[name]=fn}};
-vm.runInNewContext(fs.readFileSync('internal/httpapi/assets/commands.js','utf8'),{document:doc,localStorage:{getItem(){return token}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail}}});
+vm.runInNewContext(fs.readFileSync('internal/httpapi/assets/commands.js','utf8'),{window:{},document:doc,localStorage:{getItem(){return token}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail}}});
 get('command-trigger').click();assert(get('command-dialog').open);assert(get('command-results').children.length>=3);
 const input=get('command-input');input.value='<script>notes</script>';input.listeners.input();
 assert.equal(get('command-results').children.length,0);

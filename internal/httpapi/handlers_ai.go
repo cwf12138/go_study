@@ -114,6 +114,32 @@ func (s *Server) remoteMealAIRecommend(w http.ResponseWriter, r *http.Request) {
 	s.aiMealRecommend(w, r)
 }
 
+func (s *Server) recommendDestinations(w http.ResponseWriter, r *http.Request) {
+	if !s.remoteBigModelAllowed(w) {
+		writeJSON(w, http.StatusServiceUnavailable, envelope{"error": envelope{
+			"code": "destinations_unavailable", "message": "当前 Daynest 服务尚未启用智谱推荐。",
+		}})
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	var in chatgpt.DestinationRequest
+	if err := decodeJSON(w, r, &in); err != nil {
+		writeError(w, invalidJSON(err))
+		return
+	}
+	out, err := s.bigModel.RecommendDestinations(r.Context(), in)
+	switch {
+	case errors.Is(err, chatgpt.ErrDestinationInput):
+		writeJSON(w, http.StatusBadRequest, envelope{"error": envelope{"code": "invalid_destination_request", "message": err.Error()}})
+	case errors.Is(err, chatgpt.ErrDestinationEmpty):
+		writeJSON(w, http.StatusUnprocessableEntity, envelope{"error": envelope{"code": "destinations_no_sources", "message": err.Error()}})
+	case err != nil:
+		aiError(w, err)
+	default:
+		writeJSON(w, http.StatusOK, envelope{"data": out})
+	}
+}
+
 func (s *Server) suggestTodoSteps(w http.ResponseWriter, r *http.Request) {
 	if !s.remoteBigModelAllowed(w) {
 		writeJSON(w, http.StatusForbidden, envelope{"error": envelope{"message": "当前服务尚未启用 AI 拆解。"}})

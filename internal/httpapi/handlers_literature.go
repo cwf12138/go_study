@@ -1,7 +1,9 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/example/studyflow/internal/domain"
 	"github.com/example/studyflow/internal/service"
@@ -141,6 +143,45 @@ func (s *Server) listClassicalWorks(w http.ResponseWriter, r *http.Request) {
 	items := s.service.ListClassicalWorks(r.URL.Query().Get("q"), r.URL.Query().Get("dynasty"), r.URL.Query().Get("genre"))
 	writeJSON(w, http.StatusOK, envelope{"data": items, "meta": envelope{"count": len(items), "translation_source": "StudyFlow learning translation"}})
 }
+
+func (s *Server) discoverClassicalWorks(w http.ResponseWriter, r *http.Request) {
+	params := r.URL.Query()
+	offset := 0
+	if value := params.Get("offset"); value != "" {
+		var err error
+		offset, err = strconv.Atoi(value)
+		if err != nil {
+			writeError(w, domain.ErrInvalidInput)
+			return
+		}
+	}
+	var favorites map[string]bool
+	if params.Get("favorites") == "1" {
+		studies, err := s.service.ListClassicalStudies(r.Context(), claimsFromContext(r.Context()).Subject)
+		if err != nil {
+			writeError(w, err)
+			return
+		}
+		favorites = make(map[string]bool)
+		for _, study := range studies {
+			if study.Favorite {
+				favorites[study.WorkID] = true
+			}
+		}
+	}
+	result, err := s.service.DiscoverClassics(r.Context(), params.Get("q"), params.Get("dynasty"), params.Get("genre"), offset, favorites)
+	w.Header().Set("Cache-Control", "no-store")
+	if errors.Is(err, service.ErrClassicsUnavailable) {
+		writeJSON(w, http.StatusServiceUnavailable, envelope{"error": envelope{"code": "classics_unavailable", "message": "在线古诗文暂不可用，仍可阅读馆藏精选。"}})
+		return
+	}
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, envelope{"data": result})
+}
+
 func (s *Server) classicalWork(w http.ResponseWriter, r *http.Request) {
 	work, err := s.service.ClassicalWork(r.PathValue("work_id"))
 	if err != nil {

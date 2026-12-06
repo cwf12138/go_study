@@ -1,12 +1,12 @@
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
 const root = 'internal/httpapi/assets/';
-const html = fs.readFileSync(root+'index.html','utf8');
+const html = fs.readFileSync(root+'index.html','utf8').replace(/<!--[\s\S]*?-->/g, '');
 assert(html.includes('<title>日常 · Daynest</title>'));
 for (const name of ['今天','记录','成长']) assert(html.includes(`role="group" aria-label="${name}"`));
 assert(!html.includes('id="panel-knowledge"') && !html.includes('/static/knowledge.js'));
 for (const match of html.matchAll(/(?:src|href)="\/static\/([^"?]+)(?:\?[^" ]*)?"/g)) assert(fs.existsSync(root+match[1]), `missing asset ${match[1]}`);
 const navs = [...html.matchAll(/class="nav-link[^"]*"[^>]*data-view="([^"]+)"/g)].map(m=>m[1]);
-assert.equal(new Set(navs).size,14); assert(!navs.includes('transfers')); assert(!navs.includes('whiteboards')); assert(!navs.includes('splits')); assert(navs.includes('fitness')); assert(!navs.includes('bookmarks')); assert(navs.includes('toolkit')); assert(navs.includes('subscriptions')); assert(navs.includes('meals')); assert(!navs.includes('projects')); assert(!navs.includes('travel')); for (const name of navs) assert(html.includes(`id="panel-${name}"`));
+assert.equal(new Set(navs).size,14); assert(!navs.includes('transfers')); assert(!navs.includes('whiteboards')); assert(!navs.includes('splits')); assert(!navs.includes('fitness')); assert(!navs.includes('bookmarks')); assert(navs.includes('toolkit')); assert(navs.includes('subscriptions')); assert(navs.includes('meals')); assert(!navs.includes('projects')); assert(!navs.includes('travel')); for (const name of navs) assert(html.includes(`id="panel-${name}"`));
 for (const view of ['insights','goals','tasks','planner','explore','care','memos','inventory']) {
   assert(!navs.includes(view) && !html.includes('id="panel-'+view+'"'));
 }

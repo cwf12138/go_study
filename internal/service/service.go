@@ -28,6 +28,10 @@ type Service struct {
 	literatureIndex   []domain.EBookCatalogItem
 	literatureIndexed time.Time
 	literatureContent map[string]literatureContentCacheEntry
+	classicsMu        sync.RWMutex
+	classicsOnline    []onlineClassicsCollection
+	classicsAttempt   time.Time
+	classicsLoading   chan struct{}
 	// Bounded lock striping serializes a user's literature read-modify-write operations.
 	// Separate from external-content caches; no network calls are made under these locks.
 	literatureWrites [64]sync.Mutex

@@ -1,6 +1,7 @@
 (() => {
   "use strict";
   const state = { token:"", initialized:false, loading:false, mode:"books", catalog:[], catalogMeta:{}, shelf:[], classics:[], studies:[], overview:{}, currentReading:null, content:null, page:0, currentWork:null, currentStudy:null, translationVisible:true, readerStarted:0, saveTimer:null, classicQuery:"", dynasty:"", genre:"" };
+  const online = { works: new Map(), offset: 0, next: 0, favorites: false, run: 0, timer: null };
   const $ = (selector) => document.querySelector(selector);
   const $$ = (selector) => [...document.querySelectorAll(selector)];
   const escapeHTML = (value) => String(value ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;");
@@ -28,7 +29,11 @@
     finally{window.clearTimeout(timer)}
   }
   function notify(message,type="success"){if(window.DaynestUI)return window.DaynestUI.notify(message,type);const toast=$("#toast");if(!toast)return;toast.textContent=message;toast.className=`toast visible ${type==="error"?"error":""}`;window.setTimeout(()=>{if(toast.textContent===message)toast.className="toast"},3300)}
-  function syncAccount(){const token=localStorage.getItem("studyflow.token")||"";if(token===state.token)return token;state.token=token;state.initialized=false;state.catalog=[];state.shelf=[];state.classics=[];state.studies=[];state.overview={};state.currentReading=null;state.content=null;return token}
+  function syncAccount(){const token=localStorage.getItem("studyflow.token")||"";if(token===state.token)return token;state.token=token;state.initialized=false;state.catalog=[];state.shelf=[];state.classics=[];state.studies=[];state.overview={};state.currentReading=null;state.content=null;state.currentWork=null;state.currentStudy=null;
+    online.run++;online.works.clear();online.offset=online.next=0;online.favorites=false;
+    window.clearTimeout(online.timer);$("#classics-online-grid").replaceChildren();
+    $("#classics-online-favorites").setAttribute("aria-pressed","false");
+    return token}
   const authorLabel=(book)=>(book.authors||[]).join(" · ")||"Unknown author";
   const shelfReading=(bookID)=>state.shelf.find((item)=>item.book?.id===bookID);
   const studyFor=(workID)=>state.studies.find((item)=>item.work_id===workID);
@@ -84,7 +89,48 @@
       return `<article class="classic-card"><div class="classic-card-top"><span>${escapeHTML(work.dynasty)} · ${escapeHTML(work.genre)}</span><i>${study?.favorite ? "★" : ""}</i></div><h4>${escapeHTML(work.title)}</h4><small>${escapeHTML(work.author)} · ${escapeHTML(work.difficulty)}</small><p>${escapeHTML((work.text || []).join(" "))}</p><footer><span>${status}</span><button type="button" data-classic-open="${escapeHTML(work.id)}">研习 →</button></footer></article>`;
     }).join("") : '<div class="literature-empty">没有匹配的古诗文，清空筛选条件再试试。</div>';
   }
+  async function loadOnlineClassics(offset=0) {
+    window.clearTimeout(online.timer);
+    const token=state.token, version=++online.run;
+    if (!token) return;
+    const status=$("#classics-online-status"), grid=$("#classics-online-grid"), more=$("#classics-online-more");
+    status.textContent="正在更新在线篇目…";
+    more.hidden=true;
+    grid.setAttribute("aria-busy","true");
+    if(!offset) grid.replaceChildren();
+    const params=new URLSearchParams({q:state.classicQuery,dynasty:state.dynasty,genre:state.genre,offset:String(offset),favorites:online.favorites?"1":"0"});
+    try {
+      const data=await literatureAPI("/api/v1/literature/classics/discover?"+params);
+      if(version!==online.run||token!==state.token) return;
+      online.offset=offset;
+      online.next=data.next_offset||0;
+      const items=data.items||[];
+      online.works=new Map(items.map(work=>[work.id,work]));
+      grid.innerHTML=items.map(work=>`<article class="classic-card"><div class="classic-card-top"><span>${escapeHTML(work.collection)} · ${escapeHTML(work.genre)}</span><i>${studyFor(work.id)?.favorite?"★":""}</i></div><h4>${escapeHTML(work.title)}</h4><small>${escapeHTML(work.author)}</small><p>${escapeHTML((work.text||[])[0]||"")}</p><footer><button type="button" data-classic-open="${escapeHTML(work.id)}">阅读原文</button></footer></article>`).join("");
+      status.textContent=items.length?`${offset+1}–${offset+items.length} / ${data.total} 篇${data.stale?" · 部分来源暂用上次内容":""}`:
+        online.favorites?"没有符合当前筛选的在线收藏。":"没有匹配的在线篇目。";
+      more.hidden=!items.length||data.total<=items.length&&offset===0;
+      more.textContent=online.next?"换一批":"回到第一批";
+    } catch(error) {
+      if(version!==online.run||token!==state.token) return;
+      status.textContent="在线篇目暂未更新。可重试，或继续阅读馆藏精选。";
+      more.hidden=false;
+      more.textContent="重试联网";
+      online.next=offset;
+    } finally {
+      if(version===online.run) grid.setAttribute("aria-busy","false");
+    }
+  }
+
+  function scheduleOnlineClassics() {
+    online.run++;
+    window.clearTimeout(online.timer);
+    $("#classics-online-more").hidden=true;
+    online.timer=window.setTimeout(()=>loadOnlineClassics(),260);
+  }
+
   function setMode(mode) {
+    if(mode==="classics") loadOnlineClassics();
     state.mode = mode;
     for (const name of ["books", "discover", "classics"]) $(`#literature-${name}-view`).classList.toggle("hidden", mode !== name);
     $$('[data-literature-mode]').forEach(button => {
@@ -148,7 +194,10 @@ function renderEBookTools(){const reading=state.currentReading;if(!reading)retur
     if($("#ebook-reader-dialog").open && state.currentReading && !(await saveProgress())) return;
     const version=++readerVersion;
     state.currentReading=reading; state.content=null; state.page=reading.page_index||0; state.readerStarted=0;
+    setCompactReaderPanel("");
     $("#ebook-note-input").value="";
+    $("#ebook-page-chapter").textContent="";
+    $("#reader-save").classList.remove("is-needed");
     $("#ebook-reader-title").textContent=bookTitle(reading.book); $("#ebook-reader-author").textContent=authorLabel(reading.book);
     $("#ebook-page-content").textContent="正在载入正文…";
     window.DaynestReadingTranslation?.setSource("ebook");
@@ -195,21 +244,23 @@ function renderEBookTools(){const reading=state.currentReading;if(!reading)retur
         if(token!==state.token)return false;
         if(state.currentReading?.id===id)state.currentReading={...state.currentReading,page_index:updated.page_index,progress:updated.progress,status:updated.status,reading_seconds:updated.reading_seconds};
         const index=state.shelf.findIndex(item=>item.id===id);if(index>=0)state.shelf[index]={...state.shelf[index],...updated};renderShelf();
-        $("#reader-save-status").textContent="阅读位置已保存";progressFailed=false;return true;
-      }catch(error){progressFailed=true;$("#reader-save-status").textContent="保存失败，请点击重试保存";notify("阅读进度暂未保存："+error.message,"error");return false}
+        $("#reader-save-status").textContent="阅读位置已保存";progressFailed=false;$("#reader-save").classList.remove("is-needed");return true;
+      }catch(error){progressFailed=true;$("#reader-save").classList.add("is-needed");$("#reader-save-status").textContent="保存失败，请点击重试保存";notify("阅读进度暂未保存："+error.message,"error");return false}
     })();
     const result=await progressPromise;progressPromise=null;return result;
   }
   function scheduleProgressSave(){window.clearTimeout(state.saveTimer);state.saveTimer=window.setTimeout(()=>saveProgress(),900)}
-  function goToPage(page){
-    if(!state.content)return;const target=Math.min(state.content.pages.length-1,Math.max(0,Math.floor(Number(page)||0)));
-    if(target===state.page)return;
+  function goToPage(page,restoreFocus=true){
+    if(!state.content)return false;const target=Math.min(state.content.pages.length-1,Math.max(0,Math.floor(Number(page)||0)));
+    if(target===state.page){setCompactReaderPanel("",restoreFocus);return true;}
     if($("#ebook-note-input").value.trim()){
-      if(!window.confirm('本页笔记尚未保存，放弃草稿并翻页吗？'))return;
+      if(!window.confirm('本页笔记尚未保存，放弃草稿并翻页吗？'))return false;
       $("#ebook-note-input").value='';
     }
+    setCompactReaderPanel("",restoreFocus);
     window.speechSynthesis?.cancel();state.page=target;$("#reader-page-number").value=target+1;renderEBookPage();
     $('.ebook-reader-body').classList.remove('show-navigation');$("#reader-nav-toggle").setAttribute('aria-expanded','false');
+    return true;
   }
   async function addBookmark(){if(!state.currentReading||!state.content)return;const page=state.content.pages[state.page];try{const updated=await literatureAPI(`/api/v1/literature/shelf/${state.currentReading.id}/bookmarks`,{method:"POST",body:JSON.stringify({page_index:state.page,label:page.chapter||`第 ${state.page+1} 页`,excerpt:page.content.slice(0,180)})});syncReading(updated);notify("已收藏当前页。") }catch(error){notify(error.message,"error")}}
   async function addNote(){
@@ -228,22 +279,203 @@ function renderEBookTools(){const reading=state.currentReading;if(!reading)retur
   async function removeBookmark(id){if(!state.currentReading||!window.confirm('移除这个书签？'))return;try{syncReading(await literatureAPI(`/api/v1/literature/shelf/${state.currentReading.id}/bookmarks/${id}`,{method:"DELETE"}))}catch(error){notify(error.message,"error")}}
   async function removeNote(id){if(!state.currentReading||!window.confirm('永久删除这条阅读笔记？此操作无法撤销。'))return;try{syncReading(await literatureAPI(`/api/v1/literature/shelf/${state.currentReading.id}/notes/${id}`,{method:"DELETE"}))}catch(error){notify(error.message,"error")}}
   function speakEBookPage(){if(!state.content||!window.speechSynthesis)return notify("当前浏览器不支持语音朗读。","error");window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(state.content.pages[state.page].content);utterance.lang="en-US";utterance.rate=.9;window.speechSynthesis.speak(utterance)}
-  async function openClassic(workID){const work=state.classics.find((item)=>item.id===workID);if(!work)return;state.currentWork=work;state.currentStudy=studyFor(workID)||null;state.translationVisible=true;$("#classic-reader-meta").textContent=`${work.dynasty} · ${work.genre} · ${work.difficulty}`;$("#classic-reader-title").textContent=work.title;$("#classic-reader-author").textContent=work.author;$("#classic-parallel-text").classList.remove("translation-hidden");$("#classic-toggle-translation").textContent="隐藏译文";$("#classic-parallel-text").innerHTML=(work.text||[]).map((paragraph,index)=>`<article class="classic-paragraph"><div class="classic-original">${escapeHTML(paragraph)}</div><div class="classic-translation">${escapeHTML(work.translation?.[index]||"")}</div></article>`).join("");$("#classic-background").textContent=work.background;$("#classic-appreciation").textContent=work.appreciation;$("#classic-annotations").innerHTML=(work.annotations||[]).map((item)=>`<article class="classic-annotation"><strong>${escapeHTML(item.term)}</strong><p>${escapeHTML(item.meaning)}</p></article>`).join("");$("#classic-reader-dialog").showModal();if(!state.currentStudy){try{state.currentStudy=await updateClassicStudy({status:"learning"},false)}catch(error){notify(error.message,"error")}}renderClassicStudy()}
-  function renderClassicStudy(){const study=state.currentStudy;$("#classic-favorite").textContent=study?.favorite?"★ 已收藏":"☆ 收藏";$("#classic-master").textContent=study?.status==="mastered"?"✓ 已掌握":"标记已掌握";$("#classic-notes").value=study?.notes||"";$("#classic-study-state").textContent=study?`${study.status==="mastered"?"已掌握":"学习中"} · 已诵读 ${study.recitation_count||0} 次`:"尚未开始学习"}
-  async function updateClassicStudy(payload,rerender=true){const study=await literatureAPI(`/api/v1/literature/classic-studies/${state.currentWork.id}`,{method:"PUT",body:JSON.stringify(payload)});state.currentStudy=study;const index=state.studies.findIndex((item)=>item.work_id===study.work_id);if(index>=0)state.studies[index]=study;else state.studies.unshift(study);if(rerender){renderClassicStudy();renderClassics();state.overview=await literatureAPI("/api/v1/literature/overview");renderOverview()}return study}
+  async function openClassic(workID) {
+    const work=state.classics.find(item=>item.id===workID)||online.works.get(workID);
+    if(!work||$("#classic-reader-dialog").open)return;
+    state.currentWork=work;
+    state.currentStudy=studyFor(workID)||null;
+    state.translationVisible=true;
+    const hasTranslation=work.translation?.some(Boolean);
+    $("#classic-reader-meta").textContent=[work.dynasty,work.genre,work.difficulty].filter(Boolean).join(" · ");
+    $("#classic-reader-title").textContent=work.title;
+    $("#classic-reader-author").textContent=work.author;
+    const source=$("#classic-reader-source");
+    source.hidden=!work.collection;
+    source.textContent=work.collection ? work.collection+" · 原文来源 ↗" : "";
+    if(/^https:\/\/github\.com\/chinese-poetry\/chinese-poetry\//.test(work.source_url||""))source.href=work.source_url;
+    $("#classic-toggle-translation").hidden=$("#classic-reader-translation-note").hidden=!hasTranslation;
+    $("#classic-toggle-translation").textContent="隐藏译文";
+    $("#classic-parallel-text").classList.toggle("translation-hidden",!hasTranslation);
+    $("#classic-parallel-text").innerHTML=(work.text||[]).map((paragraph,index)=>`<article class="classic-paragraph"><div class="classic-original">${escapeHTML(paragraph)}</div>${hasTranslation?`<div class="classic-translation">${escapeHTML(work.translation[index]||"")}</div>`:""}</article>`).join("");
+    $("#classic-background").textContent=work.background||"";
+    $("#classic-background").closest("section").hidden=!work.background;
+    $("#classic-appreciation").textContent=work.appreciation||"";
+    $("#classic-appreciation").closest("section").hidden=!work.appreciation;
+    $("#classic-annotations").innerHTML=(work.annotations||[]).map(item=>`<article class="classic-annotation"><strong>${escapeHTML(item.term)}</strong><p>${escapeHTML(item.meaning)}</p></article>`).join("");
+    $("#classic-annotations").closest("section").hidden=!work.annotations?.length;
+    renderClassicStudy();
+    openClassicNote();
+    $("#classic-reader-dialog").showModal();
+    if(!state.currentStudy){
+      try{await updateClassicStudy({status:"learning"},false);if(state.currentWork===work)renderClassicStudy()}
+      catch(error){if(state.currentWork===work)notify(error.message,"error")}
+    }
+  }
+  function renderClassicStudy(){const study=state.currentStudy;$("#classic-favorite").textContent=study?.favorite?"★ 已收藏":"☆ 收藏";$("#classic-master").textContent=study?.status==="mastered"?"✓ 已掌握":"标记已掌握";$("#classic-study-state").textContent=study?`${study.status==="mastered"?"已掌握":"学习中"} · 已诵读 ${study.recitation_count||0} 次`:"尚未开始学习"}
+  async function updateClassicStudy(payload,rerender=true){
+    if(!state.currentWork)return;
+    const id=state.currentWork.id,token=state.token;
+    const study=await literatureAPI(`/api/v1/literature/classic-studies/${encodeURIComponent(id)}`,{method:"PUT",body:JSON.stringify(payload)});
+    if(state.currentWork?.id===id)state.currentStudy=study;
+    const index=state.studies.findIndex(item=>item.work_id===study.work_id);
+    if(index>=0)state.studies[index]=study;else state.studies.unshift(study);
+    if(rerender){
+      if(state.currentWork?.id===id)renderClassicStudy();
+      if(Object.hasOwn(payload,"favorite")){
+        if(id.startsWith("online-"))loadOnlineClassics(online.favorites ? 0 : online.offset);
+        else renderClassics();
+      }
+      literatureAPI("/api/v1/literature/overview").then(value=>{
+        if(token===state.token){state.overview=value;renderOverview()}
+      }).catch(()=>{});
+    }
+    return study;
+  }
+
+  let classicNote;
+  function openClassicNote() {
+    const account=window.DaynestAccount?.current?.(), saved=state.currentStudy?.notes||"";
+    const key=account && `daynest.classic-draft.v1:${JSON.stringify([account.server,account.userID,state.currentWork.id])}`;
+    classicNote={key,saved,pending:false,retained:true};
+    let value=saved;
+    try{ if(key)value=localStorage.getItem(key)??saved; }catch{}
+    $("#classic-notes").value=value;
+    $("#classic-note-status").textContent=value===saved?"":"已恢复本机草稿";
+    $("#classic-save-notes").disabled=value===saved;
+  }
+
+  function rememberClassicNote() {
+    if(!classicNote)return;
+    const {key,saved,pending}=classicNote,value=$("#classic-notes").value;
+    classicNote.retained=value===saved;
+    $("#classic-save-notes").disabled=pending||value===saved;
+    try{
+      if(key){
+        if(value===saved)localStorage.removeItem(key);
+        else localStorage.setItem(key,value);
+        classicNote.retained=true;
+      }
+      $("#classic-note-status").textContent=value===saved?"":key?"草稿已保存在本机":"笔记尚未同步";
+    }catch{ $("#classic-note-status").textContent="无法保存本机草稿，请同步笔记后退出"; }
+  }
+
+  function canCloseClassicNote() {
+    return !classicNote || classicNote.retained || window.confirm("这篇笔记尚未保存。要关闭阅读页并放弃草稿吗？");
+  }
+
+  async function saveClassicNote() {
+    const note=classicNote,field=$("#classic-notes"),status=$("#classic-note-status");
+    if(!note||note.pending||field.value===note.saved)return;
+    const submitted=field.value;
+    note.pending=true;
+    $("#classic-save-notes").disabled=true;
+    status.textContent="正在同步笔记…";
+    try{
+      const study=await updateClassicStudy({notes:submitted.trim()});
+      const saved=study.notes||"";
+      if(note===classicNote || (note.key && note.key===classicNote?.key)){
+        classicNote.saved=saved;
+        if(field.value===submitted)field.value=saved;
+        rememberClassicNote();
+        if(field.value===saved)status.textContent="笔记已同步";
+      }else if(note.key){
+        try{ if(localStorage.getItem(note.key)===submitted)localStorage.removeItem(note.key); }catch{}
+      }
+    }catch(error){ if(note===classicNote)status.textContent=`同步失败，可重试。${error.message}`; }
+    finally{
+      note.pending=false;
+      if(note===classicNote)$("#classic-save-notes").disabled=field.value===note.saved;
+    }
+  }
   function speakClassic(){if(!state.currentWork||!window.speechSynthesis)return notify("当前浏览器不支持语音朗读。","error");window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(`${state.currentWork.title}，${state.currentWork.author}。${state.currentWork.text.join("。")}`);utterance.lang="zh-CN";utterance.rate=.78;window.speechSynthesis.speak(utterance)}
-  function bind(){document.querySelector('[data-view="literature"]')?.addEventListener("click",()=>{syncAccount();if(!state.initialized)loadLiterature()});$$('[data-literature-mode]').forEach((button)=>button.addEventListener("click",()=>setMode(button.dataset.literatureMode)));$("#ebook-search-form").addEventListener("submit",searchBooks);$("#ebook-reset-search").addEventListener("click",()=>{$("#ebook-search").value="";searchBooks()});$("#classics-search").addEventListener("input",()=>{state.classicQuery=$("#classics-search").value.trim();renderClassics()});$("#classics-dynasty").addEventListener("change",()=>{state.dynasty=$("#classics-dynasty").value;renderClassics()});$("#classics-genre").addEventListener("change",()=>{state.genre=$("#classics-genre").value;renderClassics()});$("#classics-random").addEventListener("click",()=>{const items=filteredClassics();if(items.length)renderClassics(items[Math.floor(Math.random()*items.length)])});$("#ebook-reader-close").addEventListener("click",()=>{saveProgress();window.speechSynthesis?.cancel();$("#ebook-reader-dialog").close()});$("#ebook-reader-tools-toggle").addEventListener("click",()=>$(".ebook-reader-tools").classList.toggle("open"));$("#ebook-page-prev").addEventListener("click",()=>goToPage(state.page-1));$("#ebook-page-next").addEventListener("click",()=>goToPage(state.page+1));$("#ebook-chapter-select").addEventListener("change",(event)=>goToPage(event.target.value));$("#ebook-add-bookmark").addEventListener("click",addBookmark);$("#ebook-add-note").addEventListener("click",addNote);$("#ebook-speak-page").addEventListener("click",speakEBookPage);$("#ebook-finish-reading").addEventListener("click",async()=>{await saveProgress("completed");notify("这本书已标记为读完。")});$("#ebook-font-size").addEventListener("input",(event)=>{const value=`${event.target.value}px`;$("#ebook-font-output").textContent=value;$("#ebook-page-content").style.fontSize=value});$("#ebook-line-height").addEventListener("input",(event)=>{const value=(Number(event.target.value)/100).toFixed(2);$("#ebook-line-output").textContent=value;$("#ebook-page-content").style.lineHeight=value});$$('[data-ebook-theme]').forEach((button)=>button.addEventListener("click",()=>{$("#ebook-page-stage").dataset.readerTheme=button.dataset.ebookTheme;$$('[data-ebook-theme]').forEach((item)=>item.classList.toggle("active",item===button))}));$$('[data-ebook-tool]').forEach((button)=>button.addEventListener("click",()=>{$$('[data-ebook-tool]').forEach((item)=>item.classList.toggle("active",item===button));$$('.ebook-tool-panel').forEach((panel)=>panel.classList.toggle("hidden",panel.id!==`ebook-tool-${button.dataset.ebookTool}`))}));$("#classic-reader-close").addEventListener("click",()=>{window.speechSynthesis?.cancel();$("#classic-reader-dialog").close()});$("#classic-speak").addEventListener("click",speakClassic);$("#classic-toggle-translation").addEventListener("click",()=>{state.translationVisible=!state.translationVisible;$("#classic-parallel-text").classList.toggle("translation-hidden",!state.translationVisible);$("#classic-toggle-translation").textContent=state.translationVisible?"隐藏译文":"显示译文"});$("#classic-favorite").addEventListener("click",()=>updateClassicStudy({favorite:!state.currentStudy?.favorite}).catch((error)=>notify(error.message,"error")));$("#classic-save-notes").addEventListener("click",()=>updateClassicStudy({notes:$("#classic-notes").value.trim()}).then(()=>notify("古诗文学习笔记已保存。")).catch((error)=>notify(error.message,"error")));$("#classic-recite").addEventListener("click",()=>updateClassicStudy({increment_recitation:true}).then(()=>notify("已记录一次诵读。")).catch((error)=>notify(error.message,"error")));$("#classic-master").addEventListener("click",()=>updateClassicStudy({status:state.currentStudy?.status==="mastered"?"learning":"mastered"}).catch((error)=>notify(error.message,"error")));
-    document.addEventListener("click",async(event)=>{const add=event.target.closest("[data-ebook-add]");if(add)await addOrOpenBook(add.dataset.ebookAdd,add);const open=event.target.closest("[data-ebook-open]");if(open)await openEBook(open.dataset.ebookOpen);const remove=event.target.closest("[data-ebook-remove]");if(remove&&window.confirm("从书架移除这本书？阅读进度、书签和笔记也会删除。")){try{await literatureAPI(`/api/v1/literature/shelf/${remove.dataset.ebookRemove}`,{method:"DELETE"});state.shelf=state.shelf.filter((item)=>item.id!==remove.dataset.ebookRemove);renderShelf();renderCatalog();state.overview=await literatureAPI("/api/v1/literature/overview");renderOverview();notify("已从书架移除。") }catch(error){notify(error.message,"error")}}const page=event.target.closest("[data-ebook-page]");if(page)goToPage(page.dataset.ebookPage);const bookmarkGo=event.target.closest("[data-bookmark-goto]");if(bookmarkGo)goToPage(bookmarkGo.dataset.bookmarkGoto);const bookmarkDelete=event.target.closest("[data-bookmark-delete]");if(bookmarkDelete)await removeBookmark(bookmarkDelete.dataset.bookmarkDelete);const noteGo=event.target.closest("[data-note-goto]");if(noteGo)goToPage(noteGo.dataset.noteGoto);const noteDelete=event.target.closest("[data-note-delete]");if(noteDelete)await removeNote(noteDelete.dataset.noteDelete);const classic=event.target.closest("[data-classic-open]");if(classic)await openClassic(classic.dataset.classicOpen);const retry=event.target.closest("[data-literature-retry]");if(retry)loadLiterature()});document.addEventListener("keydown",(event)=>{if(!$("#ebook-reader-dialog").open||event.target.closest?.("input,textarea,select,button,a,summary,[contenteditable]"))return;if(event.key==="ArrowLeft"){event.preventDefault();goToPage(state.page-1)}if(event.key==="ArrowRight"||event.key===" "){event.preventDefault();goToPage(state.page+1)}});const panel=$("#panel-literature");if(panel){new MutationObserver(()=>{if(panel.classList.contains("active")){syncAccount();if(!state.initialized)loadLiterature()}}).observe(panel,{attributes:true,attributeFilter:["class"]});if(panel.classList.contains("active"))loadLiterature()}}
+  function bind(){document.querySelector('[data-view="literature"]')?.addEventListener("click",()=>{syncAccount();if(!state.initialized)loadLiterature()});$$('[data-literature-mode]').forEach((button)=>button.addEventListener("click",()=>setMode(button.dataset.literatureMode)));$("#ebook-search-form").addEventListener("submit",searchBooks);$("#ebook-reset-search").addEventListener("click",()=>{$("#ebook-search").value="";searchBooks()});$("#classics-search").addEventListener("input",()=>{state.classicQuery=$("#classics-search").value.trim();renderClassics();scheduleOnlineClassics()});$("#classics-dynasty").addEventListener("change",()=>{state.dynasty=$("#classics-dynasty").value;renderClassics();scheduleOnlineClassics()});$("#classics-genre").addEventListener("change",()=>{state.genre=$("#classics-genre").value;renderClassics();scheduleOnlineClassics()});$("#classics-random").addEventListener("click",()=>{const items=filteredClassics();if(items.length)renderClassics(items[Math.floor(Math.random()*items.length)])});$("#ebook-reader-close").addEventListener("click",()=>{saveProgress();window.speechSynthesis?.cancel();$("#ebook-reader-dialog").close()});$("#ebook-reader-tools-toggle").addEventListener("click",()=>$(".ebook-reader-tools").classList.toggle("open"));$("#ebook-page-prev").addEventListener("click",()=>goToPage(state.page-1));$("#ebook-page-next").addEventListener("click",()=>goToPage(state.page+1));$("#ebook-chapter-select").addEventListener("change",(event)=>goToPage(event.target.value));$("#ebook-add-bookmark").addEventListener("click",addBookmark);$("#ebook-add-note").addEventListener("click",addNote);$("#ebook-speak-page").addEventListener("click",speakEBookPage);$("#ebook-finish-reading").addEventListener("click",async()=>{await saveProgress("completed");notify("这本书已标记为读完。")});$("#ebook-font-size").addEventListener("input",(event)=>{const value=`${event.target.value}px`;$("#ebook-font-output").textContent=value;$("#ebook-page-content").style.fontSize=value});$("#ebook-line-height").addEventListener("input",(event)=>{const value=(Number(event.target.value)/100).toFixed(2);$("#ebook-line-output").textContent=value;$("#ebook-page-content").style.lineHeight=value});$$('[data-ebook-theme]').forEach((button)=>button.addEventListener("click",()=>{$("#ebook-page-stage").dataset.readerTheme=button.dataset.ebookTheme;$$('[data-ebook-theme]').forEach((item)=>item.classList.toggle("active",item===button))}));$$('[data-ebook-tool]').forEach((button)=>button.addEventListener("click",()=>{$$('[data-ebook-tool]').forEach((item)=>item.classList.toggle("active",item===button));$$('.ebook-tool-panel').forEach((panel)=>panel.classList.toggle("hidden",panel.id!==`ebook-tool-${button.dataset.ebookTool}`))}));$("#classic-reader-close").addEventListener("click",()=>{if(canCloseClassicNote())$("#classic-reader-dialog").close()});$("#classic-speak").addEventListener("click",speakClassic);$("#classic-toggle-translation").addEventListener("click",()=>{state.translationVisible=!state.translationVisible;$("#classic-parallel-text").classList.toggle("translation-hidden",!state.translationVisible);$("#classic-toggle-translation").textContent=state.translationVisible?"隐藏译文":"显示译文"});$("#classic-favorite").addEventListener("click",()=>updateClassicStudy({favorite:!state.currentStudy?.favorite}).catch((error)=>notify(error.message,"error")));$("#classic-recite").addEventListener("click",()=>updateClassicStudy({increment_recitation:true}).then(()=>notify("已记录一次诵读。")).catch((error)=>notify(error.message,"error")));$("#classic-master").addEventListener("click",()=>updateClassicStudy({status:state.currentStudy?.status==="mastered"?"learning":"mastered"}).catch((error)=>notify(error.message,"error")));
+    document.addEventListener("click",async(event)=>{const add=event.target.closest("[data-ebook-add]");if(add)await addOrOpenBook(add.dataset.ebookAdd,add);const open=event.target.closest("[data-ebook-open]");if(open)await openEBook(open.dataset.ebookOpen);const remove=event.target.closest("[data-ebook-remove]");if(remove&&window.confirm("从书架移除这本书？阅读进度、书签和笔记也会删除。")){try{await literatureAPI(`/api/v1/literature/shelf/${remove.dataset.ebookRemove}`,{method:"DELETE"});state.shelf=state.shelf.filter((item)=>item.id!==remove.dataset.ebookRemove);renderShelf();renderCatalog();state.overview=await literatureAPI("/api/v1/literature/overview");renderOverview();notify("已从书架移除。") }catch(error){notify(error.message,"error")}}const page=event.target.closest("[data-ebook-page]");if(page)goToPage(page.dataset.ebookPage);const bookmarkGo=event.target.closest("[data-bookmark-goto]");if(bookmarkGo)goToPage(bookmarkGo.dataset.bookmarkGoto);const bookmarkDelete=event.target.closest("[data-bookmark-delete]");if(bookmarkDelete)await removeBookmark(bookmarkDelete.dataset.bookmarkDelete);const noteGo=event.target.closest("[data-note-goto]");if(noteGo)goToPage(noteGo.dataset.noteGoto);const noteDelete=event.target.closest("[data-note-delete]");if(noteDelete)await removeNote(noteDelete.dataset.noteDelete);const classic=event.target.closest("[data-classic-open]");if(classic)await openClassic(classic.dataset.classicOpen);const retry=event.target.closest("[data-literature-retry]");if(retry)loadLiterature()});document.addEventListener("keydown",(event)=>{if(!$("#ebook-reader-dialog").open||$(".ebook-reader-body").dataset.compactPanel||event.target.closest?.("input,textarea,select,button,a,summary,[contenteditable]"))return;if(event.key==="ArrowLeft"){event.preventDefault();goToPage(state.page-1)}if(event.key==="ArrowRight"||event.key===" "){event.preventDefault();goToPage(state.page+1)}});const panel=$("#panel-literature");if(panel){new MutationObserver(()=>{if(panel.classList.contains("active")){syncAccount();if(!state.initialized)loadLiterature()}}).observe(panel,{attributes:true,attributeFilter:["class"]});if(panel.classList.contains("active"))loadLiterature()}}
   let readerVersion=0, searchVersion=0, progressPromise=null, progressFailed=false;
   function findInBook(pages,query){
-    const needle=query.trim().toLocaleLowerCase();if(needle.length<2)return [];
-    return pages.flatMap((page,index)=>{const offset=page.content.toLocaleLowerCase().indexOf(needle);return offset<0?[]:[{index,excerpt:page.content.slice(Math.max(0,offset-45),offset+needle.length+100)}]}).slice(0,60);
+    const needle=query.trim();if(needle.length<2)return [];
+    const pattern=new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"iu");
+    const results=[];
+    for(const [index,page] of pages.entries()){
+      const found=pattern.exec(page.content);
+      if(!found)continue;
+      const offset=found.index, length=found[0].length;
+      results.push({index,offset,length,before:page.content.slice(Math.max(0,offset-45),offset),match:found[0],after:page.content.slice(offset+length,offset+length+100)});
+      if(results.length===60)break;
+    }
+    return results;
   }
   function readerSettings(){
     return {font:Number($("#ebook-font-size").value),line:Number($("#ebook-line-height").value),theme:$("#ebook-page-stage").dataset.readerTheme||"paper"};
   }
   function persistReaderSettings(){try{localStorage.setItem("studyflow.reader.settings",JSON.stringify(readerSettings()))}catch(_){}}
+  let compactReaderOpener;
+  function setCompactReaderPanel(panel, restoreFocus=false) {
+    const body=$(".ebook-reader-body");
+    body.dataset.compactPanel=panel;
+    $("#ebook-page-stage").inert=Boolean(panel);
+    $("#reader-compact-dismiss").hidden=$("#reader-compact-backdrop").hidden=!panel;
+    $$("[data-reader-panel]").forEach(button=>button.setAttribute("aria-expanded",String(button.dataset.readerPanel===panel)));
+    if(panel==="search")$("#ebook-reader-search").open=true;
+    if(["settings","bookmarks","notes"].includes(panel))$(`[data-ebook-tool="${panel}"]`).click();
+    if(!panel){
+      if(restoreFocus)compactReaderOpener?.focus({preventScroll:true});
+      compactReaderOpener=null;
+    }
+  }
+
+  function setupCompactReader() {
+    const narrow=window.matchMedia("(max-width:760px)");
+    const jump=$("#reader-jump-form"), anchor=document.createComment("reader page jump");
+    jump.before(anchor);
+    function layout() {
+      if(narrow.matches)$("#ebook-reader-nav").prepend(jump);
+      else anchor.after(jump);
+      setCompactReaderPanel("");
+    }
+    narrow.addEventListener("change",layout);
+    layout();
+    for(const button of $$("[data-reader-panel]"))button.addEventListener("click",()=>{
+      const panel=button.dataset.readerPanel;
+      compactReaderOpener=button;
+      setCompactReaderPanel(panel);
+      $("#reader-compact-dismiss").focus({preventScroll:true});
+    });
+    for(const id of ["reader-compact-backdrop","reader-compact-dismiss"])$("#"+id).addEventListener("click",()=>setCompactReaderPanel("",true));
+    const reading=$("#ebook-reading-scroll");
+    let start;
+    reading.addEventListener("touchstart",event=>{
+      start=null;
+      if(event.touches.length===1&&!event.target.closest("button,a,input,textarea,select,[data-translation-panel]")) {
+        start={x:event.touches[0].clientX,y:event.touches[0].clientY};
+      }
+    },{passive:true});
+    reading.addEventListener("touchcancel",()=>{start=null},{passive:true});
+    reading.addEventListener("touchend",event=>{
+      if(!start||event.touches.length)return;
+      const dx=event.changedTouches[0].clientX-start.x,dy=event.changedTouches[0].clientY-start.y;
+      start=null;
+      if(narrow.matches&&Math.abs(dx)>=65&&Math.abs(dx)>1.7*Math.abs(dy)&&!window.getSelection()?.toString())goToPage(state.page+(dx<0?1:-1));
+    },{passive:true});
+  }
+
   function setupProduct(){
+    setupCompactReader();
+    $("#classic-notes").addEventListener("input",rememberClassicNote);
+    $("#classic-save-notes").addEventListener("click",saveClassicNote);
+    $("#classic-reader-dialog").addEventListener("cancel",event=>{if(!canCloseClassicNote())event.preventDefault()});
+    $("#classic-reader-dialog").addEventListener("close",()=>window.speechSynthesis?.cancel());
+    document.addEventListener("daynest:account-leaving",()=>{
+      classicNote=null;
+      $("#classic-notes").value="";
+      if($("#classic-reader-dialog").open)$("#classic-reader-dialog").close();
+    });
+    $("#classics-online-more").addEventListener("click",()=>loadOnlineClassics(online.next));
+    $("#classics-online-favorites").addEventListener("click",event=>{
+      online.favorites=!online.favorites;
+      event.currentTarget.setAttribute("aria-pressed",String(online.favorites));
+      $("#classics-online-title").textContent=online.favorites?"在线篇目收藏":"今日联网推荐";
+      loadOnlineClassics();
+    });
     $("#ebook-shelf").addEventListener("click", event => {
       if (event.target.closest('[data-literature-show="discover"]')) {
         setMode("discover");
@@ -305,10 +537,23 @@ function renderEBookTools(){const reading=state.currentReading;if(!reading)retur
     $("#reader-stop-speech").addEventListener('click',()=>window.speechSynthesis?.cancel());
     $("#reader-retry").addEventListener('click',()=>{if(state.currentReading)openEBook(state.currentReading.id)});
     $("#reader-save").addEventListener('click',()=>saveProgress());
+    let readerMatches=[];
     $("#reader-search-form").addEventListener('submit',event=>{
       event.preventDefault();if(!state.content)return;
-      const results=findInBook(state.content.pages,$("#reader-text-query").value);
-      $("#reader-search-results").innerHTML=results.length?`<p>找到 ${results.length}${results.length===60?'（最多显示 60）':''} 个匹配页面</p>`+results.map(item=>`<button type="button" data-bookmark-goto="${item.index}"><strong>第 ${item.index+1} 页</strong> ${escapeHTML(item.excerpt)}</button>`).join(''):'没有匹配的原文，请尝试其他词句。';
+      readerMatches=findInBook(state.content.pages,$("#reader-text-query").value);
+      $("#reader-search-results").innerHTML=readerMatches.length?`<p>找到 ${readerMatches.length}${readerMatches.length===60?'（最多显示 60）':''} 个匹配页面</p>`+readerMatches.map((item,index)=>`<button type="button" data-reader-match="${index}"><strong>第 ${item.index+1} 页</strong> ${escapeHTML(item.before)}<mark>${escapeHTML(item.match)}</mark>${escapeHTML(item.after)}</button>`).join(''):'没有匹配的原文，请尝试其他词句。';
+    });
+    $("#reader-search-results").addEventListener("click",event=>{
+      const button=event.target.closest("[data-reader-match]");
+      const result=button&&readerMatches[Number(button.dataset.readerMatch)];
+      if(!result || !goToPage(result.index,false))return;
+      const content=$("#ebook-page-content"), text=state.content.pages[state.page].content;
+      const mark=document.createElement("mark");
+      mark.textContent=result.match;
+      mark.tabIndex=-1;
+      content.replaceChildren(text.slice(0,result.offset),mark,text.slice(result.offset+result.length));
+      mark.focus({preventScroll:true});
+      mark.scrollIntoView({block:"center"});
     });
     $("#reader-export").addEventListener('click',()=>{
       const reading=state.currentReading;if(!reading)return;
@@ -317,6 +562,7 @@ function renderEBookTools(){const reading=state.currentReading;if(!reading)retur
     });
     const close=async event=>{
       event.preventDefault();event.stopImmediatePropagation();
+      if(event.type==="cancel"&&$(".ebook-reader-body").dataset.compactPanel){setCompactReaderPanel("",true);return}
       if($("#ebook-note-input").value.trim()&&!window.confirm('有尚未保存的阅读笔记，仍要关闭吗？'))return;
       const pending=saveProgress();state.readerStarted=0;
       if(!(await pending))return;

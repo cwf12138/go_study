@@ -12,8 +12,8 @@ function element(tag, text, className) {
 
 export function installMobileMalls(maps) {
   document.addEventListener('DOMContentLoaded', () => {
-    const hero = document.querySelector('#panel-timeline .trail-hero');
-    if (!hero) return;
+    const slot = document.getElementById('trail-mall-slot');
+    if (!slot) return;
     const store = createMallStore(window.indexedDB);
     const launcher = element('button', '', 'mall-launcher');
     launcher.id = 'mall-open';
@@ -21,7 +21,7 @@ export function installMobileMalls(maps) {
     launcher.setAttribute('aria-haspopup', 'dialog');
     launcher.setAttribute('aria-controls', 'mall-dialog');
     launcher.innerHTML = '<span aria-hidden="true">▦</span><strong>商场足迹</strong><span aria-hidden="true">›</span>';
-    hero.after(launcher);
+    slot.append(launcher);
 
     const dialog = document.createElement('dialog');
     dialog.id = 'mall-dialog';

@@ -18,7 +18,7 @@ store.set('studyflow.token',jwt('alice'));
 class Clock extends Date{constructor(...a){super(...(a.length?a:[now]));}static now(){return now;}}
 class Notice{static permission='granted';static async requestPermission(){permissionRequests++;return this.permission;}constructor(title,options){this.title=title;this.options=options;this.closed=false;sent.push(this);}close(){this.closed=true;}}
 const settle=async()=>{for(let i=0;i<8;i++)await new Promise(r=>setImmediate(r));};
-function browser({withLocks=true}={}){
+function browser({withLocks=true,native}={}){
   const nodes=new Map(),events={},winEvents={},observers=[];let focused=true,generated=0;
   const doc={hidden:false,activeElement:null,hasFocus:()=>focused,contains:()=>true,getElementById:node,addEventListener(k,f){(events[k]??=[]).push(f);}};
   function node(id){if(nodes.has(id))return nodes.get(id);const match=html.match(new RegExp('<[^>]*\\bid="'+id+'"[^>]*>')),tag=match?.[0]||'',classes=new Set((tag.match(/class="([^"]+)"/)?.[1]||'').split(/\s+/));
@@ -40,7 +40,7 @@ function browser({withLocks=true}={}){
   node('app-view').classList.remove('hidden');
   const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
   const navigator={locks:withLocks?{request(name,fn){const result=(lockQueues.get(name)||Promise.resolve()).catch(()=>{}).then(fn);lockQueues.set(name,result);return result;}}:undefined};
-  const win={isSecureContext:true,setInterval(){},focus(){focused=true;},addEventListener(k,f){(winEvents[k]??=[]).push(f);}};
+  const win={DaynestGentleNative:native,isSecureContext:true,setInterval(){},focus(){focused=true;},addEventListener(k,f){(winEvents[k]??=[]).push(f);}};
   const ctx=vm.createContext({console,Date:Clock,Intl,Number,JSON,Math,window:win,document:doc,navigator,localStorage,Notification:Notice,atob:x=>Buffer.from(x,'base64').toString(),confirm:()=>true,MutationObserver:class{constructor(f){observers.push(f);}observe(){} }});
   vm.runInContext(core,ctx);
   vm.runInContext(motion,ctx);
@@ -113,5 +113,52 @@ function browser({withLocks=true}={}){
  // No Web Locks: foreground-only fallback, no system notifications or auto permission.
  const fallback=browser({withLocks:false});await settle();assert(fallback.node('gr-notifications').disabled);await fallback.A.act('start');fallback.doc.hidden=true;now+=60*M;await fallback.A.tick();assert.equal(sent.length,2);
  assert.equal(permissionRequests,0);
+ let auto=C.change(C.fresh(),{type:'start'},now);
+ const until=auto.channels.water.dueAt;
+ auto=C.tick(auto,until);auto.channels.water.notified=true;
+ const oldCycle=auto.channels.water.cycle;
+ assert.equal(C.tick(auto,until+45*M-1).channels.water.cycle,oldCycle);
+ auto=C.tick(auto,until+45*M);
+ assert.equal(auto.channels.water.cycle,oldCycle+1,'a reminder should repeat without confirmation');
+ assert.equal(auto.history.length,0,'automatic repeats must not count as completions');
+ assert.equal(C.change(auto,{type:'resume-use'},now).channels.water.dueAt,now+45*M);
+ const legacy=C.fresh();delete legacy.smart;assert.equal(C.parse(JSON.stringify(legacy)).smart,false);
+
+ store.set('studyflow.token',jwt('native-test'));
+ const configs=[], adjustments=[], nativeStatus={permitted:true,usageSupported:true,usageAllowed:false,waterDue:0,moveDue:0};
+ let testsSent=0,stops=0,nativeOpen=false,opened;
+ const phone=browser({native:{
+   async configure(config){configs.push(config);return {...nativeStatus,waterDue:config.enabled?now+config.water*M:0};},
+   async status(){return nativeStatus;},
+   async stop(){stops++;return nativeStatus;},
+   async adjust(value){adjustments.push(value);return nativeStatus;},
+   async test(){testsSent++;},
+   async takeOpen(){const open=nativeOpen;nativeOpen=false;return {open};},
+   async addListener(event,callback){assert.equal(event,'opened');opened=callback;}
+ }});
+ await settle();
+ assert.equal(configs.at(-1).enabled,false);
+ await phone.fire('gr-notifications');
+ await phone.fire('gr-toggle');
+ assert.equal(configs.at(-1).enabled,true);
+ phone.node('gr-window-enabled').checked=true;
+ phone.node('gr-window-start').value='22:00';phone.node('gr-window-end').value='07:00';
+ phone.node('gr-smart').checked=true;
+ await phone.fire('gr-form','input');
+ assert(!phone.node('gr-usage-settings').hidden);
+ await phone.fire('gr-form','submit');
+ assert.deepEqual(JSON.parse(JSON.stringify(configs.at(-1))),{enabled:true,smart:true,start:1320,end:420,water:45,move:60});
+ nativeStatus.usageAllowed=true;
+ for(const callback of phone.winEvents['daynest:mobile-resume']) callback();
+ await settle();
+ assert(phone.node('gr-usage-settings').hidden);
+ await phone.fire('gr-water-done');
+ assert.equal(adjustments.at(-1).kind,'water');
+ await phone.fire('gr-test');
+ assert.equal(testsSent,1);
+ assert.match(phone.node('gr-notification-test-status').textContent,/测试通知已发送/);
+ nativeOpen=true;await opened();
+ assert(phone.node('gr-dialog').open,'notification tap should open the light reminder sheet');
+ phone.A.signedOut();await settle();assert.equal(stops,1);
  console.log('Gentle reminders passed: assets/DOM, opt-in, intervals, pause/resume/refresh, focus/break integration, snooze/skip, serialized cross-tab acknowledgement and delivery, settings conflict protection, quiet hours/cross-midnight, sleep recovery, local-day retention, account isolation/logout/late writes, corruption fail-closed/reset and foreground fallback.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,6 +1,7 @@
 (() => {
   "use strict";
 
+  const webFeatures = !window.DaynestMobile?.native;
   const state = {
     token: localStorage.getItem("studyflow.token") || "",
     user: null,
@@ -9,7 +10,6 @@
     todayCalendarDate: "",
     todayCalendarError: false,
     todayTodosError: false,
-    todayTodosDate: "",
     moodEntries: [],
     moodInsights: null,
     moodMonth: monthKey(new Date()),
@@ -31,6 +31,7 @@
     vocabularyBookID: "",
     vocabularyMode: "flashcard",
     vocabularyRevealed: false,
+    vocabularyQuestion: null,
     vocabularySearch: "",
     vocabularyStage: "",
     vocabularyPage: 1,
@@ -42,7 +43,7 @@
     vocabularyDisplayKey: "",
     vocabularyMeta: { total: 0, page: 1, total_pages: 1 },
     currentView: "dashboard",
-    focus: loadFocus(),
+    focus: webFeatures ? loadFocus() : null,
     dailyFocusGoalMinutes: 60,
     isFinishingFocus: false,
     isUpdatingFocus: false,
@@ -254,9 +255,15 @@
     recordAccountEpoch++;
     $("#auth-session-expired").hidden = true;
     state.user = user;
-    try { state.vocabularyBookID = localStorage.getItem(`studyflow.vocabularyBook.${user.id}`) || ""; } catch (_) { /* Storage may be disabled. */ }
-    setFocusFeedback();
-    state.dailyFocusGoalMinutes = loadDailyFocusGoal();
+    try {
+      state.vocabularyBookID = localStorage.getItem(`studyflow.vocabularyBook.${user.id}`) || "";
+      const mode=localStorage.getItem(`studyflow.vocabularyMode.${user.id}`);
+      if(["flashcard","choice","spelling"].includes(mode))state.vocabularyMode=mode;
+    } catch (_) { /* Storage may be disabled. */ }
+    if (webFeatures) {
+      setFocusFeedback();
+      state.dailyFocusGoalMinutes = loadDailyFocusGoal();
+    }
     if (state.focus && state.focus.userID !== user.id) {
       state.focus = null;
       persistFocus();
@@ -295,7 +302,6 @@
     state.todayCalendarDate = "";
     state.todayCalendarError = false;
     state.todayTodosError = false;
-    state.todayTodosDate = "";
     state.moodEntries = [];
     state.moodInsights = null;
     state.moodMonth = monthKey(new Date());
@@ -305,8 +311,10 @@
     $("#mood-form").reset?.(); $("#mood-form").inert = false;
     renderMoods();
     state.todoLists = [];
-    $("#todo-list").innerHTML = "";
-    $("#todo-list").disabled = true;
+    if (webFeatures) {
+      $("#todo-list").innerHTML = "";
+      $("#todo-list").disabled = true;
+    }
     state.todos = [];
     state.todoView = "today";
     state.todoFilters = { priority: "", tag: "", query: "" };
@@ -320,14 +328,19 @@
     vocabularyVersion++; vocabularyLibraryVersion++;
     state.vocabularyMode = "flashcard";
     state.vocabularyRevealed = false;
+    state.vocabularyQuestion = null;
+    stopVocabularySpeech();
     state.vocabularySearch = "";
     state.vocabularyStage = "";
     state.vocabularyPage = 1;
     state.vocabularyMeta = { total: 0, page: 1, total_pages: 1 };
     state.focus = null;
     state.dailyFocusGoalMinutes = 60;
-    setFocusFeedback();
-    if (!keepStoredSession) { localStorage.removeItem("studyflow.token"); persistFocus(); }
+    if (webFeatures) setFocusFeedback();
+    if (!keepStoredSession) {
+      localStorage.removeItem("studyflow.token");
+      if (webFeatures) persistFocus();
+    }
     $("#app-view").classList.add("hidden");
     $("#auth-view").classList.remove("hidden");
     recordDrafts?.reset();
@@ -341,7 +354,7 @@
     // Clearing this tab must not erase the new account's shared token or timer.
     leaveApp({ keepStoredSession: true });
     state.token = next;
-    state.focus = loadFocus();
+    if (webFeatures) state.focus = loadFocus();
     if (next) await restoreSession();
   }
 
@@ -366,20 +379,33 @@
       view = view === "tasks" ? "todo" : view === "planner" ? "calendar" : "vocabulary";
       history = "replace";
     }
-    if (["memos", "inventory", "lab", "knowledge", "habits", "parcels"].includes(view)) {
+    if (!webFeatures && view === "meals") {
+      view = "destinations";
+      history = "replace";
+    }
+    if (!webFeatures && ["todo", "toolkit", "focus"].includes(view)) {
+      view = "dashboard";
+      history = "replace";
+    }
+    if (view === "habits") {
+      view = "daily-checkins";
+      history = "replace";
+    }
+    if (["memos", "inventory", "lab", "knowledge", "parcels", "fitness"].includes(view)) {
       view = "dashboard";
       history = "replace";
     }
     if (view === "projects" || view === "travel" || view === "splits" || view === "whiteboards") view = "dashboard";
     const labels = {
       dashboard: ["DAYNEST · YOUR EVERYDAY", "今天"],
+      "daily-checkins": ["DAILY CHECK-INS", "每日打卡"],
       timeline: ["LIFE TIMELINE", "生活足迹"],
       moods: ["MOOD JOURNAL", "心情日记"],
       calendar: ["SMART CALENDAR", "智能日历"],
       ledger: ["LIFE LEDGER", "生活账本"],
       subscriptions: ["RECURRING DETAILS", "订阅管家"],
       meals: ["WHAT SOUNDS GOOD", "今天吃什么"],
-      fitness: ["MOVE AT YOUR OWN PACE", "运动日常"],
+      ...(!webFeatures && { destinations: ["PLACES TO GO", "目的地推荐"] }),
       transfers: ["A LITTLE CLOSER", "文件快传"],
       bookmarks: ["LINK LIBRARY", "随手收藏"],
       toolkit: ["EVERYDAY ESSENTIALS", "随身工具"],
@@ -397,10 +423,11 @@
     }
     const label = labels[view] || [String(view).toUpperCase(), "功能页面"];
     const previousView = state.currentView;
+    if (previousView === "vocabulary" && view !== "vocabulary") stopVocabularySpeech();
     if (previousView !== view) viewScrollPositions.set(previousView, window.scrollY || 0);
     if (previousView === "focus" && view !== "focus") closeFocusDialogs();
     state.currentView = view;
-    if (view !== "focus") setFocusQuiet(false);
+    if (webFeatures && view !== "focus") setFocusQuiet(false);
     $("#content-search-trigger").hidden = view !== "dashboard";
     $("#page-kicker").textContent = label[0];
     $("#page-title").textContent = label[1];
@@ -445,7 +472,8 @@
       moods: [1,2], vocabulary: [5],
     };
     const needed = new Set([0,7,...(visible[state.currentView] || [])]), skipped = Symbol('not-requested');
-    const wants = index => !background || needed.has(index);
+    const webOnly = [3, 4, 7];
+    const wants = index => (webFeatures || !webOnly.includes(index)) && (!background || needed.has(index));
     const request = (index, path, options) => wants(index) ? api(path, options) : Promise.resolve(skipped);
     const today = localDateKey(new Date());
     const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
@@ -497,7 +525,6 @@
     state.todos = todos || [];
     if (wants(4)) {
       state.todayTodosError = results[4].status === "rejected";
-      state.todayTodosDate = today;
     }
     if (vocabVersion === vocabularyVersion && vocabLibraryVersion === vocabularyLibraryVersion && !state.vocabularyLoading && !state.vocabularyReviewing && !state.vocabularyInstalling) {
     state.wordBooks = vocabulary.books || [];
@@ -557,18 +584,22 @@
   function render() {
     renderDashboard();
     renderMoods();
-    renderTodos();
     renderVocabulary();
-    renderFocus();
-    renderSelects();
+    if (webFeatures) {
+      renderTodos();
+      renderFocus();
+      renderSelects();
+    }
   }
 
   function renderDashboard() {
     renderToday();
     const data = state.dashboard || {};
     $("#metric-vocabulary").textContent = data.due_vocabulary ?? 0;
-    $("#metric-focus").textContent = data.focus_minutes_today ?? 0;
-    $("#week-focus").textContent = `本周 ${data.focus_minutes_week ?? 0} 分钟`;
+    if (webFeatures) {
+      $("#metric-focus").textContent = data.focus_minutes_today ?? 0;
+      $("#week-focus").textContent = `本周 ${data.focus_minutes_week ?? 0} 分钟`;
+    }
 
   }
 
@@ -579,9 +610,8 @@
     if (window.DaynestMobileToday) {
       const status = (date, failed) => date !== today ? "loading" : failed ? "error" : "ready";
       window.DaynestMobileToday.render({
-        day: today, now, calendar, todos: state.todos,
+        day: today, now, calendar,
         calendarState: status(state.todayCalendarDate, state.todayCalendarError),
-        todoState: status(state.todayTodosDate, state.todayTodosError),
         retry: () => refresh({ background: true }),
       });
       return;
@@ -593,6 +623,7 @@
       ? '<p class="today-empty">日程暂未加载成功，请使用顶部“刷新数据”重试。</p>'
       : agenda.length ? agenda.slice(0, 5).map(item => `<button class="today-row" type="button" data-goto="calendar"><time>${item.allDay ? "全天" : escapeHTML(new Date(item.time).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }))}</time><span>${escapeHTML(item.title)}</span><i aria-hidden="true">↗</i></button>`).join("")
         : '<p class="today-empty">今天暂没有安排，给生活留一点空白。<button class="text-button" type="button" data-goto="calendar">打开日历</button></p>';
+    if (!webFeatures) return;
     const todos = state.todos.filter(item => item.status !== "completed" && (item.my_day_date === today || (item.due_at && localDateKey(new Date(item.due_at)) <= today)))
       .sort((a, b) => (a.due_at || "9999").localeCompare(b.due_at || "9999"));
     $("#today-todos").innerHTML = state.todayTodosError ? '<p class="today-empty">待办暂未加载成功，请使用顶部“刷新数据”重试。</p>' : todos.length ? todos.slice(0, 5).map(item => `<div class="today-row"><button class="todo-complete" type="button" data-todo-completed="true" data-id="${escapeHTML(item.id)}" aria-label="完成待办 ${escapeHTML(item.title)}"></button><button class="today-todo-title" type="button" data-goto="todo">${escapeHTML(item.title)}${item.due_at && localDateKey(new Date(item.due_at)) < today ? '<small>已逾期</small>' : ""}</button></div>`).join("")
@@ -945,6 +976,7 @@
   }
 
   let vocabularyVersion = 0, vocabularyLibraryVersion = 0;
+  let vocabularySpeechRequest, vocabularyAudioContext, vocabularyAudioSource;
   const vocabularyStageLabel = (stage) => ({
     new: "新词",
     learning: "学习中",
@@ -954,6 +986,55 @@
 
   function currentVocabularyWord() {
     return state.vocabularyQueue[0] || null;
+  }
+
+  function vocabularyQuestion(word) {
+    const normalize = value => (value || "").normalize("NFKC").toLowerCase().replace(/[\s\p{P}]/gu,"");
+    const meanings = value => (value || "").split(/[\n;；]/).map(normalize).filter(Boolean);
+    const correct = meanings(word.definition);
+    const definitions = [];
+    const seen = new Set(correct);
+    const overlaps = (first, second) => first.some(a=>second.some(b=>a.includes(b)||b.includes(a)));
+    for (const other of [...state.vocabularyQueue,...state.vocabularyWords]) {
+      if (other.id===word.id || other.book_id!==word.book_id || normalize(other.term)===normalize(word.term)) continue;
+      const variants=meanings(other.definition), key=variants[0];
+      if (!key || seen.has(key) || overlaps(variants, correct)) continue;
+      const label=other.definition.split(/[\n;；]/)[0].trim();
+      if(!label||[...label].length>100)continue;
+      seen.add(key);
+      definitions.push(label);
+    }
+    if (!correct.length || definitions.length<2) return { options: [], selected: -1 };
+    for(let i=definitions.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [definitions[i],definitions[j]]=[definitions[j],definitions[i]];
+    }
+    const options=definitions.slice(0,3).map(label=>({label,correct:false}));
+    const answer=word.definition.split(/[\n;；]/)[0].trim();
+    if(!answer||[...answer].length>100)return {options:[],selected:-1};
+    options.splice(Math.floor(Math.random()*(options.length+1)),0,{label:answer,correct:true});
+    return {options,selected:-1};
+  }
+
+  function renderVocabularyChoice(word, blocked) {
+    const showing=state.vocabularyMode==="choice";
+    $("#vocab-choice-mode").hidden=!showing;
+    if(!showing)return;
+    const question=state.vocabularyQuestion??=vocabularyQuestion(word);
+    const chosen=question.options[question.selected];
+    $("#vocab-choice-status").textContent=chosen?(chosen.correct?"选对了。看完整释义和例句，再评估掌握程度。":"这次没选对。对照完整释义，再决定复习间隔。"):
+      question.options.length?"选出这个词的一个含义。":"本书当前没有足够的其他释义可出题，可直接查看释义。";
+    $("#vocab-choice-options").innerHTML=question.options.map((option,i)=>{
+      const result=chosen?(option.correct?" is-correct":i===question.selected?" is-incorrect":""):"";
+      return `<button type="button" class="vocab-choice${result}" data-vocab-choice="${i}" ${blocked||state.vocabularyRevealed?"disabled":""}><b>${String.fromCharCode(65+i)}</b><span>${escapeHTML(option.label)}</span>${chosen&&option.correct?"<small>正确</small>":chosen&&i===question.selected?"<small>你选的</small>":""}</button>`;
+    }).join("");
+  }
+
+  function selectVocabularyMeaning(index) {
+    const question=state.vocabularyQuestion;
+    if(state.vocabularyMode!=="choice"||!question?.options[index]||state.vocabularyRevealed||state.vocabularyLoading||state.vocabularyReviewing||state.vocabularyInstalling||state.vocabularyError)return;
+    question.selected=index;
+    revealVocabularyCard();
   }
 
   function renderVocabulary() {
@@ -991,12 +1072,13 @@
     $$('[data-vocab-mode]').forEach((button) => button.classList.toggle("active", button.dataset.vocabMode === state.vocabularyMode));
     $("#vocab-empty").classList.toggle("hidden", Boolean(word));
     $("#vocab-study").classList.toggle("hidden", !word);
-    $("#vocab-flashcard-mode").classList.toggle("hidden", state.vocabularyMode !== "flashcard");
+    $("#vocab-flashcard-mode").classList.toggle("hidden", state.vocabularyMode === "spelling");
     $("#vocab-spelling-mode").classList.toggle("hidden", state.vocabularyMode !== "spelling");
 
     const displayKey = word ? word.id + ":" + state.vocabularyMode : "";
     if (state.vocabularyDisplayKey !== displayKey) {
-      state.vocabularyDisplayKey = displayKey; state.vocabularyRevealed = false;
+      state.vocabularyDisplayKey = displayKey; state.vocabularyRevealed = false; state.vocabularyQuestion = null;
+      stopVocabularySpeech();
       $("#vocab-spelling-input").value = ""; $("#vocab-spelling-result").textContent = ""; $("#vocab-spelling-result").className = "vocab-spelling-result";
     }
     if (word) {
@@ -1011,6 +1093,13 @@
       $("#vocab-example-translation").textContent = word.example_translation || "";
       $("#vocab-example-translation").classList.toggle("hidden", !word.example_translation);
       $("#vocab-answer").classList.toggle("hidden", !state.vocabularyRevealed);
+      renderVocabularyChoice(word, blocked);
+      const english=(currentBook?.language||"en").toLowerCase().startsWith("en");
+      $("#vocab-speak").textContent=english?"美音":"朗读";
+      $("#vocab-speak").setAttribute("aria-label",english?"朗读美音":"朗读当前单词");
+      $("#vocab-speak-uk").hidden=!english;
+      $("#vocab-speak").disabled=$("#vocab-speak-uk").disabled=blocked;
+      $("#vocab-reveal").textContent=state.vocabularyMode==="choice"&&state.vocabularyQuestion?.options.length?"不会，查看释义":"显示释义";
       $("#vocab-reveal").classList.toggle("hidden", state.vocabularyRevealed);
       $("#vocab-spelling-input").disabled = state.vocabularyRevealed || blocked;
       $("#vocab-spelling-mode").querySelector("button").disabled = state.vocabularyRevealed || blocked;
@@ -1024,7 +1113,16 @@
       library.textContent = state.vocabularySearch || state.vocabularyStage ? "没有匹配的单词，试试其他关键词或学习阶段。" : "本书还没有单词，可从词书书架安装词书。";
     } else {
       library.className = "vocab-word-list";
-      library.innerHTML = words.map((item) => `<article class="vocab-word-row"><div class="vocab-word-main"><div><h4>${escapeHTML(item.term)}</h4>${item.phonetic ? `<span>${escapeHTML(item.phonetic)}</span>` : ""}</div><p>${escapeHTML(item.definition)}</p>${(item.tags || []).map((tag) => `<span class="tag">#${escapeHTML(tag)}</span>`).join("")}</div><div class="vocab-word-meta"><span class="vocab-stage ${item.stage}">${vocabularyStageLabel(item.stage)}</span><small>${item.stage === "new" ? `创建于 ${formatDate(item.created_at)}` : `下次 ${formatDate(item.due_at, true)}`}</small></div></article>`).join("");
+      const expanded=new Set([...library.querySelectorAll("details[open][data-vocab-details]")].map(node=>node.dataset.vocabDetails));
+      const english=(currentBook?.language||"en").toLowerCase().startsWith("en");
+      library.innerHTML = words.map(item=>{
+        const id=escapeHTML(item.id);
+        const name=escapeHTML(item.term);
+        const pronunciation=`<button class="quiet" type="button" data-vocab-pronounce="${id}" data-accent="en-US" aria-label="${name} ${english?"美音":"朗读"}">${english?"美音":"朗读"}</button>`+
+          (english?`<button class="quiet" type="button" data-vocab-pronounce="${id}" data-accent="en-GB" aria-label="${name} 英音">英音</button>`:"");
+        return `<article class="vocab-word-row"><div class="vocab-word-main"><div><h4>${name}</h4>${item.phonetic ? `<span>${escapeHTML(item.phonetic)}</span>` : ""}</div><p>${escapeHTML(item.definition)}</p>${(item.tags || []).map(tag=>`<span class="tag">#${escapeHTML(tag)}</span>`).join("")}</div><div class="vocab-word-meta"><span class="vocab-stage ${escapeHTML(item.stage)}">${escapeHTML(vocabularyStageLabel(item.stage))}</span><small>${item.stage === "new" ? `创建于 ${formatDate(item.created_at)}` : `下次 ${formatDate(item.due_at, true)}`}</small></div>
+          <details class="vocab-lookup-details" data-vocab-details="${id}"${expanded.has(item.id)?" open":""}><summary>${item.example?"发音与例句":"发音"}</summary><div class="vocab-lookup-audio">${pronunciation}</div>${item.example?`<p class="vocab-example">${escapeHTML(item.example)}</p>`:""}${item.example_translation?`<p class="vocab-example-translation">${escapeHTML(item.example_translation)}</p>`:""}</details></article>`;
+      }).join("");
     }
     const totalPages = Number(state.vocabularyMeta.total_pages || 1);
     $("#vocab-library-total").textContent = `${Number(state.vocabularyMeta.total || 0).toLocaleString()} 个匹配单词`;
@@ -1109,26 +1207,77 @@
     try {
       await refreshVocabulary();
       if (owner !== state.token || bookID !== state.vocabularyBookID) return;
-      renderSelects();
+      if (webFeatures) renderSelects();
       window.DaynestMobileUX?.vocabularyBookReady?.();
     } catch (error) {
       notify(error.message, "error");
     }
   }
 
-  function speakVocabularyWord() {
-    const word = currentVocabularyWord();
+  function stopVocabularySpeech() {
+    vocabularySpeechRequest?.abort();
+    vocabularyAudioSource?.stop();
+    vocabularyAudioSource = null;
+    window.DaynestSpeech?.stop?.();
+    window.speechSynthesis?.cancel();
+  }
+
+  async function playServerPronunciation(term, locale, signal, audioReady) {
+    try {
+      const audio = await audioReady;
+      if (signal.aborted) return;
+      if (!audio) throw new Error("当前设备无法播放服务器发音。");
+      const data = await api("/api/v1/vocabulary/pronunciation", {
+        method: "POST", body: JSON.stringify({text:term,locale}), signal,
+      });
+      const bytes = Uint8Array.from(atob(data.wav), char => char.charCodeAt(0));
+      const buffer = await audio.decodeAudioData(bytes.buffer);
+      if (signal.aborted) return;
+      const source = audio.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audio.destination);
+      source.onended = () => { if (vocabularyAudioSource === source) vocabularyAudioSource = null; };
+      source.start();
+      vocabularyAudioSource = source;
+    } catch (error) {
+      if (!signal.aborted) notify(error.message || "暂时无法播放该口音。", "error");
+    }
+  }
+
+  async function speakVocabularyWord(accent, word=currentVocabularyWord()) {
     if (!word) return;
-    if (!("speechSynthesis" in window)) {
-      notify("当前浏览器不支持语音朗读。", "error");
+    stopVocabularySpeech();
+    const {signal} = vocabularySpeechRequest = new AbortController();
+    const language = state.wordBooks.find(book=>book.id===word.book_id)?.language || "en";
+    const english=language.toLowerCase().startsWith("en");
+    const locale=english?accent:language;
+    let audioReady;
+    if (english && window.AudioContext) {
+      vocabularyAudioContext ??= new AudioContext();
+      // Mobile WebView requires the audio context to be unlocked by the tap.
+      audioReady = vocabularyAudioContext.resume().then(() => vocabularyAudioContext, () => null);
+    }
+    const fallback = () => playServerPronunciation(word.term, locale, signal, audioReady);
+    if (english && window.DaynestSpeech) {
+      try { await window.DaynestSpeech.speak({text:word.term,locale}); }
+      catch { await fallback(); }
       return;
     }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(word.term);
-    const language = state.wordBooks.find((book) => book.id === word.book_id)?.language || "en";
-    utterance.lang = language === "en" ? "en-US" : language;
-    utterance.rate = 0.9;
-    window.speechSynthesis.speak(utterance);
+    const engine=window.speechSynthesis;
+    const requested=locale.toLowerCase();
+    const voice=engine?.getVoices().find(item=>item.lang.replace("_","-").toLowerCase()===requested);
+    if (english && !voice) { await fallback(); return; }
+    if(!engine){notify("当前设备不支持语音朗读。","error");return;}
+    const utterance=new SpeechSynthesisUtterance(word.term);
+    utterance.lang=locale;
+    if(voice)utterance.voice=voice;
+    utterance.rate=.9;
+    utterance.onerror=event=>{
+      if (signal.aborted || ["canceled","interrupted"].includes(event.error)) return;
+      if (english) fallback();
+      else notify("设备暂时无法播放此发音。","error");
+    };
+    engine.speak(utterance);
   }
 
   function revealVocabularyCard() {
@@ -1517,7 +1666,7 @@
     }
   }
 
-  function bindEvents() {
+  function bindWebFeatures() {
     document.addEventListener("daynest:todos-changed",()=>{if(state.user)refresh({background:true}).catch(()=>undefined);});
     document.addEventListener("daynest:todo-imported",event=>{if(state.user?.id===event.detail?.userID&&event.detail.server===(window.DaynestMobile?.getConnectionInfo?.().server||location.origin))refresh({background:true}).catch(()=>undefined);});
     document.addEventListener("daynest:actions-changed",()=>{if(state.user)refresh({background:true}).catch(()=>undefined);});
@@ -1538,6 +1687,106 @@
       state.todoView=todo.status==="completed"?"completed":"all";state.todoFilters={query:todo.title,priority:"",tag:""};
       state.todos=[todo,...state.todos.filter(item=>item.id!==todo.id)];renderTodos();
     });
+    const todoSearch = $("#todo-search");
+    const filterTodos = event => {
+      state.todoFilters.query = todoSearch.value;
+      if (!event?.isComposing) renderTodos();
+    };
+    todoSearch.addEventListener("input", filterTodos);
+    todoSearch.addEventListener("compositionend", filterTodos);
+    $("#todo-clear-search").addEventListener("click", () => {
+      todoSearch.value = "";
+      todoSearch.focus();
+      filterTodos();
+    });
+    $("#todo-priority-filter").addEventListener("change", () => {
+      state.todoFilters.priority = $("#todo-priority-filter").value;
+      renderTodos();
+    });
+    $("#todo-tag-filter").addEventListener("change", () => {
+      state.todoFilters.tag = $("#todo-tag-filter").value;
+      renderTodos();
+    });
+    $$("[data-focus-duration]").forEach((button) => button.addEventListener("click", () => {
+      if (state.focus || state.isStartingFocus) return;
+      $("#focus-minutes").value = button.dataset.focusDuration;
+      renderReadyCountdown();
+      renderFocusPlan();
+    }));
+    $("#focus-minutes").addEventListener("input", () => {
+      if (!state.focus && !state.isStartingFocus) { renderReadyCountdown(); renderFocusPlan(); }
+    });
+    $("#focus-break-enabled").addEventListener("change", () => { renderReadyCountdown(); renderFocusPlan(); });
+    $("#focus-duration-less").addEventListener("click", () => adjustFocusDuration(-5));
+    $("#focus-duration-more").addEventListener("click", () => adjustFocusDuration(5));
+    $("#focus-timer").addEventListener("keydown", handleFocusClockKey);
+    $("#focus-clear-task").addEventListener("click", () => {
+      if (state.focus || state.isStartingFocus || state.isUpdatingFocus || state.isFinishingFocus) return;
+      $("#focus-task").value = "";
+      renderFocus();
+      $("#focus-task").focus();
+      setFocusFeedback("已切换为自由专注，不会修改任何任务。");
+    });
+    $("#focus-quiet-toggle").addEventListener("click", () => setFocusQuiet(!$("#panel-focus").classList.contains("is-quiet")));
+    $("#focus-retry-transition").addEventListener("click", retryFocusTransition);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && state.currentView === "focus" && $("#panel-focus").classList.contains("is-quiet")) setFocusQuiet(false);
+    });
+    $("#focus-task").addEventListener("change", renderFocus);
+    $("#todo-list-form").addEventListener("submit", (event) => submitForm(event, () => api("/api/v1/todo-lists", { method: "POST", body: JSON.stringify({ name: $("#todo-list-name").value, color: $("#todo-list-color").value }) }), "分类已创建。"));
+    $("#todo-form").addEventListener("submit", (event) => submitForm(event, () => api("/api/v1/todos", { method: "POST", body: JSON.stringify({ list_id: $("#todo-list").value, title: $("#todo-title").value, notes: $("#todo-notes").value, priority: $("#todo-priority").value, due_at: toISO($("#todo-due").value), my_day_date: $("#todo-my-day").checked ? localDateKey(new Date()) : "", repeat_rule: $("#todo-repeat").value, tags: $("#todo-tags").value.split(",").map((tag) => tag.trim()).filter(Boolean), steps: $("#todo-steps").value.split("\n").map((step) => step.trim()).filter(Boolean) }) }), "待办已加入清单。"));
+    $("#edit-daily-goal").addEventListener("click", () => {
+      const form = $("#daily-goal-form");
+      form.classList.toggle("hidden");
+      $("#edit-daily-goal").setAttribute("aria-expanded", String(!form.classList.contains("hidden")));
+      if (!form.classList.contains("hidden")) {
+        $("#daily-goal-minutes").value = state.dailyFocusGoalMinutes;
+        $("#daily-goal-minutes").focus();
+        $("#daily-goal-minutes").select();
+      }
+    });
+    $("#cancel-daily-goal").addEventListener("click", () => {
+      $("#daily-goal-form").classList.add("hidden");
+      $("#edit-daily-goal").setAttribute("aria-expanded", "false");
+      $("#edit-daily-goal").focus();
+      renderFocusProgress();
+    });
+    $("#daily-goal-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (!$("#daily-goal-form").reportValidity()) return;
+      state.dailyFocusGoalMinutes = clampDailyFocusGoal($("#daily-goal-minutes").value);
+      persistDailyFocusGoal();
+      $("#daily-goal-form").classList.add("hidden");
+      $("#edit-daily-goal").setAttribute("aria-expanded", "false");
+      $("#edit-daily-goal").focus();
+      renderFocusProgress();
+      notify(`每日专注目标已设置为 ${state.dailyFocusGoalMinutes} 分钟。`);
+    });
+
+    bindFocusDialogs();
+    $("#focus-form").addEventListener("submit", event => {
+      if ($("#focus-setup-dialog").open) {
+        event.preventDefault();
+        $("#focus-setup-done").click();
+        return;
+      }
+      startFocus(event);
+    });
+    $("#pause-focus").addEventListener("click", pauseFocus);
+    $("#resume-focus").addEventListener("click", resumeFocus);
+    $("#finish-focus").addEventListener("click", () => {
+      $("#focus-end-dialog").close();
+      finishFocus(false);
+    });
+    $("#abandon-focus").addEventListener("click", () => {
+      if (state.focus && !state.isUpdatingFocus && !state.isFinishingFocus && window.confirm("确定放弃本次专注？已专注的时间将不计入统计。")) {
+        $("#focus-end-dialog").close();
+        finishFocus(true);
+      }
+    });
+  }
+
+  function bindEvents() {
     document.addEventListener("daynest:open-search-mood", event => {
       const date = event.detail?.date;
       if (!state.user || typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
@@ -1571,26 +1820,28 @@
         const nav = $$(".nav-link[data-view]").find(button => button.dataset.view === goto.dataset.goto);
         if (nav) nav.click(); else showView(goto.dataset.goto);
       }
-      const todoView = event.target.closest("[data-todo-view]");
-      if (todoView) {
-        state.todoView = todoView.dataset.todoView;
-        renderTodos();
+      if (webFeatures) {
+        const todoView = event.target.closest("[data-todo-view]");
+        if (todoView) {
+          state.todoView = todoView.dataset.todoView;
+          renderTodos();
+        }
+        const todoListView = event.target.closest("[data-todo-list-view]");
+        if (todoListView) {
+          state.todoView = `list:${todoListView.dataset.todoListView}`;
+          renderTodos();
+        }
+        const todoCompletion = event.target.closest("[data-todo-completed]");
+        if (todoCompletion) await changeTodoCompletion(todoCompletion.dataset.id, todoCompletion.dataset.todoCompleted === "true");
+        const todoMyDay = event.target.closest("[data-todo-my-day]");
+        if (todoMyDay) await changeTodoMyDay(todoMyDay.dataset.id, todoMyDay.dataset.todoMyDay);
+        const todoStep = event.target.closest("[data-todo-step]");
+        if (todoStep) await changeTodoStep(todoStep.dataset.todoStep, todoStep.dataset.stepId, todoStep.dataset.stepCompleted === "true");
+        const todoDelete = event.target.closest("[data-todo-delete]");
+        if (todoDelete) await deleteTodo(todoDelete.dataset.todoDelete);
+        const todoListDelete = event.target.closest("[data-todo-list-delete]");
+        if (todoListDelete) await deleteTodoList(todoListDelete.dataset.todoListDelete);
       }
-      const todoListView = event.target.closest("[data-todo-list-view]");
-      if (todoListView) {
-        state.todoView = `list:${todoListView.dataset.todoListView}`;
-        renderTodos();
-      }
-      const todoCompletion = event.target.closest("[data-todo-completed]");
-      if (todoCompletion) await changeTodoCompletion(todoCompletion.dataset.id, todoCompletion.dataset.todoCompleted === "true");
-      const todoMyDay = event.target.closest("[data-todo-my-day]");
-      if (todoMyDay) await changeTodoMyDay(todoMyDay.dataset.id, todoMyDay.dataset.todoMyDay);
-      const todoStep = event.target.closest("[data-todo-step]");
-      if (todoStep) await changeTodoStep(todoStep.dataset.todoStep, todoStep.dataset.stepId, todoStep.dataset.stepCompleted === "true");
-      const todoDelete = event.target.closest("[data-todo-delete]");
-      if (todoDelete) await deleteTodo(todoDelete.dataset.todoDelete);
-      const todoListDelete = event.target.closest("[data-todo-list-delete]");
-      if (todoListDelete) await deleteTodoList(todoListDelete.dataset.todoListDelete);
       const vocabularyBook = event.target.closest("[data-vocab-book]");
       if (vocabularyBook) await selectVocabularyBook(vocabularyBook.dataset.vocabBook);
       const vocabularyCatalog = event.target.closest("[data-vocab-catalog]");
@@ -1598,10 +1849,13 @@
       const vocabularyMode = event.target.closest("[data-vocab-mode]");
       if (vocabularyMode && !vocabularyMode.disabled && vocabularyMode.dataset.vocabMode !== state.vocabularyMode) {
         state.vocabularyMode = vocabularyMode.dataset.vocabMode;
+        if(state.user)try{localStorage.setItem(`studyflow.vocabularyMode.${state.user.id}`,state.vocabularyMode)}catch(_){}
         state.vocabularyRevealed = false;
         renderVocabulary();
         if (state.vocabularyMode === "spelling" && !document.body.classList.contains("mobile-product")) $("#vocab-spelling-input").focus();
       }
+      const meaning = event.target.closest("[data-vocab-choice]");
+      if(meaning)selectVocabularyMeaning(Number(meaning.dataset.vocabChoice));
       const vocabularyRating = event.target.closest("[data-vocab-rating]");
       if (vocabularyRating) {
         const reviewed = currentVocabularyWord()?.id;
@@ -1611,11 +1865,13 @@
           $(location).focus();
         }
       }
-      const focusTaskButton = event.target.closest("[data-focus-task-select]");
-      if (focusTaskButton && !state.focus && !state.isStartingFocus) {
-        $("#focus-task").value = focusTaskButton.dataset.focusTaskSelect;
-        renderFocus();
-        notify("已关联该任务，设置时长后即可开始专注。");
+      if (webFeatures) {
+        const focusTaskButton = event.target.closest("[data-focus-task-select]");
+        if (focusTaskButton && !state.focus && !state.isStartingFocus) {
+          $("#focus-task").value = focusTaskButton.dataset.focusTaskSelect;
+          renderFocus();
+          notify("已关联该任务，设置时长后即可开始专注。");
+        }
       }
       const moodDay = event.target.closest("[data-mood-date]");
       if (moodDay) {
@@ -1644,30 +1900,15 @@
         event.preventDefault();
         revealVocabularyCard();
       }
+      if(!state.vocabularyRevealed&&state.vocabularyMode==="choice"&&/^[1-4]$/.test(event.key)){
+        event.preventDefault();
+        selectVocabularyMeaning(Number(event.key)-1);
+        return;
+      }
       if (/^[1-4]$/.test(event.key) && state.vocabularyRevealed) {
         event.preventDefault();
         reviewVocabularyWord(Number(event.key));
       }
-    });
-    const todoSearch = $("#todo-search");
-    const filterTodos = event => {
-      state.todoFilters.query = todoSearch.value;
-      if (!event?.isComposing) renderTodos();
-    };
-    todoSearch.addEventListener("input", filterTodos);
-    todoSearch.addEventListener("compositionend", filterTodos);
-    $("#todo-clear-search").addEventListener("click", () => {
-      todoSearch.value = "";
-      todoSearch.focus();
-      filterTodos();
-    });
-    $("#todo-priority-filter").addEventListener("change", () => {
-      state.todoFilters.priority = $("#todo-priority-filter").value;
-      renderTodos();
-    });
-    $("#todo-tag-filter").addEventListener("change", () => {
-      state.todoFilters.tag = $("#todo-tag-filter").value;
-      renderTodos();
     });
     const openVocabularyBooks = () => {
       const drawer = $("#vocab-catalog-drawer");
@@ -1704,7 +1945,14 @@
     $("#vocab-page-prev").addEventListener("click", () => { if (state.vocabularyPage > 1) { state.vocabularyPage--; refreshVocabulary({libraryOnly:true}).catch((error) => notify(error.message, "error")); } });
     $("#vocab-page-next").addEventListener("click", () => { if (state.vocabularyPage < Number(state.vocabularyMeta.total_pages || 1)) { state.vocabularyPage++; refreshVocabulary({libraryOnly:true}).catch((error) => notify(error.message, "error")); } });
     $("#vocab-reveal").addEventListener("click", revealVocabularyCard);
-    $("#vocab-speak").addEventListener("click", speakVocabularyWord);
+    $("#vocab-speak").addEventListener("click", () => speakVocabularyWord("en-US"));
+    $("#vocab-speak-uk").addEventListener("click", () => speakVocabularyWord("en-GB"));
+    $("#vocab-word-list").addEventListener("click",event=>{
+      const button=event.target.closest("[data-vocab-pronounce]");
+      if(!button)return;
+      const word=state.vocabularyWords.find(item=>item.id===button.dataset.vocabPronounce);
+      if(word)speakVocabularyWord(button.dataset.accent,word);
+    });
     $("#vocab-spelling-mode").addEventListener("submit", (event) => {
       event.preventDefault();
       const word = currentVocabularyWord();
@@ -1717,32 +1965,6 @@
       result.className = `vocab-spelling-result ${correct ? "correct" : "incorrect"}`;
       revealVocabularyCard();
     });
-    $$("[data-focus-duration]").forEach((button) => button.addEventListener("click", () => {
-      if (state.focus || state.isStartingFocus) return;
-      $("#focus-minutes").value = button.dataset.focusDuration;
-      renderReadyCountdown();
-      renderFocusPlan();
-    }));
-    $("#focus-minutes").addEventListener("input", () => {
-      if (!state.focus && !state.isStartingFocus) { renderReadyCountdown(); renderFocusPlan(); }
-    });
-    $("#focus-break-enabled").addEventListener("change", () => { renderReadyCountdown(); renderFocusPlan(); });
-    $("#focus-duration-less").addEventListener("click", () => adjustFocusDuration(-5));
-    $("#focus-duration-more").addEventListener("click", () => adjustFocusDuration(5));
-    $("#focus-timer").addEventListener("keydown", handleFocusClockKey);
-    $("#focus-clear-task").addEventListener("click", () => {
-      if (state.focus || state.isStartingFocus || state.isUpdatingFocus || state.isFinishingFocus) return;
-      $("#focus-task").value = "";
-      renderFocus();
-      $("#focus-task").focus();
-      setFocusFeedback("已切换为自由专注，不会修改任何任务。");
-    });
-    $("#focus-quiet-toggle").addEventListener("click", () => setFocusQuiet(!$("#panel-focus").classList.contains("is-quiet")));
-    $("#focus-retry-transition").addEventListener("click", retryFocusTransition);
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && state.currentView === "focus" && $("#panel-focus").classList.contains("is-quiet")) setFocusQuiet(false);
-    });
-    $("#focus-task").addEventListener("change", renderFocus);
     $("#mood-prev-month").addEventListener("click", () => shiftMoodMonth(-1));
     $("#mood-reload").addEventListener("click",()=>refreshMoods().catch(e=>notify(e.message,"error")));
     $("#mood-form").addEventListener("input", markMoodDraft);
@@ -1773,34 +1995,6 @@
     $("#mood-energy").addEventListener("input", () => { $("#mood-energy-value").textContent = $("#mood-energy").value; });
     $("#mood-form").addEventListener("submit", saveMoodEntry);
     $("#delete-mood-entry").addEventListener("click", deleteMoodEntry);
-    $("#edit-daily-goal").addEventListener("click", () => {
-      const form = $("#daily-goal-form");
-      form.classList.toggle("hidden");
-      $("#edit-daily-goal").setAttribute("aria-expanded", String(!form.classList.contains("hidden")));
-      if (!form.classList.contains("hidden")) {
-        $("#daily-goal-minutes").value = state.dailyFocusGoalMinutes;
-        $("#daily-goal-minutes").focus();
-        $("#daily-goal-minutes").select();
-      }
-    });
-    $("#cancel-daily-goal").addEventListener("click", () => {
-      $("#daily-goal-form").classList.add("hidden");
-      $("#edit-daily-goal").setAttribute("aria-expanded", "false");
-      $("#edit-daily-goal").focus();
-      renderFocusProgress();
-    });
-    $("#daily-goal-form").addEventListener("submit", (event) => {
-      event.preventDefault();
-      if (!$("#daily-goal-form").reportValidity()) return;
-      state.dailyFocusGoalMinutes = clampDailyFocusGoal($("#daily-goal-minutes").value);
-      persistDailyFocusGoal();
-      $("#daily-goal-form").classList.add("hidden");
-      $("#edit-daily-goal").setAttribute("aria-expanded", "false");
-      $("#edit-daily-goal").focus();
-      renderFocusProgress();
-      notify(`每日专注目标已设置为 ${state.dailyFocusGoalMinutes} 分钟。`);
-    });
-
     function handleAuthError(form, error) {
       if (!window.DaynestMobile?.showAuthError?.(form.id, error)) notify(error.message, "error");
     }
@@ -1835,29 +2029,6 @@
       finally { authSubmitting = false; button.disabled = false; }
     });
 
-    $("#todo-list-form").addEventListener("submit", (event) => submitForm(event, () => api("/api/v1/todo-lists", { method: "POST", body: JSON.stringify({ name: $("#todo-list-name").value, color: $("#todo-list-color").value }) }), "分类已创建。"));
-    $("#todo-form").addEventListener("submit", (event) => submitForm(event, () => api("/api/v1/todos", { method: "POST", body: JSON.stringify({ list_id: $("#todo-list").value, title: $("#todo-title").value, notes: $("#todo-notes").value, priority: $("#todo-priority").value, due_at: toISO($("#todo-due").value), my_day_date: $("#todo-my-day").checked ? localDateKey(new Date()) : "", repeat_rule: $("#todo-repeat").value, tags: $("#todo-tags").value.split(",").map((tag) => tag.trim()).filter(Boolean), steps: $("#todo-steps").value.split("\n").map((step) => step.trim()).filter(Boolean) }) }), "待办已加入清单。"));
-    bindFocusDialogs();
-    $("#focus-form").addEventListener("submit", event => {
-      if ($("#focus-setup-dialog").open) {
-        event.preventDefault();
-        $("#focus-setup-done").click();
-        return;
-      }
-      startFocus(event);
-    });
-    $("#pause-focus").addEventListener("click", pauseFocus);
-    $("#resume-focus").addEventListener("click", resumeFocus);
-    $("#finish-focus").addEventListener("click", () => {
-      $("#focus-end-dialog").close();
-      finishFocus(false);
-    });
-    $("#abandon-focus").addEventListener("click", () => {
-      if (state.focus && !state.isUpdatingFocus && !state.isFinishingFocus && window.confirm("确定放弃本次专注？已专注的时间将不计入统计。")) {
-        $("#focus-end-dialog").close();
-        finishFocus(true);
-      }
-    });
   }
 
   function visibleTodo(id) {
@@ -2047,12 +2218,15 @@
     applyTheme(state.theme);
     renderMoods();
     bindEvents();
-    window.setInterval(updateFocusClock, 250);
+    if (webFeatures) {
+      bindWebFeatures();
+      window.setInterval(updateFocusClock, 250);
+      renderReadyCountdown();
+      renderFocusPlan();
+    }
     window.setInterval(() => {
       if (state.user && !document.hidden) refresh({ background: true }).catch(() => undefined);
     }, 60_000);
-    renderReadyCountdown();
-    renderFocusPlan();
     await restoreSession();
   }
 

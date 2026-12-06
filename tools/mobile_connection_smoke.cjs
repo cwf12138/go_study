@@ -41,7 +41,7 @@ function harness(saved, existingToken = '', defaultServer = '', primaryMarker) {
     append(node) { if (node.id) nodes.set(node.id, node); if (node.tagName === 'SCRIPT') { scripts.push(node.src); queueMicrotask(() => scriptFailure ? node.onerror() : node.onload()); } }
     prepend(node) { nodes.set('server-bar', node); }
     showModal() { this.open = true; }
-    close() { this.open = false; }
+    close() { if (this.open) { this.open = false; this.dispatchEvent(new Event('close')); } }
   }
   const body = new Node('body'), workspace = new Node(), placeholders = ['/static/ui-core.js', '/static/app.js'].map(src => ({ dataset: { mobileSrc: src } }));
   nodes.set('auth-view', new Node());
@@ -67,7 +67,6 @@ function harness(saved, existingToken = '', defaultServer = '', primaryMarker) {
     init: async () => { for (const handler of events.DOMContentLoaded) await handler(); await settle(); },
     submit: () => nodes.get('mobile-form').fire('submit'),
     fetch: input => window.fetch(input),
-    openLocalTodo: () => window.DaynestMobile.openOfflineReader('capture'),
     openOffline: () => window.testAuthActions.offline(),
     server: (value, ack = true) => { nodes.get('mobile-server').value = value; nodes.get('mobile-consent').checked = ack; },
     get reloads() { return reloads; }, get minimized() { return minimized; }, get backs() { return backs; },
@@ -121,14 +120,14 @@ function harness(saved, existingToken = '', defaultServer = '', primaryMarker) {
   assert.equal(disconnected.nodes.get('auth-view').dataset.phase, 'offline');
   assert.equal(disconnected.nodes.get('auth-view').dataset.canReadOffline, true);
   const probes = disconnected.requests.length;
-  disconnected.openLocalTodo();
+  disconnected.openOffline();
   assert(disconnected.nodes.get('mobile-offline-reader').open);
   const frame = disconnected.nodes.get('mobile-offline-frame');
-  const localCapture = '/static/offline-reader.html?server=' + encodeURIComponent(origin) + '#capture';
-  assert.equal(frame.src, localCapture);
+  const offlineAgenda = '/static/offline-reader.html?server=' + encodeURIComponent(origin) + '#agenda';
+  assert.equal(frame.src, offlineAgenda);
   disconnected.openOffline();
-  assert.equal(frame.src, localCapture, 'an already-open offline editor must not reload');
-  assert.equal(disconnected.requests.length, probes, 'opening local capture must not send a request');
+  assert.equal(frame.src, offlineAgenda, 'an already-open offline reader must not reload');
+  assert.equal(disconnected.requests.length, probes, 'opening the offline reader must not send a request');
   const h = harness('{bad JSON', 'orphaned-token'); await h.init();
   assert(h.nodes.get('mobile-connection').open); assert.equal(h.scripts.length, 0); assert.match(h.nodes.get('mobile-state').textContent, /已忽略/);
   h.appEvents.backButton({ canGoBack: false }); assert(!h.nodes.get('mobile-connection').open, 'setup returns to the connection recovery screen');
@@ -149,7 +148,7 @@ function harness(saved, existingToken = '', defaultServer = '', primaryMarker) {
   const validProbe = { status: 200, data: { data: { application: 'daynest', mobile_protocol: 1, requires_secure_secret: false } } };
   let finishRead;
   restore.answer = options => options.url.endsWith('/mobile-info') ? validProbe : new Promise(resolve => { finishRead = resolve; });
-  const pendingRead = restore.fetch('/api/v1/todos');
+  const pendingRead = restore.fetch('/api/v1/calendar');
   await restore.submit();
   finishRead({ status: 200, data: { data: [] } });
   assert.equal((await pendingRead).ok, true, 'same-server verification must not invalidate a pending API result');
@@ -164,7 +163,7 @@ function harness(saved, existingToken = '', defaultServer = '', primaryMarker) {
   const probeCount=offline.requests.length;
   assert.equal(offline.nodes.get('mobile-offline').disabled,false);await offline.nodes.get('mobile-offline').fire('click');
   assert(offline.nodes.get('mobile-offline-reader').open);assert.equal(offline.scripts.length,0);assert.equal(offline.requests.length,probeCount);
-  assert.equal(offline.nodes.get('mobile-offline-frame').src,'/static/offline-reader.html?server='+encodeURIComponent(origin));
+  assert.equal(offline.nodes.get('mobile-offline-frame').src,'/static/offline-reader.html?server='+encodeURIComponent(origin)+'#agenda');
   await offline.nodes.get('mobile-offline-close').fire('click');assert(!offline.nodes.get('mobile-offline-reader').open);assert.equal(offline.nodes.get('mobile-offline-frame').src,'about:blank');
   offline.answer = null; await offline.appEvents.appStateChange({ isActive: true }); assert.equal(offline.scripts.length, 2); assert.equal(offline.store.get('studyflow.token'), 'retain-token');
   offline.answer = () => { throw Error('offline'); }; await offline.appEvents.appStateChange({ isActive: true }); assert.match(offline.nodes.get('server-bar').textContent, /暂不可达/); assert.equal(offline.store.get('studyflow.token'), 'retain-token');

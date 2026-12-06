@@ -1,6 +1,9 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),{Blob}=require('node:buffer');
-const root='internal/httpapi/assets/',html=fs.readFileSync(root+'index.html','utf8'),script=fs.readFileSync(root+'fitness.js','utf8'),core=fs.readFileSync(root+'fitness-core.js','utf8'),css=fs.readFileSync(root+'fitness.css','utf8');
-const ids=new Set([...html.matchAll(/id="([^"]+)"/g),...script.matchAll(/id="([^"]+)"/g)].map(m=>m[1]));for(const [,id]of script.matchAll(/\$\('([^']+)'\)/g))assert(ids.has('fit-'+id),'missing element '+id);for(const file of ['fitness-core.js','fitness.js','fitness.css'])assert(html.includes('/static/'+file));assert(html.includes('data-view="fitness"'));assert(html.indexOf('/static/fitness-core.js')<html.indexOf('/static/fitness.js'));for(const text of ['data-theme="dark"','max-width:480px','prefers-reduced-motion','focus-visible','fit-running[hidden]'])assert(css.includes(text));
+const root='internal/httpapi/assets/',html=fs.readFileSync(root+'index.html','utf8'),script=fs.readFileSync(root+'fitness.js','utf8'),core=fs.readFileSync(root+'fitness-core.js','utf8');
+for(const file of ['fitness-core.js','fitness.js','fitness.css'])assert(!html.includes('/static/'+file));
+assert(!html.includes('data-view="fitness"'));
+assert(!html.includes('id="panel-fitness"'));
+assert(!html.includes('id="fit-running"'));
 let clock=Date.parse('2026-10-18T08:00:00Z'),owner='alice',counter=0,failAfterCommit=false,conflict=false,delayed=false,release;const nodes=new Map(),observers=[],docEvents={},winEvents={},requests=[],records=new Map(),timers=[];
 class Clock extends Date{constructor(...a){super(...(a.length?a:[clock]));}static now(){return clock;}}
 const unescape=s=>s.replaceAll('&quot;','"').replaceAll('&#39;',"'").replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&');

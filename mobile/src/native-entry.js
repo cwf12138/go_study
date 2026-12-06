@@ -12,11 +12,22 @@ import { installMobileMalls } from './mobile-malls.js';
 import { installMobileBrowsers } from './mobile-browsers.js';
 if (Capacitor.isNativePlatform()) {
   boot({ Http: CapacitorHttp, App, Files: registerPlugin('DaynestFiles'), defaultServer: appConfig.defaultServer, appVersion });
+  window.DaynestGentleNative = registerPlugin('DaynestGentle');
+  const speech = registerPlugin('DaynestSpeech');
+  window.DaynestSpeech = { speak: options => speech.speak(options), stop: () => speech.stop().catch(() => {}) };
+  window.addEventListener('daynest:mobile-pause', window.DaynestSpeech.stop);
   installMobileUX();
   installMobileToday();
   installMobileCommute();
-  installMobileMalls(registerPlugin('DaynestMaps'));
-  installMobileBrowsers(registerPlugin('DaynestBrowsers'));
+  const maps = registerPlugin('DaynestMaps');
+  const browsers = registerPlugin('DaynestBrowsers');
+  window.DaynestCheckinMap = {
+    pick: (point, name) => maps.pick({purpose:'checkin', selected:point && {...point,name,coordinateSystem:point.coordinate}}),
+    openPlace: (point, name) => maps.openPlace({...point,name,coordinateSystem:point.coordinate}),
+    openLink: url => browsers.openArticle({url,choose:false}),
+  };
+  installMobileMalls(maps);
+  installMobileBrowsers(browsers);
   installMobileReminders(App, registerPlugin('DaynestReminders'));
 }
 else document.addEventListener('DOMContentLoaded', () => { document.body.textContent = '这是 Android 打包资源，请通过 Go 服务打开网页版，或在 Android App 中运行。'; });

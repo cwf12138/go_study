@@ -127,13 +127,6 @@ public class CloudDeviceTest {
         assertEquals("true", evaluate("Boolean(localStorage.getItem('studyflow.token'))"));
         report("password_login_and_persisted_session");
 
-        evaluate("document.querySelector('.nav-link[data-view=todo]').click()");
-        waitFor("document.getElementById('todo-list').options.length > 0", "todo categories");
-        evaluate("document.getElementById('todo-title').value=" + JSONObject.quote(label + " todo") + ";document.getElementById('todo-my-day').checked=true;document.getElementById('todo-form').requestSubmit()");
-        waitFor("document.getElementById('todo-title').value === '' && document.getElementById('panel-todo').textContent.includes(" + JSONObject.quote(label + " todo") + ")", "new todo visible");
-        report("create_todo_through_app_form");
-
-
         evaluate("document.querySelector('.nav-link[data-view=calendar]').click()");
         waitFor("window.DaynestCalendarEvents && document.getElementById('page-title').textContent.includes('日历')", "calendar navigation");
         java.text.SimpleDateFormat format = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT);
@@ -155,9 +148,6 @@ public class CloudDeviceTest {
         launch();
         waitFor("window.DaynestMobile && !document.getElementById('app-view').classList.contains('hidden') && document.getElementById('user-name').textContent.includes('MobileQA')", "session restored without entering password");
         report("session_restored_after_process_restart");
-        evaluate("document.querySelector('.nav-link[data-view=todo]').click()");
-        waitFor("document.getElementById('panel-todo').textContent.includes(" + JSONObject.quote(label + " todo") + ")", "todo reloaded from server");
-        report("todo_reloaded_after_restart");
         evaluate("document.querySelector('.nav-link[data-view=dashboard]').click()");
     }
 
@@ -529,105 +519,18 @@ public class CloudDeviceTest {
         assumeTrue("Requires a dedicated Today workspace fixture", "true".equals(InstrumentationRegistry.getArguments().getString("qaTodayFixture")));
         Bundle args = openIsolatedFixture();
         String label = args.getString("qaLabel");
-        String todo = JSONObject.quote(label + " pending");
-        String late = JSONObject.quote(label + " overdue");
         String appointment = JSONObject.quote(label + " appointment");
-        String note = JSONObject.quote(label + " note");
         evaluate("document.getElementById('login-email').value=" + JSONObject.quote(args.getString("qaEmail")) +
             ";document.getElementById('login-password').value=" + JSONObject.quote(args.getString("qaPassword")) +
             ";document.getElementById('login-form').requestSubmit()");
         waitFor("window.DaynestAccount?.current?.() && !document.getElementById('mobile-tabs').hidden", "Today fixture login");
         openMobilePage("dashboard");
-        String summary = "document.querySelectorAll('.mobile-today-filter')";
-        waitFor(summary + "[0]?.textContent.startsWith('1') && " + summary + "[1]?.textContent.startsWith('1')", "Today loaded counts");
-        assertEquals("true", evaluate("document.querySelector('.mobile-today-overview').getBoundingClientRect().right <= innerWidth"));
-        assertEquals("true", evaluate("document.querySelector('.mobile-agenda-lead').textContent.includes(" + appointment + ")"));
+        waitFor("document.querySelector('.mobile-agenda-lead')?.textContent.includes(" + appointment + ")", "Today loaded agenda");
+        assertEquals("0", evaluate("document.querySelectorAll('#today-todos,#metric-focus,.mobile-today-filter').length"));
         clickOfflineControl(".mobile-agenda-lead");
         waitFor("document.getElementById('calendar-event-dialog').open && document.getElementById('calendar-event-title').value === " + appointment, "Today opens the selected schedule item");
         clickOfflineControl("#calendar-dialog-close");
-        report("today_counts_and_agenda_open_the_right_record");
-
-        evaluate(summary + "[1].click()");
-        waitFor("document.getElementById('today-todos').textContent.includes(" + late + ")", "overdue filter");
-        assertEquals("false", evaluate("document.getElementById('today-todos').textContent.includes(" + todo + ")"));
-        evaluate(summary + "[0].click()");
-        clickOfflineControl("#today-todos [data-todo-completed='true']");
-        waitFor(summary + "[0]?.textContent.startsWith('0') && " + summary + "[2]?.textContent.startsWith('1')", "completion updates the Today counts");
-        evaluate(summary + "[2].click()");
-        waitFor("document.getElementById('today-todos').textContent.includes(" + todo + ")", "completed filter retains the same task");
-        report("today_completion_moves_one_task_to_completed");
-
-        clickOfflineControl(".mobile-today-note-action");
-        waitFor("document.getElementById('action-dialog').open && document.getElementById('action-todo-title').value === " + note, "saved note opens the linked action form");
-        evaluate("document.getElementById('action-create-form').requestSubmit()");
-        waitFor("document.getElementById('action-dialog').textContent.includes('打开原备忘录')", "action links back to its saved note");
-        report("today_saved_note_creates_a_linked_todo_explicitly");
-    }
-
-    @Test public void offlineTodoCaptureWorksOnPhysicalPhone() throws Exception {
-        assumeTrue("Requires an isolated offline capture fixture", "true".equals(InstrumentationRegistry.getArguments().getString("qaOfflineTodoFixture")));
-        Bundle args = openIsolatedFixture();
-        String title = JSONObject.quote(args.getString("qaLabel") + " offline todo");
-        String frame = "document.getElementById('mobile-offline-frame').contentDocument";
-        String inboxReady = "document.getElementById('mobile-offline-reader').open && " +
-            frame + "?.getElementById('todo-outbox')?.hidden === false && " +
-            frame + ".getElementById('ob-new').disabled === false";
-        evaluate("document.getElementById('login-email').value=" + JSONObject.quote(args.getString("qaEmail")) +
-            ";document.getElementById('login-password').value=" + JSONObject.quote(args.getString("qaPassword")) +
-            ";document.getElementById('login-form').requestSubmit()");
-        waitFor("window.DaynestAccount?.current?.() && !document.getElementById('mobile-tabs').hidden", "fixture login");
-        evaluate("document.querySelector('.nav-link[data-view=dashboard]').click()");
-        clickOfflineControl("#mobile-page-action");
-        clickOfflineControl("[data-capture=local-todo]");
-        waitFor(inboxReady, "verified account can use the new quick capture entry");
-        clickOfflineControl("#mobile-offline-close");
-        waitFor("!document.getElementById('mobile-offline-reader').open", "local capture closes");
-        report("local_capture_ready_after_first_verified_login");
-
-        fixtureControl(args, "offline");
-        evaluate("setTimeout(()=>location.reload(),0); true");
-        waitFor("document.getElementById('auth-view').dataset.mobileConnection === 'offline'", "offline cold launch");
-        clickOfflineControl("#mobile-auth-offline");
-        waitFor(frame + "?.querySelector('[data-offline-section=capture]')", "offline tabs loaded");
-        evaluate(frame + ".querySelector('[data-offline-section=capture]').click()");
-        waitFor(inboxReady, "offline entry opens previously verified inbox");
-        evaluate(frame + ".getElementById('ob-new').click()");
-        waitFor(frame + "?.getElementById('ob-editor')?.hidden === false", "open a local draft");
-        evaluate("{const d=" + frame + ";const input=d.getElementById('ob-title');input.value=" + title +
-            ";input.dispatchEvent(new Event('input',{bubbles:true}));d.getElementById('ob-save').click()}");
-        waitFor(frame + ".getElementById('ob-items').textContent.includes(" + title + ") && " +
-            frame + ".getElementById('ob-record-state').textContent.includes('本机已保存')", "local write is committed");
-        report("offline_draft_is_committed_before_leaving");
-        clickOfflineControl("#mobile-offline-close");
-        waitFor("!document.getElementById('mobile-offline-reader').open && " +
-            "document.getElementById('mobile-offline-frame').getAttribute('src') === 'about:blank'", "close and detach offline reader after writing");
-        clickOfflineControl("#mobile-auth-offline");
-        waitFor(frame + "?.querySelector('[data-offline-section=capture]')", "offline tabs loaded");
-        evaluate(frame + ".querySelector('[data-offline-section=capture]').click()");
-        waitFor(inboxReady, "reopened offline reader has verified identity");
-        waitFor(inboxReady + " && " + frame + ".getElementById('ob-items').textContent.includes(" + title + ")", "draft reopens offline");
-        report("offline_cold_launch_can_save_and_reopen_draft");
-
-        fixtureControl(args, "online");
-        clickOfflineControl("#mobile-offline-close");
-        waitFor("!document.getElementById('mobile-offline-reader').open", "leave reader before retrying connection");
-        clickOfflineControl("[data-mobile-retry]");
-        waitFor("window.DaynestAccount?.current?.() && !document.getElementById('mobile-tabs').hidden", "session verified again");
-        evaluate("document.querySelector('.nav-link[data-view=dashboard]').click()");
-        clickOfflineControl("#mobile-page-action");
-        clickOfflineControl("[data-capture=local-todo]");
-        waitFor(inboxReady + " && " + frame + ".getElementById('ob-items').textContent.includes(" + title + ")", "draft retained after reconnect");
-        evaluate(frame + ".querySelector('[data-outbox-id]').click()");
-        waitFor(frame + ".getElementById('ob-editor').hidden === false && " +
-            frame + ".getElementById('ob-title').value === " + title + " && " +
-            frame + ".getElementById('ob-send').disabled === false", "saved draft loaded and explicit send available");
-        evaluate(frame + ".getElementById('ob-send').click()");
-        try {
-            waitFor(frame + ".getElementById('ob-record-state').textContent.includes('已确认提交')", "manual submission confirmed");
-        } catch (AssertionError error) {
-            throw new AssertionError("Offline submission status: " + evaluate(frame + "?.getElementById('ob-status')?.textContent"), error);
-        }
-        report("reconnected_and_manually_submitted_local_draft");
+        report("today_agenda_opens_the_right_record");
     }
 
     @Test public void mobileReliabilityWorksOnPhysicalPhone() throws Exception {
@@ -665,7 +568,7 @@ public class CloudDeviceTest {
         waitFor("window.DaynestAccount?.current?.() && !document.getElementById('mobile-tabs').hidden", "isolated fixture login");
 
         tapVisible("[data-mobile-view=all]");
-        waitFor("document.getElementById('mobile-functions').open && document.querySelector('[data-mobile-target=todo]')", "function directory");
+        waitFor("document.getElementById('mobile-functions').open && document.querySelector('[data-mobile-target=fitness]')", "function directory");
         for (String view : new String[]{"goals", "tasks", "insights", "planner"}) {
             assertEquals("Retired view " + view, "false",
                 evaluate("Boolean(document.querySelector('#panel-" + view + ",.nav-link[data-view=" + view + "],[data-mobile-target=" + view + "]'))"));
@@ -673,7 +576,7 @@ public class CloudDeviceTest {
         tapVisible("#mobile-functions-close");
         report("retired_learning_entries_absent");
 
-        for (String[] route : new String[][]{{"goals", "vocabulary"}, {"tasks", "todo"}, {"insights", "vocabulary"}, {"planner", "calendar"}}) {
+        for (String[] route : new String[][]{{"goals", "vocabulary"}, {"tasks", "dashboard"}, {"insights", "vocabulary"}, {"planner", "calendar"}}) {
             evaluate("location.hash=" + JSONObject.quote(route[0]));
             String destination = route[1];
             waitFor("location.hash==='#" + destination + "' && document.body.dataset.mobileView==='" + destination + "'", "legacy link " + route[0]);
@@ -686,32 +589,12 @@ public class CloudDeviceTest {
         waitFor("document.getElementById('calendar-title').textContent !== " + month + " && document.querySelectorAll('[data-calendar-date]').length >= 28", "next calendar month");
         report("calendar_month_renders_and_navigates");
 
-        String title = JSONObject.quote(args.getString("qaLabel") + " focus todo");
-        openMobilePage("todo");
-        clickOfflineControl("#mobile-page-action");
-        waitFor("document.getElementById('mobile-todo-create').open", "todo creation sheet");
-        evaluate("document.getElementById('todo-title').value=" + title +
-            ";document.getElementById('todo-my-day').checked=true;document.getElementById('todo-form').requestSubmit()");
-        waitFor("Array.from(document.querySelectorAll('.todo-item h4')).some(el => el.textContent === " + title + ")", "fixture todo appears in list");
-        report("todo_created_in_app");
-
-        openMobilePage("focus");
-        waitFor("Array.from(document.querySelectorAll('#focus-task option')).some(el => el.value.startsWith('todo:') && el.textContent.includes(" + title + "))", "todo available to focus");
-        String focusState = "document.getElementById('panel-focus').dataset.focusState";
-        evaluate("const task=document.getElementById('focus-task');task.value=Array.from(task.options).find(el => el.textContent.includes(" + title +
-            ")).value;task.dispatchEvent(new Event('change'));document.getElementById('focus-minutes').value=2;document.getElementById('focus-break-enabled').checked=false");
-        clickOfflineControl("#start-focus");
-        waitFor(focusState + " === 'running' && document.getElementById('focus-task').value.startsWith('todo:')", "todo focus started");
-        clickOfflineControl("#pause-focus");
-        waitFor(focusState + " === 'paused'", "focus paused");
-        String time = evaluate("document.getElementById('focus-clock').textContent");
-        SystemClock.sleep(1200);
-        assertEquals("Paused time is stable", time, evaluate("document.getElementById('focus-clock').textContent"));
-        clickOfflineControl("#resume-focus");
-        waitFor(focusState + " === 'running' && document.getElementById('focus-clock').textContent !== " + time, "focus countdown resumed");
-        clickOfflineControl("#finish-focus");
-        waitFor(focusState + " === 'idle' && document.getElementById('focus-action-status').textContent.includes('已记录')", "focus record saved");
-        report("todo_focus_starts_pauses_resumes_and_saves");
+        for (String view : new String[]{"todo", "toolkit", "focus"}) {
+            evaluate("location.hash=" + JSONObject.quote("#" + view));
+            waitFor("location.hash==='#dashboard' && document.body.dataset.mobileView==='dashboard'", "retired mobile page returns home");
+            assertEquals("0", evaluate("document.querySelectorAll('#panel-" + view + ",[data-view=" + view + "],[data-goto=" + view + "]').length"));
+        }
+        report("retired_mobile_pages_are_absent_and_links_return_home");
     }
 
     private void reminderEvent(String email, String password) throws Exception {
@@ -1032,22 +915,11 @@ public class CloudDeviceTest {
         assertEquals("true", evaluate("document.querySelector('.today-grid > article').classList.contains('today-agenda') && document.querySelector('.today-agenda').getBoundingClientRect().top < document.getElementById('mobile-tabs').getBoundingClientRect().top"));
         screenshot("preview-today");
         tapVisible("#mobile-page-action");
-        tapVisible("[data-capture=todo]");
-        waitFor("document.getElementById('mobile-todo-create').open && document.getElementById('todo-list').options.length", "quick capture opens To-do composer");
-        evaluate("document.getElementById('todo-title').value=" + JSONObject.quote(label + " todo") + ";document.getElementById('todo-title').dispatchEvent(new Event('input',{bubbles:true}))");
+        assertEquals("2", evaluate("document.querySelectorAll('#mobile-capture [data-capture=calendar],#mobile-capture [data-capture=moods]').length"));
+        assertEquals("0", evaluate("document.querySelectorAll('#mobile-capture [data-capture=todo],#mobile-capture [data-capture=local-todo]').length"));
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
-        waitFor("!document.getElementById('mobile-todo-create').open", "Android back closes composer");
-        tapVisible("#mobile-page-action");
-        assertEquals(JSONObject.quote(label + " todo"), evaluate("document.getElementById('todo-title').value"));
-        evaluate("document.getElementById('todo-my-day').checked=true;document.getElementById('todo-form').requestSubmit()");
-        waitFor("!document.getElementById('mobile-todo-create').open && document.getElementById('todo-items').textContent.includes(" + JSONObject.quote(label + " todo") + ")", "created To-do visible");
-        tapVisible("#mobile-todo-filter");
-        waitFor("document.getElementById('mobile-todo-options').open && document.getElementById('todo-drafts-open').getClientRects().length", "filters and local drafts reachable");
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
-        waitFor("!document.getElementById('mobile-todo-options').open", "filters dismissed");
-        evaluate("document.getElementById('toast-dismiss')?.click()");
-        screenshot("preview-todo");
-        report("quick_capture_retains_input_and_saves_todo");
+        waitFor("!document.getElementById('mobile-capture').open", "Android back closes quick capture");
+        report("quick_capture_keeps_calendar_and_mood");
 
         tapVisible("#mobile-tabs [data-mobile-view=all]");
         waitFor("document.getElementById('mobile-functions').open", "full-screen functions");

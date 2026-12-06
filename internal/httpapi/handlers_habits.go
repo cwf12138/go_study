@@ -48,6 +48,20 @@ func (s *Server) checkHabit(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, envelope{"data": data})
 }
+
+func (s *Server) editHabit(w http.ResponseWriter, r *http.Request) {
+	var input service.EditHabitInput
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, invalidJSON(err))
+		return
+	}
+	data, err := s.service.EditHabit(r.Context(), claimsFromContext(r.Context()).Subject, r.PathValue("habit_id"), input)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, envelope{"data": data})
+}
 func (s *Server) archiveHabit(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Archived *bool `json:"archived"`

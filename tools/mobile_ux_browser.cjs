@@ -38,6 +38,14 @@ async function setCalendarView(view) {
     window.__nativeEvents={}; window.__nativeSaved=[]; window.__nativeCopied=[]; let exportName='',parts=[];
     boot({Http:{request:options=>window.__nativeHTTP(options)},Files:{configure:async()=>{},setSession:async()=>{},cancel:async()=>{},writeClipboard:async value=>window.__nativeCopied.push(value.text),beginExport:async value=>{exportName=value.filename;parts=[];return{id:'ux-export'};},appendExport:async value=>parts.push(value.data),finishExport:async()=>window.__nativeSaved.push({name:exportName,data:parts.join('')})},App:{addListener:async(name,handler)=>{window.__nativeEvents[name]=handler;},minimizeApp:async()=>{}}}); installMobileUX(); installMobileToday();
     window.__browserOpens = [];
+    window.__checkinMaps = [];
+    window.DaynestCheckinMap = {
+      pick: async () => ({lng:114.38,lat:30.57}),
+      openPlace: async (point,name) => window.__checkinMaps.push({point,name}),
+      openLink: async url => window.__checkinMaps.push({url}),
+    };
+    window.__spokenWords = [];
+    window.DaynestSpeech = {speak: async options => window.__spokenWords.push(options), stop: async () => {}};
     installMobileBrowsers({openArticle:async options => window.__browserOpens.push(options)});
     let reminders = {enabled:false,permitted:true,exact:true,count:0,quietEnabled:false,quietStart:1320,quietEnd:480};
     installMobileReminders({addListener(){}},{
@@ -60,22 +68,41 @@ async function setCalendarView(view) {
   browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_EXECUTABLE });
   page = await browser.newPage({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, timezoneId: 'Asia/Shanghai' });
   page.on('pageerror', error => report.errors.push(error.message)); page.on('dialog', dialog => dialog.dismiss());
-  let todoAIGate, todoAIReceived;
-  const todoAIRequests = [];
-  const translationRequests = [];
+  const translationRequests = [], destinationRequests = [];
+  let destinationStatus = 200;
+  let milestoneFixture;
   let delayedTranslation, serviceAvailable = true, canVerifyAccount = true;
   await page.exposeFunction('__nativeHTTP', async options => {
     const url = new URL(options.url); assert.equal(url.origin, chosen);
     if (!serviceAvailable) throw Error('测试服务暂不可达');
+    if (milestoneFixture && url.pathname === `/api/v1/habits/${milestoneFixture.id}/checkins/${milestoneFixture.today}`) {
+      const {checked}=JSON.parse(options.data);
+      const dates=milestoneFixture.checkins.filter(day=>day!==milestoneFixture.today);
+      if(checked)dates.push(milestoneFixture.today);
+      Object.assign(milestoneFixture,{checkins:dates,current_streak:dates.length,longest_streak:dates.length,total:dates.length});
+      return {status:200,data:JSON.stringify({data:milestoneFixture}),url:options.url};
+    }
     if (url.pathname === '/api/v1/me' && !canVerifyAccount) return { status: 503, data: '{}', url: options.url };
-    if (url.pathname === '/api/v1/todo-assist/steps') {
+    if (url.pathname === '/api/v1/literature/classics/discover') {
+      const second = url.searchParams.get('offset') === '12';
+      const item = {id: second ? 'online-second' : 'online-first', title: second ? '第二批在线篇目' : '第一批在线篇目', author: '李白', dynasty: '唐', genre: '诗', text: ['白发三千丈'], collection: '唐诗三百首', source_url: 'https://github.com/chinese-poetry/chinese-poetry'};
+      const data = {items: [item], total: 13, next_offset: second ? 0 : 12};
+      return {status: 200, data: JSON.stringify({data}), url: options.url};
+    }
+    if (url.pathname === '/api/v1/literature/classic-studies/online-second') {
+      return {status: 200, data: JSON.stringify({data: {work_id: 'online-second', status: 'reading'}}), url: options.url};
+    }
+    if (url.pathname === '/api/v1/destinations/recommend') {
       assert.equal(options.method, 'POST');
       assert.equal(options.readTimeout, 65000);
       assert.equal(options.headers.authorization, 'Bearer ' + account.token);
-      todoAIRequests.push(JSON.parse(options.data));
-      todoAIReceived?.();
-      await todoAIGate;
-      return { status: 200, data: JSON.stringify({ data: { steps: ['保留我手写的步骤', '核对日期', '联系相关人员'] } }), url: options.url };
+      destinationRequests.push(JSON.parse(options.data));
+      const data = { searched_at: new Date().toISOString(), places: [{
+        name: '城北公园', area: '城市北部', reason: '适合半天散步', note: '核对开放时间',
+        sources: [{ title: '公园官方介绍', url: 'https://city.example/park', publisher: '市政网站' }],
+      }] };
+      const payload = destinationStatus === 200 ? { data } : { error: { message: '实时搜索暂不可用' } };
+      return { status: destinationStatus, data: JSON.stringify(payload), url: options.url };
     }
     if (url.pathname === '/api/v1/reading/translate') {
       assert.equal(options.method, 'POST');
@@ -88,6 +115,10 @@ async function setCalendarView(view) {
       return {status: 200, data: JSON.stringify({data:{translation:'保留段落的测试译文。'}}), url: options.url};
     }
     const response = await fetch(origin + url.pathname + url.search, { method: options.method, headers: options.headers, body: options.data });
+    if (milestoneFixture && url.pathname === '/api/v1/habits' && options.method === 'GET' && response.ok) {
+      const {data}=await response.json();
+      return {status:200,data:JSON.stringify({data:[...data,milestoneFixture]}),url:options.url};
+    }
     return { status: response.status, data: response.status === 204 ? '' : await response.text(), headers: Object.fromEntries(response.headers.entries()), url: options.url };
   });
   await page.addInitScript(({ server, token }) => {
@@ -107,7 +138,7 @@ async function setCalendarView(view) {
       await contained(page.locator('#mobile-tabs'), 'bottom tabs');
       assert.equal(await page.locator('#content-search-trigger').isVisible(), view === 'dashboard');
       assert.equal(await page.locator('#mobile-menu').isVisible(), false, 'portrait navigation stays in the bottom tabs');
-      assert.equal(await page.locator('.workspace > .topbar').isVisible(), !['calendar', 'todo', 'moods'].includes(view));
+      assert.equal(await page.locator('.workspace > .topbar').isVisible(), !['calendar', 'moods'].includes(view));
       if (view === 'calendar') {
         for (const selector of ['#calendar-date-open', '#calendar-today', '#calendar-filter-open', '#calendar-create']) {
           const control = page.locator('#panel-calendar ' + selector);
@@ -115,32 +146,22 @@ async function setCalendarView(view) {
           assert((await control.boundingBox()).height >= 44, selector + ' should have a 44px touch target');
         }
       }
-      if (view === 'todo') {
-        await contained(page.locator('#panel-todo #mobile-todo-add'), 'add todo');
-        await contained(page.locator('#panel-todo #mobile-todo-filter'), 'filter todos');
-      }
       const action = await page.locator('#mobile-page-action').boundingBox();
       const leadingControl = await page.locator(view === 'dashboard' ? '#content-search-trigger' : '#page-title').boundingBox();
       if (view === "moods") assert(await page.locator("#mood-month-open").isVisible());
-      if (['calendar', 'todo', 'moods', 'literature', 'toolkit'].includes(view)) assert.equal(action, null);
+      if (['calendar', 'moods', 'literature', 'destinations'].includes(view)) assert.equal(action, null);
       else assert(action && leadingControl && leadingControl.x + leadingControl.width <= action.x + 1, `${view} primary action should be reachable beside its leading control`);
       pass('layout_' + view + '_' + width);
     }
   }
   await page.setViewportSize({ width: 369, height: 815 });
   const insets = await page.addStyleTag({ content: '.mobile-product { padding-top: 38px !important; --dn-app-height: calc(100dvh - 38px); }' });
-  for (const view of ['todo', 'moods']) {
+  for (const view of ['moods']) {
     await go(view);
     assert(await page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight <= 1), view + ' fits inside the phone safe area');
   }
-  await go('todo');
-  await page.locator('#todo-items').evaluate(items => {
-    const item = document.createElement('div'); item.id = 'test-long-todo-list'; item.style.height = '900px'; items.append(item);
-  });
-  assert(await page.evaluate(() => document.scrollingElement.scrollHeight > innerHeight), 'long todo lists can still scroll');
-  await page.locator('#test-long-todo-list').evaluate(node => node.remove());
   await insets.evaluate(node => node.remove());
-  pass('todo_and_mood_fit_phone_safe_area_with_long_lists_still_scrollable');
+  pass('mood_fits_phone_safe_area');
   await page.setViewportSize({ width: 360, height: 800 });
   await go('dashboard');
   assert.equal(await page.locator('#panel-habits,#parcel-dialog,#parcel-open').count(), 0);
@@ -150,6 +171,23 @@ async function setCalendarView(view) {
   await page.locator('#id-dialog[open]').waitFor({ state: 'detached' });
   await page.evaluate(() => window.scrollTo(0, 0));
   pass('today_removes_habits_and_parcels_and_keeps_important_dates');
+  await page.setViewportSize({width:320,height:700});
+  await page.locator('#gr-trigger').click();
+  await page.locator('#gr-dialog[open]').waitFor();
+  await contained(page.locator('#gr-dialog'), 'light reminder sheet');
+  await page.locator('#gr-settings > summary').click();
+  await page.locator('#gr-window-enabled').check();
+  await page.locator('#gr-window-start').fill('22:00');
+  await page.locator('#gr-window-end').fill('07:00');
+  await page.locator('[data-gr-preset="water:30"]').click();
+  await page.locator('#gr-save').click();
+  await page.waitForFunction(()=>document.getElementById('gr-schedule-summary').textContent==='22:00–07:00');
+  assert.equal(await page.locator('#gr-water-interval').textContent(),'每 30 分钟');
+  assert(await page.locator('#gr-dialog').evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth+1));
+  await page.locator('#gr-close').click();
+  await page.locator('#gr-dialog[open]').waitFor({state:'detached'});
+  await page.setViewportSize({width:360,height:800});
+  pass('gentle_reminders_fit_narrow_phone_and_save_cross_midnight_window');
   assert.equal(await page.locator('.today-grid > article').first().getAttribute('class'), 'surface today-agenda');
   const agenda = await page.locator('.today-agenda').boundingBox();
   const tabbar = await page.locator('#mobile-tabs').boundingBox();
@@ -176,89 +214,6 @@ async function setCalendarView(view) {
   await page.evaluate(() => window.__nativeEvents.backButton({canGoBack:true}));
   await page.locator('#dg-dialog[open]').waitFor({state:'detached'});
   pass('profile_opens_scoped_data_center_and_back_returns_to_home');
-  await page.click('#mobile-page-action');
-  await page.locator('#mobile-capture[open]').waitFor();
-  await page.click('[data-capture=todo]');
-  await page.locator('#mobile-todo-create[open]').waitFor();
-  await page.fill('#todo-title', '手机随手记待办');
-  await page.evaluate(() => window.__nativeEvents.backButton({ canGoBack: true }));
-  await page.locator('#mobile-todo-create[open]').waitFor({ state: 'detached' });
-  await page.click('#mobile-todo-add');
-  assert.equal(await page.inputValue('#todo-title'), '手机随手记待办');
-  await page.fill('#todo-steps', '保留我手写的步骤');
-  await page.fill('#todo-notes', '这条备注属于草稿');
-  let unpauseTodoAI;
-  const firstTodoAI = new Promise(resolve => { todoAIReceived = resolve; });
-  todoAIGate = new Promise(resolve => { unpauseTodoAI = resolve; });
-  await page.locator('[data-todo-ai-generate]').click();
-  await page.waitForFunction(() => document.querySelector('.todo-ai [role="status"]').textContent.includes('正在生成建议'));
-  await firstTodoAI;
-  await page.fill('#todo-title', '手机随手记待办已修改');
-  unpauseTodoAI();
-  todoAIGate = undefined;
-  assert.equal(await page.locator('[data-todo-ai-preview]').isVisible(), false);
-  await page.fill('#todo-title', '手机随手记待办');
-  await page.locator('[data-todo-ai-generate]').click();
-  await page.locator('[data-todo-ai-preview]').waitFor();
-  assert.deepEqual(todoAIRequests, [{ title: '手机随手记待办' }, { title: '手机随手记待办' }]);
-  assert.equal(await page.inputValue('#todo-steps'), '保留我手写的步骤');
-  await page.getByLabel('联系相关人员', { exact: true }).uncheck();
-  await page.screenshot({ path: path.join(out, 'todo-ai-steps.png') });
-  await page.locator('[data-todo-ai-apply]').click();
-  assert.equal(await page.inputValue('#todo-steps'), '保留我手写的步骤\n核对日期');
-  assert.equal(await page.locator('[data-todo-ai-preview]').isVisible(), false);
-  pass('todo_ai_sends_title_only_and_applies_selected_steps_without_overwriting_draft');
-  await page.check('#todo-my-day');
-  await page.locator('#todo-form button[type=submit]').click();
-  await page.locator('#mobile-todo-create[open]').waitFor({ state: 'detached' });
-  await page.locator('#todo-items').getByText('手机随手记待办').waitFor();
-  await page.locator('#todo-items').getByText('核对日期', { exact: true }).waitFor();
-  const firstView = await page.locator('.todo-view-list button').first().boundingBox();
-  const secondView = await page.locator('.todo-view-list button').nth(1).boundingBox();
-  assert(firstView && secondView && secondView.x > firstView.x && secondView.x + secondView.width <= 360);
-  await page.click('#mobile-todo-filter');
-  await page.locator('#mobile-todo-options[open]').waitFor();
-  assert(await page.locator('#todo-priority-filter').isVisible());
-  assert(await page.locator('#todo-drafts-open').isVisible());
-  await page.selectOption('#todo-priority-filter', 'high');
-  await page.waitForFunction(() => document.getElementById('mobile-todo-filter').dataset.filtered === 'true');
-  await page.getByRole('button', { name: '清除筛选', exact: true }).click();
-  assert.equal(await page.inputValue('#todo-priority-filter'), '');
-  assert.equal(await page.locator('#mobile-todo-filter').getAttribute('data-filtered'), 'false');
-  await page.evaluate(() => window.__nativeEvents.backButton({ canGoBack: true }));
-  await page.locator('#toast-dismiss').evaluate(button => button.click());
-  await page.screenshot({ path: path.join(out, 'todo-redesign.png') });
-  pass('today_capture_reuses_todo_form_and_keeps_unsaved_input_on_back');
-
-  const todoSearch = page.locator('#todo-search');
-  await todoSearch.fill('手机 ');
-  assert.equal(await todoSearch.inputValue(), '手机 ');
-  await todoSearch.fill('手机 核对日期');
-  await page.locator('#todo-items').getByText('手机随手记待办').waitFor();
-  await todoSearch.fill('没有这一项');
-  await page.locator('#todo-items').getByText('当前清单没有符合条件的待办。').waitFor();
-  await page.click('#todo-clear-search');
-  assert.equal(await todoSearch.inputValue(), '');
-  pass('todo_search_preserves_spaces_matches_steps_and_clears');
-
-  await go('dashboard');
-  await page.click('#content-search-trigger');
-  const searchInput = page.locator('#content-search-input');
-  await searchInput.dispatchEvent('compositionstart');
-  await searchInput.fill('核对日期');
-  assert(!(await page.locator('#content-search-layout').isVisible()));
-  await searchInput.dispatchEvent('compositionend');
-  const searchResult = page.locator('#content-search-results').getByRole('button', { name: /手机随手记待办/ });
-  await searchResult.waitFor();
-  await searchInput.press('Enter');
-  await searchResult.waitFor();
-  assert(!(await page.locator('.content-search-right').isVisible()));
-  await searchResult.tap();
-  await page.locator('#todo-editor[open] #te-form').waitFor();
-  assert.equal(await page.inputValue('#te-name'), '手机随手记待办');
-  await page.click('#te-close');
-  pass('mobile_record_search_submits_and_opens_exact_todo_in_one_tap');
-
   await page.click('#mobile-tabs [data-mobile-view=moods]');
   await page.waitForFunction(() => document.body.dataset.mobileView === 'moods' && !document.querySelector('#mood-form button[type=submit]').disabled);
   assert.equal(await page.locator('#mobile-tabs [aria-current=page]').getAttribute('aria-label'), '心情日历');
@@ -395,27 +350,27 @@ async function setCalendarView(view) {
   assert(await page.locator('[data-mobile-recent]').count() <= 4);
   await page.screenshot({ path: path.join(out, 'mobile-channels.png'), animations: 'disabled' });
   await page.click('[data-mobile-category="学习"]');
-  assert.equal(await page.locator('[data-mobile-target=fitness]').count(), 0);
+  assert.equal(await page.locator('[data-mobile-target=ledger]').count(), 0);
   assert(await page.locator('[data-mobile-target=vocabulary]').isVisible());
   assert(!(await page.locator('.mobile-functions-recent').isVisible()));
-  await page.fill('#mobile-functions-query', '健身');
-  assert.equal(await page.locator('[data-mobile-target=fitness]').count(), 1, 'search crosses category boundaries');
+  await page.fill('#mobile-functions-query', '账本');
+  assert.equal(await page.locator('[data-mobile-target=ledger]').count(), 1, 'search crosses category boundaries');
   assert(!(await page.locator('.mobile-categories').isVisible()));
   await page.click('#mobile-functions-clear');
   assert(await page.locator('[data-mobile-category="学习"][aria-pressed=true]').isVisible());
-  assert.equal(await page.locator('[data-mobile-target=fitness]').count(), 0, 'clearing search restores the category');
+  assert.equal(await page.locator('[data-mobile-target=ledger]').count(), 0, 'clearing search restores the category');
   await page.fill('#mobile-functions-query','不存在的功能');
   await page.getByRole('button', { name: '清除筛选' }).click();
   assert.equal(await page.locator('[data-mobile-target]').count(), views.length);
-  await page.fill('#mobile-functions-query', '运动'); assert.equal(await page.locator('[data-mobile-target]').count(), 1);
-  await page.press('#mobile-functions-query', 'Enter'); await page.waitForFunction(() => document.body.dataset.mobileView === 'fitness');
+  await page.fill('#mobile-functions-query', '账本'); assert.equal(await page.locator('[data-mobile-target]').count(), 1);
+  await page.press('#mobile-functions-query', 'Enter'); await page.waitForFunction(() => document.body.dataset.mobileView === 'ledger');
   assert.equal(await page.locator('dialog[open]').count(), 0); pass('all_functions_search_and_actual_page_navigation');
   await page.locator('#mobile-channel-back').click();
-  assert.equal(await page.inputValue('#mobile-functions-query'), '运动');
-  assert(await page.locator('[data-mobile-target=fitness]').isVisible());
+  assert.equal(await page.inputValue('#mobile-functions-query'), '账本');
+  assert(await page.locator('[data-mobile-target=ledger]').isVisible());
   await page.click('#mobile-functions-clear');
-  assert.equal(await page.locator('[data-mobile-recent]').first().getAttribute('data-mobile-recent'), 'fitness');
-  await page.click('[data-mobile-recent=fitness]');
+  assert.equal(await page.locator('[data-mobile-recent]').first().getAttribute('data-mobile-recent'), 'ledger');
+  await page.click('[data-mobile-recent=ledger]');
   await page.waitForFunction(() => !document.getElementById('mobile-functions').open);
   await page.evaluate(() => window.__nativeEvents.backButton({ canGoBack: true }));
   await page.locator('#mobile-functions[open]').waitFor();
@@ -435,10 +390,32 @@ async function setCalendarView(view) {
   }
   await page.click('#mobile-page-action');
   assert.equal(await page.locator('#mobile-capture [data-capture=memos]').count(), 0);
-  assert(await page.locator('#mobile-capture [data-capture=todo]').isVisible());
+  assert(await page.locator('#mobile-capture [data-capture=calendar]').isVisible());
   await page.locator('#mobile-capture header button').click();
   pass('retired_memos_and_inventory_are_absent_and_old_links_return_home');
-  for (const view of ['ledger','subscriptions','fitness']) {
+  const retired = ['todo', 'toolkit', 'focus'];
+  assert.deepEqual(await page.locator('#mobile-tabs button').evaluateAll(nodes => nodes.map(node => node.dataset.mobileView)), ['dashboard', 'calendar', 'moods', 'all']);
+  for (const view of retired) {
+    assert.equal(await page.locator(`#panel-${view}, [data-view=${view}], [data-goto=${view}]`).count(), 0);
+    await page.evaluate(view => { location.hash = '#' + view; }, view);
+    await page.waitForFunction(() => location.hash === '#dashboard');
+  }
+  assert.equal(await page.locator('#today-todos,#metric-focus,#toolkit-running,#sound-mini').count(), 0);
+  await page.click('#mobile-page-action');
+  assert.deepEqual(await page.locator('#mobile-capture [data-capture]').evaluateAll(nodes => nodes.map(node => node.dataset.capture)), ['calendar', 'moods']);
+  await page.click('#mobile-capture header button');
+  await page.click('#content-search-trigger');
+  assert.equal(await page.locator('[data-search-source=todos]').count(), 0);
+  await page.click('#content-search-close');
+  await page.click('#mobile-tabs [data-mobile-view=all]');
+  for (const name of ['待办', '随身工具', '专注']) {
+    await page.fill('#mobile-functions-query', name);
+    assert.equal(await page.locator('[data-mobile-target]').count(), 0);
+  }
+  await page.click('#mobile-functions-close');
+  pass('retired_mobile_features_are_absent_from_navigation_capture_search_and_old_links');
+
+  for (const view of ['ledger','subscriptions']) {
     await go(view); await page.click('#mobile-page-action'); const dialog = page.locator('dialog[open]').last(); await dialog.waitFor();
     await contained(dialog, view + ' dialog');
     await page.evaluate(() => window.__nativeEvents.backButton({ canGoBack: true }));
@@ -575,61 +552,6 @@ async function setCalendarView(view) {
   assert.equal(await page.locator('.calendar-time-grid').evaluate(node=>node.scrollWidth <= innerWidth),true);
   await setCalendarView('month');
   assert.equal(await page.locator('#panel-transfers,#panel-bookmarks,#panel-explore,[data-view=explore]').count(),0);
-  await go('focus');
-  await contained(page.locator('#start-focus'), 'focus start above the fold');
-  assert.equal(await page.locator('#focus-clock').textContent(), '25:00');
-  const dial = await page.locator('#focus-timer').boundingBox();
-  const digits = await page.locator('#focus-clock').boundingBox();
-  assert(Math.abs(dial.width - dial.height) < 1, 'focus timer ring is circular');
-  assert(Math.abs(dial.x + dial.width / 2 - digits.x - digits.width / 2) < 1, 'countdown is centered inside the timer ring');
-  await page.screenshot({ path: path.join(out, 'focus-ready.png'), animations: 'disabled' });
-  await page.click('[data-focus-duration="45"]');
-  assert.equal(await page.locator('#focus-clock').textContent(), '45:00');
-  await page.click('#focus-setup-open');
-  await contained(page.locator('#focus-setup-dialog'), 'focus settings');
-  await page.fill('#focus-minutes', '1');
-  await page.check('#focus-break-enabled');
-  await page.click('#focus-setup-done');
-  assert.equal(await page.locator('#focus-clock').textContent(), '00:30');
-  assert.equal(await page.locator('#focus-phase-track li').count(), 3);
-  await page.click('#start-focus');
-  await page.locator('#pause-focus').waitFor();
-  assert(!(await page.locator('#focus-setup-open').isVisible()));
-  await page.click('#pause-focus');
-  await page.locator('#resume-focus').waitFor();
-  const pausedClock = await page.locator('#focus-clock').textContent();
-  await page.waitForTimeout(1100);
-  assert.equal(await page.locator('#focus-clock').textContent(), pausedClock);
-  await page.screenshot({ path: path.join(out, 'focus-paused.png'), animations: 'disabled' });
-  await page.click('#focus-quiet-toggle');
-  assert(!(await page.locator('#focus-sound-open').isVisible()));
-  await page.evaluate(() => window.__nativeEvents.backButton({canGoBack:true}));
-  await page.locator('#focus-sound-open').waitFor();
-  await page.click('#focus-sound-open');
-  assert(await page.locator('#sound-start').isVisible());
-  await page.locator('#focus-sound-dialog [data-focus-close]').click();
-  await page.click('#focus-end-open');
-  await page.getByRole('button', { name: '返回计时' }).click();
-  assert(await page.locator('#resume-focus').isVisible());
-  await page.click('#resume-focus');
-  await page.locator('#pause-focus').waitFor();
-  await page.click('#focus-end-open');
-  await page.click('#finish-focus');
-  await page.locator('#start-focus').waitFor();
-  await page.click('#mobile-page-action');
-  await contained(page.locator('#focus-progress-dialog'), 'focus stats');
-  await page.click('#edit-daily-goal');
-  await page.fill('#daily-goal-minutes', '35');
-  await page.locator('#daily-goal-form button[type=submit]').click();
-  assert.equal(await page.locator('#focus-daily-goal-value').textContent(), '35');
-  await page.locator('#focus-progress-dialog [data-focus-close]').click();
-  pass('focus_timer_presets_settings_pause_resume_finish_and_statistics');
-  await go('toolkit');
-  assert.equal(await page.locator('.toolkit-tabs [data-tool]').count(),6);
-  assert.equal(await page.locator('#toolkit-tab-text,#toolkit-tab-record').count(),0);
-  await page.click('#toolkit-tab-image');
-  assert(await page.locator('#pocket-image-file').isVisible());
-  await page.locator('#panel-toolkit .workspace-extra>summary').click(); assert(await page.locator('#choice-spin').isVisible()); pass('choice_inside_tools');
   await page.click('#mobile-tabs [data-mobile-view=all]'); await page.click('[data-mobile-target=vocabulary]'); assert(await page.locator('[data-workspace-views] button[data-view=vocabulary]').isVisible());
   await page.locator('[data-workspace-views] button[data-view=vocabulary]').click(); await page.waitForFunction(()=>document.body.dataset.mobileView==='vocabulary'); pass('learning_workspace_subpages');
   await page.click('#mobile-page-action');
@@ -656,6 +578,22 @@ async function setCalendarView(view) {
   await page.locator('#toast-dismiss').evaluate(button => button.click());
   await page.screenshot({path:path.join(out,'vocab-lesson.png'), animations:'disabled'});
   const firstWord = await page.locator('#vocab-term').textContent();
+  await page.click('#vocab-speak');
+  await page.click('#vocab-speak-uk');
+  assert.deepEqual(await page.evaluate(() => window.__spokenWords), [
+    {text: firstWord, locale: 'en-US'}, {text: firstWord, locale: 'en-GB'},
+  ]);
+  await page.click('[data-vocab-mode="choice"]');
+  const choices = page.locator('[data-vocab-choice]');
+  assert.equal(await choices.count(), 3);
+  assert(await page.locator('#vocab-answer').isHidden());
+  const correctMeaning = {stride: '步幅', harbor: '港口', gentle: '温和'}[firstWord];
+  await choices.filter({hasNotText: correctMeaning}).first().click();
+  assert(await page.locator('#vocab-answer').isVisible());
+  assert(await choices.filter({hasText: correctMeaning}).evaluate(button => button.classList.contains('is-correct')));
+  assert.equal(await page.locator('.vocab-choice.is-incorrect').count(), 1);
+  await page.screenshot({path:path.join(out,'vocab-choice.png'), animations:'disabled'});
+  await page.click('[data-vocab-mode="flashcard"]');
   await page.click('#vocab-reveal');
   await contained(page.locator('#vocab-rating-actions'), 'vocabulary ratings');
   await page.click('[data-vocab-rating="3"]');
@@ -671,6 +609,10 @@ async function setCalendarView(view) {
   await contained(lookupSheet, 'vocabulary lookup sheet');
   await page.fill('#vocab-search', '港口');
   await page.waitForFunction(() => document.querySelectorAll('.vocab-word-row').length === 1 && document.getElementById('vocab-word-list').textContent.includes('harbor'));
+  await lookupSheet.locator('.vocab-lookup-details summary').click();
+  assert.match(await lookupSheet.locator('.vocab-lookup-details .vocab-example').textContent(), /harbor/);
+  await lookupSheet.getByRole('button',{name:'harbor 英音'}).click();
+  assert.deepEqual((await page.evaluate(() => window.__spokenWords)).at(-1), {text:'harbor',locale:'en-GB'});
   await page.click('#vocab-search-clear');
   await page.waitForFunction(() => document.querySelectorAll('.vocab-word-row').length === 3);
   await page.screenshot({path:path.join(out,'vocab-lookup.png')});
@@ -745,6 +687,23 @@ async function setCalendarView(view) {
   await page.click('#ebook-catalog [data-ebook-add=pg-11]');
   await page.waitForFunction(() => document.getElementById('ebook-content-origin').textContent === '服务器内置全文');
   assert((await page.locator('#ebook-page-content').textContent()).trim().length > 80);
+  await contained(page.locator('#ebook-page-next'), 'reader next page');
+  await page.screenshot({path:path.join(out,'literature-book-reader.png'), animations:'disabled'});
+  await page.click('[data-reader-panel="contents"]');
+  assert(await page.locator('#ebook-reader-nav').isVisible());
+  await page.evaluate(() => window.__nativeEvents.backButton({canGoBack:true}));
+  assert(await page.locator('#ebook-reader-dialog[open]').isVisible());
+  assert(await page.locator('#ebook-reader-nav').isHidden());
+  await page.click('[data-reader-panel="search"]');
+  await page.fill('#reader-text-query', 'Alice');
+  await page.click('#reader-search-form button[type="submit"]');
+  const searchMatch=page.locator('#reader-search-results button').first();
+  assert.match(await searchMatch.locator('mark').textContent(), /Alice/i);
+  await searchMatch.click();
+  assert.match(await page.locator('#ebook-page-content mark').textContent(), /Alice/i);
+  assert(await page.locator('#ebook-page-content mark').evaluate(mark=>document.activeElement===mark));
+  assert(await page.locator('#ebook-reader-search').isHidden());
+  pass('reader_compact_panels_keep_book_open');
   let releaseTranslation;
   delayedTranslation = new Promise(resolve => { releaseTranslation = resolve; });
   await page.click('[data-reading-translation=ebook] button');
@@ -780,8 +739,28 @@ async function setCalendarView(view) {
   await page.screenshot({path:path.join(out,'literature-classics-redesign.png')});
   await recommended.click();
   await page.locator('#classic-reader-dialog[open]').waitFor();
+  const classicDraft='这是收藏过程中仍要保留的古诗文笔记。';
+  await page.fill('#classic-notes',classicDraft);
+  await page.click('#classic-favorite');
+  await page.locator('#classic-favorite').getByText(/已收藏/).waitFor();
+  assert.equal(await page.locator('#classic-notes').inputValue(),classicDraft);
   await page.click('#classic-reader-close');
   await page.locator('#classic-reader-dialog[open]').waitFor({state:'detached'});
+  await page.locator(`#classics-grid [data-classic-open="${recommendedId}"]`).click();
+  assert.equal(await page.locator('#classic-notes').inputValue(),classicDraft);
+  await page.locator('#classic-note-status').getByText('已恢复本机草稿').waitFor();
+  await page.click('#classic-save-notes');
+  await page.locator('#classic-note-status').getByText('笔记已同步').waitFor();
+  await page.click('#classic-reader-close');
+  await page.locator('#classic-reader-dialog[open]').waitFor({state:'detached'});
+  await page.locator('#classics-online-grid [data-classic-open="online-first"]').waitFor();
+  await page.click('#classics-online-more');
+  await page.click('#classics-online-grid [data-classic-open="online-second"]');
+  assert(await page.locator('#classic-reader-source').isVisible());
+  assert(await page.locator('#classic-toggle-translation').isHidden());
+  await page.click('#classic-reader-close');
+  await page.locator('#classic-reader-dialog[open]').waitFor({state:'detached'});
+  pass('classics_online_pages_show_primary_source');
   await page.click('[data-literature-mode=discover]');
   assert.equal(await page.locator('#ebook-search').inputValue(), '爱丽丝梦游仙境');
   await page.click('#ebook-reset-search');
@@ -791,11 +770,88 @@ async function setCalendarView(view) {
   pass('literature_classics_filter_recommendation_and_reader');
   pass('ebook_translation_tracks_current_page');
 
-  await go('meals');
+  assert.equal(await page.locator('#panel-meals,[data-view=meals],#food-form').count(), 0);
+  await page.evaluate(() => { location.hash = '#meals'; });
+  await page.waitForFunction(() => location.hash === '#destinations' && document.body.dataset.mobileView === 'destinations');
+  await page.fill('#destinations-form [name=area]', '城市周边');
+  await page.fill('#destinations-form [name=date]', '2026-12-05');
+  await page.selectOption('#destinations-form [name=duration]', '半天');
+  await page.fill('#destinations-form [name=preference]', '散步');
+  await page.click('#destinations-submit');
+  await page.getByRole('heading', { name: '城北公园' }).waitFor();
+  assert.deepEqual(destinationRequests, [{ area: '城市周边', date: '2026-12-05', duration: '半天', preference: '散步' }]);
+  await page.locator('#destinations-results summary').click();
+  await page.getByRole('link', { name: '公园官方介绍' }).click();
+  assert.deepEqual((await page.evaluate(() => window.__browserOpens)).at(-1), { url: 'https://city.example/park', choose: false });
+  destinationStatus = 503;
+  await page.click('#destinations-submit');
+  await page.locator('#destinations-status').filter({ hasText: '实时搜索暂不可用' }).waitFor();
+  assert.equal(await page.locator('.destinations-card').count(), 0);
+  pass('destinations_replaces_meals_and_shows_grounded_results_and_errors');
+
+  const fitnessDay='2026-01-03';
+  const storedFitness=await fetch(origin+`/api/v1/fitness/fitness-checkin-${fitnessDay}`,{
+    method:'PUT',headers:{Authorization:'Bearer '+account.token,'Content-Type':'application/json'},
+    body:JSON.stringify({kind:'checkin',date:fitnessDay,revision:0}),
+  });
+  assert.equal(storedFitness.status,200);
+  await page.evaluate(()=>{location.hash='fitness';});
+  await page.waitForFunction(()=>location.hash==='#dashboard'&&document.body.dataset.mobileView==='dashboard');
+  assert.equal(await page.locator('#panel-fitness,#fit-running,[data-view=fitness]').count(),0);
+  await page.click('[data-mobile-view=all]');
+  await page.fill('#mobile-functions-query','运动日常');
+  assert.equal(await page.locator('[data-mobile-target]').count(),0);
+  await page.click('#mobile-functions-close');
+  await go('calendar');
+  await page.evaluate(date=>window.dispatchEvent(new CustomEvent('daynest:calendar-date',{detail:{date,reveal:true}})),fitnessDay);
+  await page.locator('#calendar-day-agenda').getByText('手动打卡 · 未填写运动时长').waitFor();
+  assert.equal(await page.locator('[data-calendar-fitness]').count(),0);
+  pass('retired_fitness_routes_to_today_and_keeps_calendar_history');
+  await go('daily-checkins');
+  await page.locator('#dci-today-count').getByText('0 / 0').waitFor();
   await page.click('#mobile-page-action');
-  assert(await page.locator('#food-prompt').evaluate(node => document.activeElement === node));
-  pass('meal_action_focuses_question_without_request');
-  for (const [oldRoute, destination] of [['goals','vocabulary'],['tasks','todo'],['planner','calendar']]) {
+  await contained(page.locator('#dci-editor'),'daily check-in editor');
+  await page.fill('#dci-name','读书 10 分钟');
+  await page.fill('#dci-description','读任意一本书');
+  await page.click('#dci-save');
+  const habit=page.locator('.dc-task').filter({hasText:'读书 10 分钟'});
+  await habit.getByRole('button',{name:'今日打卡：读书 10 分钟'}).click();
+  await page.locator('#dci-today-count').getByText('1 / 1').waitFor();
+  await habit.getByRole('button',{name:'读书 10 分钟',exact:true}).click();
+  await page.locator('#dci-month-summary').getByText('本月已打卡 1 / 1 天',{exact:false}).waitFor();
+  await page.locator('#dci-calendar button.is-today').click();
+  await page.click('#dci-day-check');
+  await page.locator('#dci-month-summary').getByText('本月已打卡 0 / 1 天',{exact:false}).waitFor();
+  await page.click('[data-dc-view=today]');
+  await habit.getByRole('button',{name:'编辑：读书 10 分钟'}).click();
+  await page.fill('#dci-name','晚间阅读');
+  await page.click('#dci-save');
+  const updatedHabit=page.locator('.dc-task').filter({hasText:'晚间阅读'});
+  await updatedHabit.getByRole('button',{name:'编辑：晚间阅读'}).click();
+  await page.evaluate(()=>{const confirm=window.confirm;window.confirm=()=>{window.confirm=confirm;return true;}});
+  await page.click('#dci-archive-action');
+  await page.click('#dci-archive-title');
+  await updatedHabit.getByRole('button',{name:'恢复',exact:true}).click();
+  await page.locator('#dci-tasks').getByText('晚间阅读').waitFor();
+  const currentDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'}).format(new Date());
+  const yesterday=new Date(currentDay+'T00:00:00Z');yesterday.setUTCDate(yesterday.getUTCDate()-1);
+  const start=new Date(yesterday);start.setUTCDate(start.getUTCDate()-1);
+  milestoneFixture={id:'browser-streak-fixture',title:'写日记',description:'写三句话',start_date:start.toISOString().slice(0,10),today:currentDay,
+    checkins:[start.toISOString().slice(0,10),yesterday.toISOString().slice(0,10)],current_streak:2,longest_streak:2,total:2,archived:false};
+  await go('dashboard');await go('daily-checkins');
+  await page.getByRole('button',{name:'今日打卡：写日记'}).click();
+  await page.locator('#dci-celebration').getByText('写日记 · 连续 3 天').waitFor();
+  await page.screenshot({path:path.join(out,'daily-checkins-today.png')});
+  await page.getByRole('button',{name:'写日记',exact:true}).click();
+  await page.locator('#dci-milestones [data-tier="3"].is-earned').waitFor();
+  await page.screenshot({path:path.join(out,'daily-checkins-month.png')});
+  await page.click('[data-dc-view=today]');
+  await page.getByRole('button',{name:'撤销今日打卡：写日记'}).click();
+  await page.getByRole('button',{name:'今日打卡：写日记'}).click();
+  await page.getByRole('button',{name:'撤销今日打卡：写日记'}).waitFor();
+  assert(await page.locator('#dci-celebration').isHidden(),'undo and re-check cannot repeat a celebration');
+  pass('daily_checkin_crud_month_history_and_streak_milestone');
+  for (const [oldRoute, destination] of [['goals','vocabulary'],['tasks','dashboard'],['planner','calendar']]) {
     await page.evaluate(route => { location.hash=route; }, oldRoute);
     await page.waitForFunction(view => document.body.dataset.mobileView===view, destination);
     assert.equal(new URL(page.url()).hash, '#'+destination);
@@ -808,6 +864,69 @@ async function setCalendarView(view) {
   assert.equal(await page.locator('#mobile-functions [data-mobile-target=explore]').count(),0);
   await page.click('#mobile-functions-close');
   pass('retired_keepsakes_link_redirects_to_life_timeline');
+  assert(!(await page.locator('#trail-history').evaluate(node=>node.open)));
+  await page.click('#mobile-page-action');
+  assert(await page.locator('#trail-history').evaluate(node=>node.open));
+  await page.click('#trail-history > summary');
+  await page.click('#trail-open-checkins');
+  await contained(page.locator('#trail-checkins-dialog'),'check-in places');
+  await page.click('#trail-add-checkin');
+  await contained(page.locator('#trail-checkin-dialog'),'check-in form');
+  await page.fill('#trail-checkin-name','东湖绿道');
+  await page.fill('#trail-checkin-city','武汉');
+  await page.fill('#trail-checkin-date','2026-01-02');
+  await page.fill('#trail-checkin-notes','沿湖骑车');
+  await page.click('#trail-checkin-search');
+  const searchURL=new URL((await page.evaluate(()=>window.__checkinMaps.at(-1))).url);
+  assert.equal(searchURL.origin+searchURL.pathname,'https://uri.amap.com/search');
+  assert.equal(searchURL.searchParams.get('keyword'),'东湖绿道');
+  await page.click('#trail-checkin-pick');
+  assert.equal(await page.locator('#trail-checkin-coordinates').inputValue(),'114.380000,30.570000');
+  await page.click('#trail-checkin-save');
+  const place=page.locator('.trail-place-card').filter({hasText:'东湖绿道'});
+  await place.getByText('沿湖骑车').waitFor();
+  await place.getByRole('link',{name:/在高德查看/}).click();
+  assert.deepEqual(await page.evaluate(()=>window.__checkinMaps.at(-1)),{name:'东湖绿道',point:{lng:114.38,lat:30.57,coordinate:'gcj02'}});
+  await place.getByRole('button',{name:'再记一次'}).click();
+  assert.equal(await page.locator('#trail-checkin-name').inputValue(),'东湖绿道');
+  assert.equal(await page.locator('#trail-checkin-city').inputValue(),'武汉');
+  assert.match(await page.locator('#trail-checkin-coordinates').inputValue(),/114.38/);
+  assert.equal(await page.locator('#trail-checkin-notes').inputValue(),'');
+  await page.fill('#trail-checkin-date','2026-01-02');
+  await page.click('#trail-checkin-save');
+  await page.getByText('这个地点当天已有到访。',{exact:false}).waitFor();
+  await page.fill('#trail-checkin-date','2026-02-03');
+  await page.fill('#trail-checkin-notes','沿湖看日落');
+  await page.click('#trail-checkin-save');
+  await place.getByText('沿湖看日落').waitFor();
+  assert.equal(await page.locator('.trail-place-card').count(),1);
+  assert.equal(await page.locator('#trail-place-total').textContent(),'1');
+  assert.equal(await page.locator('#trail-visit-total').textContent(),'2');
+  await page.fill('#trail-place-search','没有匹配');
+  assert.equal(await page.locator('.trail-place-card').count(),0);
+  await page.fill('#trail-place-search','武汉');
+  await place.locator('summary').click();
+  const visit=place.locator('li').filter({hasText:'2026-02-03'});
+  await visit.getByRole('button',{name:'编辑'}).click();
+  await page.fill('#trail-checkin-notes','沿湖散步');
+  await page.fill('#trail-checkin-coordinates','https://uri.amap.com/marker?position=114.4%2C30.6&coordinate=wgs84');
+  await page.click('#trail-checkin-save');
+  await visit.getByText('沿湖散步').waitFor();
+  assert.match(await place.getByRole('link').getAttribute('href'),/coordinate=wgs84/);
+  await page.evaluate(()=>{const confirm=window.confirm;window.confirm=()=>{window.confirm=confirm;return true;}});
+  await visit.getByRole('button',{name:'删除'}).click();
+  await visit.waitFor({state:'detached'});
+  assert.equal(await page.locator('#trail-visit-total').textContent(),'1');
+  await page.screenshot({path:path.join(out,'timeline-checkin-places.png')});
+  await page.click('#trail-checkins-close');
+  await page.click('#trail-history > summary');
+  await page.fill('#trail-month','2026-01');
+  await page.selectOption('#trail-kind','checkin');
+  await page.click('#trail-filter button[type="submit"]');
+  await page.getByRole('button',{name:'查看到访'}).click();
+  await place.getByText('沿湖骑车').waitFor();
+  await page.click('#trail-checkins-close');
+  pass('timeline_checkin_groups_revisits_across_months_and_amap_marker');
   await page.evaluate(() => { location.hash = 'care'; });
   await page.waitForFunction(() => location.hash === '#dashboard' && document.body.dataset.mobileView === 'dashboard');
   assert.equal(await page.locator('#panel-care,[data-view=care],#calendar-source option[value=care]').count(),0);

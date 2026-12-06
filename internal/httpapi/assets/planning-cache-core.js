@@ -53,10 +53,18 @@
     }
     function write(data){const raw=JSON.stringify(data);if(C.bytes(raw)>MAX_BYTES)throw Error('安排快照超过 512 KiB，保留了此前副本，没有截断清单。');storage.setItem(key,raw);}
     function setEnabled(enabled){const data=enabled?read():empty();data.enabled=!!enabled;data.fence=nonce();write(data);return data;}
-    function invalidate(){const data=read();if(!data.enabled)return;data.fence=nonce();data.todo=null;data.days=[];data.invalidated_at=new Date(now()).toISOString();write(data);}
-    function commit(rawLists,rawTodos,overview,date,expectedFence){const data=read();if(!data.enabled||data.fence!==expectedFence)return{stored:false,reason:'changed'};if(!Array.isArray(rawTodos)||rawTodos.length>MAX_TODOS)throw Error('待办超过 500 项或格式不完整，未截断保存。');
-      const safeLists=lists(rawLists,user),seen=new Set(),items=rawTodos.map(row=>{const value=todo(row,user);if(seen.has(value.id))fail();seen.add(value.id);return value;}),readAt=new Date(now()).toISOString(),d=project(overview,date,user);
-      data.todo={items,lists:safeLists,date,time_zone:ZONE,read_at:readAt};data.days=[{...d,time_zone:ZONE,read_at:readAt},...data.days.filter(v=>v.date!==date)].sort((a,b)=>Date.parse(b.read_at)-Date.parse(a.read_at)).slice(0,MAX_DAYS);data.invalidated_at=null;if(read().fence!==expectedFence)return{stored:false,reason:'changed'};data.fence=nonce();write(data);return{stored:true};
+    function invalidate({agendaOnly=false}={}){const data=read();if(!data.enabled)return;data.fence=nonce();if(!agendaOnly)data.todo=null;data.days=[];data.invalidated_at=new Date(now()).toISOString();write(data);}
+    function commit(rawLists,rawTodos,overview,date,expectedFence,{agendaOnly=false}={}){
+      const data=read();if(!data.enabled||data.fence!==expectedFence)return{stored:false,reason:'changed'};
+      const readAt=new Date(now()).toISOString();
+      if(!agendaOnly){
+        if(!Array.isArray(rawTodos)||rawTodos.length>MAX_TODOS)throw Error('待办超过 500 项或格式不完整，未截断保存。');
+        const safeLists=lists(rawLists,user),seen=new Set(),items=rawTodos.map(row=>{const value=todo(row,user);if(seen.has(value.id))fail();seen.add(value.id);return value;});
+        data.todo={items,lists:safeLists,date,time_zone:ZONE,read_at:readAt};
+      }
+      const dayOverview=agendaOnly?{...overview,todos:[],focus_sessions:[]}:overview,d=project(dayOverview,date,user);
+      data.days=[{...d,time_zone:ZONE,read_at:readAt},...data.days.filter(v=>v.date!==date)].sort((a,b)=>Date.parse(b.read_at)-Date.parse(a.read_at)).slice(0,MAX_DAYS);
+      data.invalidated_at=null;if(read().fence!==expectedFence)return{stored:false,reason:'changed'};data.fence=nonce();write(data);return{stored:true};
     }
     const forget=()=>storage.removeItem(key);
     return{read,setEnabled,invalidate,commit,forget,key};

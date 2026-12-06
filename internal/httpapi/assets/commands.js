@@ -6,16 +6,18 @@
   const results = document.getElementById("command-results");
   const trigger = document.getElementById("command-trigger");
   if (!dialog || !input || !results || !trigger) return;
+  const webFeatures = !window.DaynestMobile?.native;
+  if (!webFeatures) input.placeholder = "查找功能…";
   let items = [], selected = 0, opener = null;
   const navigate = view => document.querySelector(`.nav-link[data-view="${view}"]`)?.click();
   function catalog(query) {
     const pages = [...document.querySelectorAll(".nav-link[data-view]")].map(button => ({
       title: button.textContent.trim(), hint: "打开页面", run: () => button.click(),
     }));
-    const actions = [
+    const actions = webFeatures ? [
       { title: "添加待办", hint: "写下下一件小事", run: () => { navigate("todo"); document.getElementById("todo-title")?.focus(); } },
       { title: "开始专注", hint: "留一段自己的时间", run: () => { navigate("focus"); document.getElementById("focus-minutes")?.focus(); } },
-    ];
+    ] : [];
     const matches = [...actions, ...pages].filter(item => `${item.title} ${item.hint}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
     return matches;
   }

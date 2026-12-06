@@ -13,14 +13,17 @@ import (
 )
 
 type ExploreInput struct {
-	ID       string    `json:"id"`
-	Title    string    `json:"title"`
-	Body     string    `json:"body"`
-	Mood     string    `json:"mood"`
-	UnlockAt time.Time `json:"unlock_at"`
-	Minutes  int       `json:"minutes"`
-	Budget   int       `json:"budget"`
-	Place    string    `json:"place"`
+	ID       string                `json:"id"`
+	Title    string                `json:"title"`
+	Body     string                `json:"body"`
+	Mood     string                `json:"mood"`
+	UnlockAt time.Time             `json:"unlock_at"`
+	Minutes  int                   `json:"minutes"`
+	Budget   int                   `json:"budget"`
+	Place    string                `json:"place"`
+	Date     string                `json:"date"`
+	Offset   int                   `json:"offset"`
+	Location *CheckinLocationInput `json:"location"`
 }
 type lifeChallenge struct {
 	title, body, place string
@@ -88,6 +91,10 @@ func (s *Service) CreateExploration(ctx context.Context, user, kind string, in E
 		e.Body = in.Body
 		e.Mood = in.Mood
 		e.UnlockAt = in.UnlockAt.UTC()
+	} else if kind == "checkin" {
+		if err := setCheckinFields(&e, in, now); err != nil {
+			return domain.Exploration{}, err
+		}
 	} else if kind == "challenge" {
 		if (in.Place != "any" && in.Place != "indoor" && in.Place != "outdoor") || in.Minutes < 5 || in.Minutes > 120 || in.Budget < 0 || in.Budget > 100 {
 			return e, domain.ErrInvalidInput

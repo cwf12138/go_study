@@ -58,3 +58,32 @@
 @media(max-width:540px){.gr-dialog{inset:auto 0 0;width:calc(100vw - 20px);max-height:calc(100dvh - 20px);margin:0 auto max(10px,env(safe-area-inset-bottom));border-radius:24px}.gr-dialog .gr-head{padding:20px 18px}.gr-dialog .gr-body{padding:18px}.gr-dialog .gr-clock>span{font-size:12px;min-height:40px}.gr-dialog .gr-card-actions button,.gr-nudge-item button{min-height:40px}.gr-presets{flex-wrap:wrap;width:100%}.gr-presets button{flex:1;min-height:38px;font-size:11px}.gr-dialog .gr-card-title p,.gr-dialog .gr-badge{font-size:11px}.gr-option input[role="switch"]{width:36px;height:22px;min-height:22px}.gr-option input[role="switch"]:after{width:16px;height:16px}.gr-option input[role="switch"]:checked:after{transform:translateX(14px)}}
 @media(forced-colors:active){.gr-dialog input[role="switch"]{appearance:auto;-webkit-appearance:auto;border-radius:0}.gr-dialog input[role="switch"]:after{display:none}.gr-presets button[aria-pressed="true"]{outline:2px solid Highlight}.gr-card[data-state="due"]{outline:2px solid Highlight}}
 @media(prefers-reduced-motion:reduce){.gr-trigger,.gr-dialog *,.gr-dialog input[role="switch"]:after,.gr-dialog::backdrop,.gr-nudge *{transition:none!important;animation:none!important}.gr-nudge{animation:none}.gr-trigger:hover,.gr-dialog button:not(:disabled):active,.gr-nudge button:not(:disabled):active,.gr-trigger:not(:disabled):active{transform:none}}
+.gr-overview{padding:14px 16px;border:1px solid var(--gr-line);border-radius:16px;background:var(--gr-bg)}
+.gr-overview .gr-primary,.gr-notification-actions button,#gr-usage-settings,.gr-form-footer button{min-height:44px}
+#gr-toggle::before{content:none}
+.gr-meter{display:none}
+.gr-dialog .gr-clock{display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding:14px 0 10px;text-align:left}
+.gr-dialog .gr-clock strong{font-size:clamp(23px,6vw,34px);line-height:1.1;letter-spacing:0}
+.gr-dialog .gr-clock>span{margin:0;min-height:1.6em}
+.gr-card:is([data-state="paused"],[data-state="off"]) .gr-clock{display:none}
+.gr-card-actions{margin-top:2px;padding-top:6px;min-height:47px}
+.gr-today{margin:8px 0 14px;padding:8px 0 12px}
+.gr-feedback:empty{display:none}
+.gr-notifications{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center}
+.gr-notification-actions{display:flex;flex-wrap:wrap;gap:8px}
+#gr-notification-test-status{grid-column:1/-1;color:var(--gr-accent)}
+#gr-notification-test-status:empty{display:none}
+#gr-band-help{border-bottom:1px solid var(--gr-line)}
+#gr-band-help p{margin:0 0 12px}
+#gr-usage-settings{margin:0 0 10px}
+.gr-time-fields input{width:min(115px,30vw);min-width:0}
+@media(max-width:540px){
+  .gr-dialog{max-height:calc(var(--mobile-viewport-height,100dvh) - max(20px,env(safe-area-inset-bottom)))}
+  .gr-dialog .gr-head{padding-block:14px}
+  .gr-dialog .gr-body{padding-top:14px}
+  .gr-overview{padding:12px;gap:8px;margin-bottom:12px}
+  .gr-overview .gr-primary{white-space:nowrap}
+  .gr-overview p{font-size:12px}
+  .gr-settings summary>span{display:inline}
+  .gr-notifications{grid-template-columns:minmax(0,1fr)}
+}

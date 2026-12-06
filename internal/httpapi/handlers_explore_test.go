@@ -57,3 +57,64 @@ func TestExploreHTTP(t *testing.T) {
 		t.Fatal(r.Body.String())
 	}
 }
+func TestTimelineCheckinHTTP(t *testing.T) {
+	repo := store.NewMemory()
+	bus := event.NewBus()
+	tokens := security.NewTokenManager("integration-test-secret-long-enough", "test", time.Hour)
+	handler := NewHandler(service.New(repo, tokens, bus), tokens, bus, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	register := func(email string) string {
+		response := performJSON(t, handler, "POST", "/api/v1/auth/register", "", map[string]any{"name": "Visitor", "email": email, "password": "safe-password-123"})
+		var auth struct{ Data struct{ Token string } }
+		if err := json.Unmarshal(response.Body.Bytes(), &auth); err != nil || response.Code != 201 {
+			t.Fatal(response.Code, response.Body.String())
+		}
+		return auth.Data.Token
+	}
+	owner, other := register("checkin-owner@example.test"), register("checkin-other@example.test")
+	const id = "place-checkin-http-0001"
+	path := "/api/v1/timeline/checkins/" + id
+	const timeline = "/api/v1/timeline?month=2026-01&kind=checkin&offset=480"
+	input := map[string]any{"id": id, "title": "湖边散步", "place": "武汉", "date": "2026-01-01", "offset": 480,
+		"body": "骑车到绿道", "location": map[string]any{"lat": 30.57, "lng": 114.38, "coordinate": "gcj02"}}
+	for range 2 {
+		response := performJSON(t, handler, "POST", "/api/v1/explore/checkin", owner, input)
+		if response.Code != 201 {
+			t.Fatal(response.Code, response.Body.String())
+		}
+	}
+	read := func(token string) service.TimelineResult {
+		response := performJSON(t, handler, "GET", timeline, token, nil)
+		var payload struct{ Data service.TimelineResult }
+		if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil || response.Code != 200 {
+			t.Fatal(response.Code, response.Body.String())
+		}
+		return payload.Data
+	}
+	data := read(owner)
+	if data.Total != 1 || data.ActiveDays != 1 || data.Items[0].Checkin.Date != "2026-01-01" ||
+		data.Items[0].Checkin.Location == nil || data.Items[0].Checkin.Location.Longitude != 114.38 {
+		t.Fatalf("unexpected timeline: %+v", data)
+	}
+	if read(other).Total != 0 {
+		t.Fatal("private check-in appeared for the wrong user")
+	}
+	for _, method := range []string{"PUT", "DELETE"} {
+		if response := performJSON(t, handler, method, path, other, input); response.Code != 404 {
+			t.Fatal(method, response.Code, response.Body.String())
+		}
+	}
+	input["location"] = map[string]any{"lng": 181, "coordinate": "gcj02"}
+	if response := performJSON(t, handler, "PUT", path, owner, input); response.Code != 400 {
+		t.Fatal(response.Code, response.Body.String())
+	}
+	input["location"], input["body"] = nil, "沿湖骑车"
+	if response := performJSON(t, handler, "PUT", path, owner, input); response.Code != 200 {
+		t.Fatal(response.Code, response.Body.String())
+	}
+	if edited := read(owner).Items[0].Checkin; edited.Location != nil || edited.Notes != "沿湖骑车" {
+		t.Fatalf("unexpected edit: %+v", edited)
+	}
+	if response := performJSON(t, handler, "DELETE", path, owner, nil); response.Code != 204 || read(owner).Total != 0 {
+		t.Fatal(response.Code, response.Body.String())
+	}
+}

@@ -1,0 +1,38 @@
+.destinations-layout {
+  display: grid;
+  grid-template-columns: minmax(250px, 345px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.destinations-form, .destinations-answer, .destinations-card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+  background: var(--paper);
+}
+.destinations-form h3, .destinations-answer h3, .destinations-card h4 { margin: 0; }
+.destinations-form h3 { font-size: 23px; }
+.destinations-form > p, #destinations-status { color: var(--muted); margin: 7px 0 14px; }
+.destinations-form fieldset { display: grid; gap: 12px; border: 0; min-width: 0; margin: 0 0 14px; padding: 0; }
+.destinations-form label { display: grid; gap: 5px; font-weight: 650; min-width: 0; }
+.destinations-form label small { color: var(--muted); font-weight: 400; }
+.destinations-trip { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; }
+.destinations-form :is(input, select, button) { min-height: 44px; font-size: 16px; }
+#destinations-status.destinations-error { color: var(--danger); }
+#destinations-results { display: grid; gap: 10px; }
+.destinations-card { background: var(--canvas); overflow-wrap: anywhere; }
+.destinations-card p { margin: 6px 0; }
+.destinations-card h4 { font-size: 18px; }
+.destinations-card .destinations-area { margin-top: 0; font-size: 13px; font-weight: 680; color: var(--blue); }
+.destinations-card .destinations-note { margin-block: 10px; color: var(--muted); font-size: 13px; }
+.destinations-card summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 650; }
+.destinations-card ul { padding-inline-start: 20px; margin-block: 0; }
+.destinations-card li { margin: 0 0 9px; }
+.destinations-card li small { display: block; color: var(--muted); }
+.destinations-card a { color: var(--blue); }
+@media (max-width: 700px) {
+  .destinations-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .destinations-form > button { width: 100%; }
+  .destinations-form > button + button:not([hidden]) { margin-top: 8px; }
+}

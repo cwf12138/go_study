@@ -19,7 +19,7 @@ for (const marker of [
 
 for (const marker of [
   "/api/v1/literature/catalog", "/api/v1/literature/shelf",
-  "['classics'", "/api/v1/literature/classic-studies",
+  "['classics'", "/api/v1/literature/classic-studies", "/api/v1/literature/classics/discover",
   "SpeechSynthesisUtterance", "function renderEBookPage", "function openClassic",
 ]) if (!script.includes(marker)) throw new Error(`missing script behavior: ${marker}`);
 
@@ -35,19 +35,28 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const elements = new Map();
 const element = selector => {
-  if (!elements.has(selector)) elements.set(selector, {value:'',textContent:'',innerHTML:'',style:{},classList:{toggle(){}},addEventListener(){}});
+  if (!elements.has(selector)) {
+    const classes = new Set();
+    elements.set(selector, {
+      value:'', textContent:'', innerHTML:'', style:{}, addEventListener(){},
+      classList:{add: name => classes.add(name), remove: name => classes.delete(name), contains: name => classes.has(name), toggle(){}},
+    });
+  }
   return elements.get(selector);
 };
 const context = {
   window:{setTimeout(){},clearTimeout(){}}, document:{querySelector:element,querySelectorAll:()=>[]},
   localStorage:{getItem:()=>''}, Headers:class{set(){}}, AbortController, URL, Date, Intl, console,
 };
-const source = script.replace('  bind();\n  setupProduct();', '  window.testReader={state,findInBook,saveProgress,literatureAPI,syncReading};');
-assert.notEqual(source,script,'test entry point missing');
+const source = script.replace(/  bind\(\);\r?\n  setupProduct\(\);/, '  window.testReader={state,findInBook,saveProgress,literatureAPI,syncReading};');
+assert(source!==script,'test entry point missing');
 vm.runInNewContext(source,context);
 const api=context.window.testReader;
 assert.equal(api.findInBook([{content:'A quiet WORLD'},{content:'another world'}],'world').length,2);
 assert.equal(api.findInBook([{content:'world'}],'x').length,0);
+const punctuation=api.findInBook([{content:'İ (ALICE?) waits.'}],'(alice?)')[0];
+assert.equal(punctuation.offset,2);
+assert.equal(punctuation.match,'(ALICE?)');
 assert.equal(api.findInBook(Array.from({length:80},()=>({content:'world'})),'world').length,60);
 async function checkProgress(){
   api.state.currentReading={id:'book-1',book:{title:'Book'}};
@@ -65,6 +74,7 @@ async function checkProgress(){
   context.fetch=async()=>{throw new Error('offline')};
   assert.equal(await api.saveProgress(),false);
   assert.match(element('#reader-save-status').textContent,/保存失败/);
+  assert(element('#reader-save').classList.contains('is-needed'));
   const currentID=api.state.currentReading.id;
   api.syncReading({id:'another-book',notes:[],bookmarks:[]});
   assert.equal(api.state.currentReading.id,currentID,'response for another book must not replace current reader');

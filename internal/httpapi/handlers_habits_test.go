@@ -28,7 +28,8 @@ func TestHabitHTTP(t *testing.T) {
 	}
 	token := register("habit@example.com")
 	other := register("other-habit@example.com")
-	r := performJSON(t, handler, "POST", "/api/v1/habits", token, map[string]any{"title": "Read"})
+	input := map[string]any{"id": "df7bf838b9234fde8971ce82ba1756d3", "title": "Read"}
+	r := performJSON(t, handler, "POST", "/api/v1/habits", token, input)
 	var body struct{ Data service.HabitView }
 	if err := json.Unmarshal(r.Body.Bytes(), &body); err != nil || r.Code != 201 {
 		t.Fatalf("create: %s", r.Body.String())
@@ -40,9 +41,14 @@ func TestHabitHTTP(t *testing.T) {
 		want                int
 	}{
 		{"GET", "/api/v1/habits", "", nil, 401},
+		{"POST", "/api/v1/habits", token, input, 201},
+		{"POST", "/api/v1/habits", other, input, 409},
 		{"PUT", path + "/checkins/" + body.Data.Today, token, map[string]any{}, 400},
 		{"PUT", path + "/checkins/" + body.Data.Today, other, map[string]any{"checked": true}, 404},
 		{"PUT", path + "/checkins/" + body.Data.Today, token, map[string]any{"checked": true}, 200},
+		{"PATCH", path, other, map[string]any{"title": "changed"}, 404},
+		{"PATCH", path, token, map[string]any{"title": " "}, 400},
+		{"PATCH", path, token, map[string]any{"title": "Read for ten minutes", "description": "Any book"}, 200},
 		{"PATCH", path + "/archive", token, map[string]any{}, 400},
 		{"PATCH", path + "/archive", token, map[string]any{"archived": true}, 200},
 		{"PATCH", path + "/archive", token, map[string]any{"archived": false}, 200},
@@ -52,5 +58,10 @@ func TestHabitHTTP(t *testing.T) {
 		if r.Code != tc.want {
 			t.Errorf("%s %s: %d want %d: %s", tc.method, tc.path, r.Code, tc.want, r.Body.String())
 		}
+	}
+	r = performJSON(t, handler, "GET", "/api/v1/habits", token, nil)
+	var final struct{ Data []service.HabitView }
+	if err := json.Unmarshal(r.Body.Bytes(), &final); err != nil || len(final.Data) != 1 || final.Data[0].Total != 1 || final.Data[0].Title != "Read for ten minutes" || final.Data[0].Today != body.Data.Today {
+		t.Fatal(r.Body.String())
 	}
 }

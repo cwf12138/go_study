@@ -32,6 +32,10 @@ Windows 用户可从项目目录运行以下命令。首次输入会被遮盖，
 
 Android 0.7.0 和同版本网页在新建待办时提供「AI 拆解」。部署支持 `POST /api/v1/todo-assist/steps` 的 Go 服务后，沿用已有的智谱配置。请求仅传递此次待办标题，返回一至六条可选步骤。用户选择加入草稿后，需要按原流程保存待办。
 
+## Android 目的地推荐
+
+Android 0.12.8 的「目的地推荐」通过 `POST /api/v1/destinations/recommend` 查询。升级 Go 服务后沿用服务器已有的 `BIGMODEL_API_KEY`、`BIGMODEL_MODEL` 和 `BIGMODEL_REMOTE_ENABLED=1`。服务先请求智谱 Web Search，再交给已配置的模型整理结果。智谱账号需要同时支持 Web Search 与文本模型调用。出发地或地区、日期、时长及本次偏好会发送给智谱，App 结果显示本次检索时间与网页来源。[智谱联网搜索](https://docs.bigmodel.cn/cn/guide/tools/web-search)
+
 ## 使用 ChatGPT Plus 授权
 
 未配置智谱时，仍可使用 Sign in with ChatGPT 公共客户端流程。

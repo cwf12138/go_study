@@ -1,5 +1,5 @@
 const mobileTabs = [
-  ['dashboard', '今天'], ['calendar', '日历'], ['todo', '待办'], ['moods', '心情'], ['all', '频道'],
+  ['dashboard', '今天'], ['calendar', '日历'], ['moods', '心情'], ['all', '频道'],
 ];
 const mobileTabViews = new Set(mobileTabs.map(([view]) => view));
 
@@ -7,24 +7,19 @@ const mobileGroups = [
   ['日常', [
     ['dashboard', '今天', '◫', '查看今天的安排'],
     ['calendar', '智能日历', '▦', '查看日程和今日签'],
-    ['todo', '待办清单', '✓', '管理每天要做的事'],
-    ['meals', '今天吃什么', '♨', '按口味和预算选一餐', '菜谱 做饭 食材'],
-    ['fitness', '运动日常', '↗', '训练计划与锻炼打卡', '健身 健美 跑步 训练'],
+    ['daily-checkins', '每日打卡', '✓', '记录每天完成的任务', '习惯 连续 月度'],
+    ['destinations', '目的地推荐', '⌖', '联网查找适合出游的地方', '周末 旅行 景点 周边'],
   ]],
   ['记录', [
     ['moods', '心情日历', '☺', '记心情日记和月度回顾'],
     ['ledger', '生活账本', '¥', '查看收支和账单', '记账 流水 消费'],
     ['subscriptions', '订阅管家', '↻', '费用与续费日期', '会员 扣费'],
-    ['timeline', '生活足迹', '↟', '查看日常记录和商场足迹'],
+    ['timeline', '生活足迹', '↟', '查看日常记录、商场足迹和打卡点'],
   ]],
   ['学习', [
     ['vocabulary', '单词学习', 'Aa', '安装词书和背单词', '词汇 词典'],
     ['english', '英语精读', 'En', '读外刊和回看收藏'],
     ['literature', '阅读书房', '▰', '世界名著和古诗文'],
-  ]],
-  ['工具', [
-    ['toolkit', '随身工具', '⊞', '计算器、时钟和转换工具'],
-    ['focus', '专注会话', '◷', '倒计时和背景声音'],
   ]],
 ];
 
@@ -38,7 +33,6 @@ export function installMobileUX() {
     const paths = {
       dashboard: 'M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9',
       calendar: 'M5 5h14v16H5zM8 3v4m8-4v4M5 10h14',
-      todo: 'm3 7 2 2 4-4m3 2h9M3 15l2 2 4-4m3 2h9',
       moods: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 10h.01M15 10h.01M8.5 14a4 4 0 0 0 7 0',
       all: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
       settings: 'M4 7h16M4 17h16M9 4v6m6 4v6',
@@ -85,7 +79,6 @@ export function installMobileUX() {
     const pageAction = document.createElement('button');
     pageAction.id = 'mobile-page-action'; pageAction.type = 'button';
     topbar?.querySelector('.user-actions:not(.topbar-glance)')?.append(pageAction);
-    const todoSheets = installTodoSheets(narrow);
     const mood = installMobileMood(narrow, icon);
     const vocabulary = installMobileVocabulary(narrow);
     const englishLibrary = byID('english-library');
@@ -93,15 +86,13 @@ export function installMobileUX() {
       dashboard: ['随手记', '+'],
       ledger: ['记一笔', '记一笔', 'ledger-new'],
       subscriptions: ['添加订阅', '添加', 'sub-new'],
-      fitness: ['补记运动', '补记', 'fit-log-open'], meals: ['填写用餐需求', '选一餐', 'food-prompt', 'focus'],
+      'daily-checkins': ['新建打卡任务', '新建', 'dci-create'],
       vocabulary: ['选择或安装词书', '词书', 'vocab-open-catalog'],
       english: ['打开我的阅读', '我的阅读', 'english-library-toggle'],
       timeline: ['查看本月足迹', '本月', 'trail-today'],
-      focus: ['查看专注统计', '统计', 'focus-progress-open'],
     };
     const dashboard = byID('panel-dashboard');
     const dashboardGrid = dashboard?.querySelector('.today-grid');
-    const focusPanel = byID('panel-focus');
     const home = dashboard ? installHomeSections(dashboard, groups, narrow, view => go(view)) : null;
     const profile = installProfile(profileButton, byID);
     byID('content-search-trigger')?.querySelector('span:last-child')?.replaceChildren('搜索我的记录');
@@ -116,9 +107,7 @@ export function installMobileUX() {
     }
     function arrangePages() {
       if (narrow.matches) {
-        for (const selector of ['.today-todos', '.today-agenda']) {
-          moveForPhone(dashboardGrid?.querySelector(selector), dashboardGrid, dashboardGrid?.firstElementChild);
-        }
+        moveForPhone(dashboardGrid?.querySelector('.today-agenda'), dashboardGrid, dashboardGrid?.firstElementChild);
         const calendar = byID('panel-calendar');
         const dateNavigation = byID('calendar-date-navigation');
         const viewOptions = byID('calendar-view-options');
@@ -147,16 +136,13 @@ export function installMobileUX() {
     const capture = document.createElement('dialog');
     capture.id = 'mobile-capture'; capture.className = 'mobile-product-sheet'; capture.setAttribute('aria-labelledby', 'mobile-capture-title');
     capture.innerHTML = `<header><h2 id="mobile-capture-title">随手记</h2><button type="button" aria-label="关闭随手记">×</button></header>
-      <div class="mobile-capture-options"><button type="button" data-capture="todo">添加待办 <span>›</span></button>
-      <button type="button" data-capture="local-todo"><span>本机待办 <small>可离线</small></span><span aria-hidden="true">›</span></button>
-      <button type="button" data-capture="calendar">新建日程 <span>›</span></button>
+      <div class="mobile-capture-options"><button type="button" data-capture="calendar">新建日程 <span>›</span></button>
       <button type="button" data-capture="moods">记录心情 <span>›</span></button></div>`;
     capture.querySelector('header button').addEventListener('click', () => capture.close());
     document.body.append(capture);
     function launchAction(view) {
       if (view === 'dashboard') { if (!capture.open) capture.showModal(); return; }
       if (view === 'calendar') { byID('calendar-create')?.click(); return; }
-      if (view === 'todo') { todoSheets?.open(); return; }
       if (view === 'moods') { mood?.today(); return; }
       if (view === 'english' && !englishLibrary?.classList.contains('hidden')) { byID('english-library-close')?.click(); return; }
       const action = actions[view], target = byID(action?.[2]);
@@ -170,12 +156,11 @@ export function installMobileUX() {
       const view = event.target.closest('[data-capture]')?.dataset.capture;
       if (!view) return;
       capture.close();
-      if (view === 'local-todo') { window.DaynestMobile?.openOfflineReader('capture'); return; }
       if (go(view)) requestAnimationFrame(() => launchAction(view));
     });
     // Home shortcuts open the same composers as the destination page actions.
     dashboard?.addEventListener('click', event => {
-      const button = event.target.closest('.today-shortcuts [data-goto="todo"], .today-empty [data-goto="todo"], .today-shortcuts [data-goto="moods"]');
+      const button = event.target.closest('.today-shortcuts [data-goto="moods"]');
       if (!narrow.matches || !button) return;
       event.preventDefault(); event.stopPropagation();
       const view = button.dataset.goto;
@@ -368,7 +353,6 @@ export function installMobileUX() {
         pageAction.setAttribute('aria-label', inLibrary ? '返回精读文章列表' : action[0]); pageAction.textContent = inLibrary ? '回文章' : action[1];
         pageAction.classList.toggle('mobile-action-label', action[1] !== '+');
       }
-      if (!visible || view !== 'todo') todoSheets?.close();
       if (!visible && capture.open) capture.close();
       for (const button of nav.querySelectorAll('[data-mobile-view]')) {
         const selected = button.dataset.mobileView === view;
@@ -391,7 +375,6 @@ export function installMobileUX() {
     for (const [, , id] of Object.values(actions)) if (byID(id)) observer.observe(byID(id), { attributes: true, attributeFilter: ['disabled'] });
     document.addEventListener('daynest:account-ready',schedule); window.addEventListener('hashchange',schedule);
     document.addEventListener('daynest:account-leaving', () => {
-      todoSheets?.close();
       capture.close();
       profile.sync('');
       home?.reset();
@@ -422,7 +405,6 @@ export function installMobileUX() {
         if (view === 'english' && englishLibrary && !englishLibrary.classList.contains('hidden')) {
           byID('english-library-close')?.click(); pageAction.focus({ preventScroll: true }); return true;
         }
-        if (view === 'focus' && focusPanel?.classList.contains('is-quiet')) { byID('focus-quiet-toggle')?.click(); return true; }
         return backToChannel();
       },
     };
@@ -793,95 +775,5 @@ function installMobileVocabulary(narrow) {
       heading.focus({ preventScroll: true });
     },
     close,
-  };
-}
-
-function installTodoSheets(narrow) {
-  const createCard = document.querySelector('#panel-todo .todo-create-card');
-  const navCard = document.querySelector('#panel-todo .todo-nav-card');
-  const mainCard = document.querySelector('#panel-todo .todo-main-card');
-  const viewList = navCard?.querySelector('.todo-view-list');
-  const heading = mainCard?.querySelector('.todo-main-head'), toolbar = mainCard?.querySelector('.todo-toolbar');
-  if (!createCard || !navCard || !viewList || !heading || !toolbar) return null;
-
-  function sheet(id, title) {
-    const dialog = document.createElement('dialog');
-    dialog.id = id; dialog.className = 'mobile-product-sheet'; dialog.setAttribute('aria-labelledby', id + '-title');
-    const header = document.createElement('header'), heading = document.createElement('h2'), close = document.createElement('button');
-    heading.id = id + '-title'; heading.textContent = title;
-    close.type = 'button'; close.textContent = '×'; close.setAttribute('aria-label', '关闭' + title);
-    close.addEventListener('click', () => dialog.close());
-    header.append(heading, close); dialog.append(header); document.body.append(dialog);
-    return dialog;
-  }
-  const create = sheet('mobile-todo-create', '添加待办'), options = sheet('mobile-todo-options', '清单与筛选');
-  const add = document.createElement('button');
-  add.id = 'mobile-todo-add'; add.type = 'button'; add.className = 'primary'; add.textContent = '＋ 添加';
-  add.setAttribute('aria-label', '添加待办');
-  add.setAttribute('aria-haspopup', 'dialog'); add.setAttribute('aria-controls', create.id);
-  function open() { if (narrow.matches && !create.open) create.showModal(); }
-  add.addEventListener('click', open);
-  heading.append(add);
-  const filter = document.createElement('button');
-  filter.id = 'mobile-todo-filter'; filter.type = 'button'; filter.className = 'quiet'; filter.textContent = '筛选';
-  filter.setAttribute('aria-controls', options.id);
-  filter.setAttribute('aria-haspopup', 'dialog'); filter.addEventListener('click', () => options.showModal());
-  const optionsBody = document.createElement('div'); optionsBody.className = 'mobile-todo-options-body'; options.append(optionsBody);
-  const filterFields = document.createElement('div'); filterFields.className = 'mobile-todo-filter-fields';
-  optionsBody.append(filterFields);
-  const tools = document.createElement('div'); tools.className = 'mobile-todo-tools'; optionsBody.append(tools);
-  toolbar.append(filter);
-  const fields = ['todo-priority-filter', 'todo-tag-filter'].map(id => document.getElementById(id)).filter(Boolean);
-  const clear = document.createElement('button');
-  clear.type = 'button'; clear.className = 'text-button'; clear.textContent = '清除筛选';
-  filterFields.after(clear);
-  function syncFilter() {
-    const active = fields.some(field => field.value);
-    filter.dataset.filtered = String(active);
-    filter.setAttribute('aria-label', active ? '清单与筛选，已有筛选条件' : '清单与筛选');
-    clear.hidden = !active;
-  }
-  fields.forEach(field => field.addEventListener('change', syncFilter));
-  if (fields[1]) new MutationObserver(syncFilter).observe(fields[1], { childList: true });
-  clear.addEventListener('click', () => {
-    for (const field of fields) {
-      field.value = '';
-      field.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-    filterFields.querySelector('select')?.focus();
-  });
-  // Placeholders let a tablet or a rotated device return to the standard layout.
-  const positions = new Map();
-  const move = (node, parent, before = null) => {
-    if (!node) return;
-    if (!positions.has(node)) {
-      const mark = document.createComment('mobile layout'); node.before(mark); positions.set(node, mark);
-    }
-    parent.insertBefore(node, before);
-  };
-  function layout() {
-    if (narrow.matches) {
-      move(createCard, create);
-      move(viewList, mainCard, toolbar);
-      move(navCard, optionsBody);
-      for (const field of fields) move(field, filterFields);
-      for (const id of ['todo-drafts-open', 'todo-local-open', 'todo-offline-open']) move(document.getElementById(id), tools);
-    } else {
-      create.close(); options.close();
-      for (const [node, mark] of positions) if (mark.parentNode) mark.after(node);
-    }
-    filter.hidden = add.hidden = !narrow.matches;
-    syncFilter();
-  }
-  // Draft controls are inserted by another module after the account is ready.
-  document.addEventListener('daynest:account-ready', layout);
-  narrow.addEventListener('change', layout); layout();
-  options.addEventListener('click', event => {
-    if (event.target.closest('.mobile-todo-tools button, [data-todo-list-view]')) options.close();
-  }, true);
-  createCard.querySelector('form')?.addEventListener('reset', () => { if (create.open) create.close(); });
-  return {
-    open,
-    close() { if (create.open) create.close(); if (options.open) options.close(); },
   };
 }

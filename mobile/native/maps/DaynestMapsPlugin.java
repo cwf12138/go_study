@@ -77,6 +77,7 @@ public class DaynestMapsPlugin extends Plugin {
             return;
         }
         Intent intent = new Intent(getActivity(), MallMapActivity.class);
+        if ("checkin".equals(call.getString("purpose"))) intent.putExtra("checkin", true);
         if (selected != null) intent.putExtra("selected", selected.toString());
         intent.putExtra("candidates", candidates.toString());
         getActivity().runOnUiThread(() -> startActivityForResult(call, intent, "locationPicked"));

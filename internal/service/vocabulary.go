@@ -223,8 +223,8 @@ func (s *Service) ReviewVocabularyWord(ctx context.Context, userID, wordID strin
 	if mode == "" {
 		mode = "flashcard"
 	}
-	if mode != "flashcard" && mode != "spelling" {
-		return domain.VocabularyWord{}, domain.VocabularyReview{}, fmt.Errorf("%w: mode must be flashcard or spelling", domain.ErrInvalidInput)
+	if mode != "flashcard" && mode != "spelling" && mode != "choice" {
+		return domain.VocabularyWord{}, domain.VocabularyReview{}, fmt.Errorf("%w: unsupported vocabulary review mode", domain.ErrInvalidInput)
 	}
 	now := s.now().UTC()
 	wasNew := word.Stage == domain.VocabularyNew

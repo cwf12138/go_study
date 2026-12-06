@@ -7,12 +7,13 @@
   const clock = value => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
   function fresh() {
     const channel = minutes => ({ enabled: true, minutes, dueAt: 0, remaining: minutes * MINUTE, pendingAt: 0, notified: false, cycle: 1 });
-    return { version: 1, revision: 0, configRevision: 0, running: false, deferFocus: true,
+    return { version: 1, revision: 0, configRevision: 0, running: false, deferFocus: true, smart: false,
       notifications: false, snoozeMinutes: 5, window: { enabled: false, start: '09:00', end: '22:00' },
       channels: { water: channel(45), move: channel(60) }, history: [] };
   }
   function validateSettings(s) {
     if (!s || typeof s.deferFocus !== 'boolean' || typeof s.notifications !== 'boolean' ||
+        (s.smart !== undefined && typeof s.smart !== 'boolean') ||
         typeof s.window?.enabled !== 'boolean' || !clock(s.window.start) || !clock(s.window.end) ||
         (s.window.enabled && s.window.start === s.window.end)) throw Error('请设置有效且不同的开始、结束时间。');
     for (const kind of KINDS) {
@@ -35,6 +36,7 @@
           !integer(c.cycle, 1, 1e12) || typeof c.notified !== 'boolean') throw Error('提醒计时数据不正确。');
     }
     if (!s.history.every(h => KINDS.includes(h.kind) && integer(h.at, 1, 9e15))) throw Error('提醒记录格式不正确。');
+    s.smart ??= false;
     return s;
   }
   const dateKey = at => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
@@ -66,6 +68,7 @@
     s.history = s.history.filter(h => h.at >= cutoff.getTime());
     if (s.running) for (const k of KINDS) {
       const c = s.channels[k];
+      if (c.enabled && c.pendingAt && c.notified && now >= c.pendingAt + c.minutes * MINUTE && inWindow(s, now)) restart(s, k, now, 0);
       if (c.enabled && c.dueAt <= now && !c.pendingAt) { c.pendingAt = now; c.notified = false; }
     }
     return s;
@@ -82,13 +85,16 @@
       validateSettings(action.settings);
       if (action.configRevision !== s.configRevision) throw Error('设置已在另一个窗口修改。请点击“重新载入设置”后再编辑。');
       const v = action.settings;
-      s.deferFocus = v.deferFocus; s.notifications = v.notifications; s.snoozeMinutes = v.snoozeMinutes; s.window = copy(v.window);
+      const modeChanged = s.smart !== Boolean(v.smart);
+      s.deferFocus = v.deferFocus; s.notifications = v.notifications; s.smart = Boolean(v.smart); s.snoozeMinutes = v.snoozeMinutes; s.window = copy(v.window);
       for (const k of KINDS) {
-        const c = s.channels[k], v2 = v.channels[k], reset = c.minutes !== v2.minutes || c.enabled !== v2.enabled;
+        const c = s.channels[k], v2 = v.channels[k], reset = modeChanged || c.minutes !== v2.minutes || c.enabled !== v2.enabled;
         c.enabled = v2.enabled; c.minutes = v2.minutes;
         if (reset) restart(s, k, now);
       }
       s.configRevision++;
+    } else if (action.type === 'resume-use') {
+      if (s.running) for (const k of KINDS) if (s.channels[k].enabled) restart(s, k, now);
     } else if (action.type === 'start') {
       if (!s.running) {
         s.running = true;
