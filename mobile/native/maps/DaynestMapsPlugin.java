@@ -1,9 +1,25 @@
 package app.daynest.personal;
 
 import android.app.Activity;
+import android.Manifest;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.text.SpannableString;
+import android.text.method.LinkMovementMethod;
+import android.text.util.Linkify;
+import android.widget.TextView;
 
 import androidx.activity.result.ActivityResult;
 
@@ -14,9 +30,163 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import com.amap.api.location.AMapLocation;
+import com.amap.api.location.AMapLocationClient;
+import com.amap.api.location.AMapLocationClientOption;
+import com.amap.apis.utils.core.api.AMapUtilCoreApi;
 
-@CapacitorPlugin(name = "DaynestMaps")
+@CapacitorPlugin(name = "DaynestMaps", permissions = {
+    @Permission(alias = "foregroundLocation", strings = {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION})
+})
 public class DaynestMapsPlugin extends Plugin {
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private PluginCall locating;
+    private AMapLocationClient amap;
+    private LocationManager systemLocation;
+    private LocationListener listener;
+    private final Runnable timeout = () -> finishLocation(null, "定位超时，请重试或手动补记。", "LOCATION_TIMEOUT");
+
+    @PluginMethod public void locate(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            if (locating != null) { call.reject("正在获取当前位置。", "LOCATION_BUSY"); return; }
+            Context context = getContext();
+            SharedPreferences consent = context.getSharedPreferences("daynest.footprint-location", Context.MODE_PRIVATE);
+            if (context.getString(R.string.daynest_amap_android_key).isEmpty() || consent.contains("amap")) {
+                askLocation(call);
+                return;
+            }
+            SpannableString policy = new SpannableString("仅在你点击定位打卡时获取位置。使用高德定位时，高德开放平台会处理设备和位置信息，用来返回地点和地址。\n高德隐私政策 https://lbs.amap.com/pages/privacy/");
+            Linkify.addLinks(policy, Linkify.WEB_URLS);
+            AlertDialog notice = new AlertDialog.Builder(getActivity()).setTitle("使用当前位置打卡")
+                .setMessage(policy)
+                .setPositiveButton("同意使用高德", (dialog, button) -> { consent.edit().putBoolean("amap", true).apply(); askLocation(call); })
+                .setNeutralButton("仅手机定位", (dialog, button) -> { consent.edit().putBoolean("amap", false).apply(); askLocation(call); })
+                .setNegativeButton("取消", (dialog, button) -> call.reject("已取消定位。", "LOCATION_CANCELLED"))
+                .setOnCancelListener(dialog -> call.reject("已取消定位。", "LOCATION_CANCELLED")).show();
+            TextView message = notice.findViewById(android.R.id.message);
+            if (message != null) message.setMovementMethod(LinkMovementMethod.getInstance());
+        });
+    }
+
+    private boolean hasLocation() {
+        return getContext().checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            || getContext().checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void askLocation(PluginCall call) {
+        if (hasLocation()) startLocation(call);
+        else requestPermissionForAlias("foregroundLocation", call, "locationPermission");
+    }
+
+    @PermissionCallback private void locationPermission(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            if (hasLocation()) startLocation(call);
+            else call.reject("请在系统设置中允许 Daynest 使用位置，或手动补记。", "LOCATION_DENIED");
+        });
+    }
+
+    private void startLocation(PluginCall call) {
+        if (locating != null) { call.reject("正在获取当前位置。", "LOCATION_BUSY"); return; }
+        locating = call;
+        Context context = getContext().getApplicationContext();
+        String key = context.getString(R.string.daynest_amap_android_key);
+        if (!key.isEmpty() && context.getSharedPreferences("daynest.footprint-location", Context.MODE_PRIVATE).getBoolean("amap", false)) {
+            try {
+                AMapLocationClient.updatePrivacyShow(context, true, true);
+                AMapLocationClient.updatePrivacyAgree(context, true);
+                AMapUtilCoreApi.setCollectInfoEnable(false);
+                AMapLocationClient.setApiKey(key);
+                amap = new AMapLocationClient(context);
+                amap.setLocationOption(new AMapLocationClientOption().setOnceLocation(true).setNeedAddress(true)
+                    .setLocationCacheEnable(false).setHttpTimeOut(7000));
+                amap.setLocationListener(location -> handler.post(() -> {
+                    if (locating != call || amap == null) return;
+                    if (location != null && location.getErrorCode() == 0 && validPoint(location)) {
+                        JSObject result = point(location, AMapLocation.COORD_TYPE_GCJ02.equalsIgnoreCase(location.getCoordType()) ? "gcj02" : "wgs84");
+                        result.put("name", firstName(location.getAoiName(), location.getPoiName()));
+                        result.put("address", location.getAddress());
+                        result.put("city", location.getCity());
+                        finishLocation(result, null, null);
+                    } else startSystemLocation();
+                }));
+                handler.postDelayed(this::startSystemLocation, 8000);
+                amap.startLocation();
+                return;
+            } catch (Exception unavailable) { /* Continue with the phone's location. */ }
+        }
+        startSystemLocation();
+    }
+
+    private void startSystemLocation() {
+        if (locating == null || listener != null) return;
+        handler.removeCallbacksAndMessages(null);
+        stopAmap();
+        systemLocation = getContext().getSystemService(LocationManager.class);
+        listener = new LocationListener() {
+            @Override public void onLocationChanged(Location location) {
+                long age = SystemClock.elapsedRealtimeNanos() - location.getElapsedRealtimeNanos();
+                if (age >= 0 && age < 30_000_000_000L && validPoint(location)) finishLocation(point(location, "wgs84"), null, null);
+            }
+            @Override public void onProviderEnabled(String provider) {}
+            @Override public void onProviderDisabled(String provider) {}
+            @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
+        };
+        boolean requested = false;
+        for (String provider : new String[]{LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER}) {
+            try {
+                if (!systemLocation.isProviderEnabled(provider)) continue;
+                systemLocation.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper());
+                requested = true;
+            } catch (IllegalArgumentException | SecurityException unavailable) { /* Try the other provider. */ }
+        }
+        if (requested) handler.postDelayed(timeout, 12000);
+        else finishLocation(null, "手机定位不可用，请检查系统定位或手动补记。", "LOCATION_UNAVAILABLE");
+    }
+
+    private static String firstName(String area, String poi) {
+        return area != null && !area.trim().isEmpty() ? area : poi;
+    }
+
+    private static boolean validPoint(Location location) {
+        return Double.isFinite(location.getLatitude()) && Math.abs(location.getLatitude()) <= 90
+            && Double.isFinite(location.getLongitude()) && Math.abs(location.getLongitude()) <= 180;
+    }
+
+    private static JSObject point(Location location, String coordinate) {
+        return new JSObject().put("lat", location.getLatitude()).put("lng", location.getLongitude())
+            .put("coordinate", coordinate).put("accuracy", location.getAccuracy());
+    }
+
+    private void stopAmap() {
+        if (amap == null) return;
+        amap.onDestroy();
+        amap = null;
+    }
+
+    private void finishLocation(JSObject result, String error, String code) {
+        if (locating == null) return;
+        PluginCall call = locating;
+        locating = null;
+        handler.removeCallbacksAndMessages(null);
+        stopAmap();
+        if (listener != null) systemLocation.removeUpdates(listener);
+        listener = null;
+        systemLocation = null;
+        if (result != null) call.resolve(result);
+        else call.reject(error, code);
+    }
+
+    @PluginMethod public void cancelLocate(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            finishLocation(null, "已停止定位。", "LOCATION_CANCELLED");
+            call.resolve();
+        });
+    }
+
+    @Override protected void handleOnStop() { finishLocation(null, "已停止定位。", "LOCATION_CANCELLED"); }
+
     @PluginMethod
     public void openPlace(PluginCall call) {
         double lat = call.getDouble("lat", Double.NaN);

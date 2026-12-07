@@ -22,6 +22,8 @@ if (Capacitor.isNativePlatform()) {
   const maps = registerPlugin('DaynestMaps');
   const browsers = registerPlugin('DaynestBrowsers');
   window.DaynestCheckinMap = {
+    locate: () => maps.locate(),
+    cancelLocate: () => maps.cancelLocate(),
     pick: (point, name) => maps.pick({purpose:'checkin', selected:point && {...point,name,coordinateSystem:point.coordinate}}),
     openPlace: (point, name) => maps.openPlace({...point,name,coordinateSystem:point.coordinate}),
     openLink: url => browsers.openArticle({url,choose:false}),

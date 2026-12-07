@@ -2,6 +2,36 @@
   'use strict';
   const $ = selector => document.querySelector(selector);
   const panel = $('#panel-timeline'), history = $('#trail-history');
+  const tabs = [...panel.querySelectorAll('[data-trail-tab]')];
+  let placeKind = 'checkin';
+
+  function selectPlaceKind(kind, notify = true) {
+    placeKind = kind;
+    for (const tab of tabs) {
+      const selected = tab.dataset.trailTab === kind;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
+    }
+    if (notify) document.dispatchEvent(new CustomEvent('daynest:footprint-tab',{detail:kind}));
+  }
+  for (const [index,tab] of tabs.entries()) {
+    tab.addEventListener('click',()=>selectPlaceKind(tab.dataset.trailTab));
+    tab.addEventListener('keydown',event=>{
+      const target = {ArrowLeft:tabs[(index+tabs.length-1)%tabs.length],ArrowRight:tabs[(index+1)%tabs.length],Home:tabs[0],End:tabs.at(-1)}[event.key];
+      if (!target) return;
+      event.preventDefault();
+      target.click(); target.focus();
+    });
+  }
+  const checkinPane = $('#trail-checkins-pane');
+  if (tabs.length) {
+    checkinPane.setAttribute('role','tabpanel');
+    checkinPane.setAttribute('aria-labelledby','trail-open-checkins');
+  }
+  for (const [id,action] of [['#trail-quick-checkin','locate'],['#trail-add-checkin','manual']]) {
+    $(id).addEventListener('click',()=>document.dispatchEvent(new CustomEvent('daynest:footprint-action',{detail:{kind:placeKind,action}})));
+  }
   const monthInput = $('#trail-month'), kindInput = $('#trail-kind');
   const kinds = {task:['✓','完成学习任务',''],todo:['☑','完成待办','todo'],focus:['◷','完成专注','focus'],book:['阅','读完书籍','literature'],memo:['▤','历史备忘录','']};
   if (window.DaynestMobile?.native) {
@@ -71,6 +101,7 @@
   document.addEventListener('daynest:checkins-changed',load);
   new MutationObserver(()=>{if(panel.classList.contains('active')&&history.open)load();}).observe(panel,{attributes:true,attributeFilter:['class']});
   document.addEventListener('daynest:account-leaving',()=>{
+    selectPlaceKind('checkin',false);
     controller?.abort();controller=null;page=1;history.open=false;
     monthInput.value=month();kindInput.value='';
     $('#trail-list').replaceChildren();

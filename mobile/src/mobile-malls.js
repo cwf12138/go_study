@@ -15,39 +15,35 @@ export function installMobileMalls(maps) {
     const slot = document.getElementById('trail-mall-slot');
     if (!slot) return;
     const store = createMallStore(window.indexedDB);
-    const launcher = element('button', '', 'mall-launcher');
-    launcher.id = 'mall-open';
-    launcher.type = 'button';
-    launcher.setAttribute('aria-haspopup', 'dialog');
-    launcher.setAttribute('aria-controls', 'mall-dialog');
-    launcher.innerHTML = '<span aria-hidden="true">▦</span><strong>商场足迹</strong><span aria-hidden="true">›</span>';
-    slot.append(launcher);
+    slot.innerHTML = `<details class="trail-place-filter" hidden><summary>筛选记录</summary>
+      <div class="trail-places-controls">
+        <input type="search" data-mall-search aria-label="搜索商场" placeholder="搜索商场" maxlength="140">
+        <select data-mall-sort aria-label="商场排序"><option value="recent">最近到访</option><option value="visits">到访次数</option><option value="rating">平均评分</option></select>
+      </div><button type="button" class="quiet mall-photo-filter" data-mall-photo-filter aria-pressed="false">只看有照片</button>
+    </details><p class="mall-status" data-mall-status role="status"></p><button type="button" class="quiet" data-mall-retry hidden>重新加载</button>
+    <div class="mall-list" data-mall-list></div>`;
 
     const dialog = document.createElement('dialog');
     dialog.id = 'mall-dialog';
     dialog.className = 'mall-dialog';
     dialog.setAttribute('aria-labelledby', 'mall-title');
     dialog.innerHTML = `
-      <header><h2 id="mall-title">商场足迹</h2><button type="button" data-mall-close aria-label="关闭商场足迹">×</button></header>
+      <header><h2 id="mall-title" data-mall-form-title>补记商场</h2><button type="button" data-mall-close aria-label="关闭商场表单">×</button></header>
       <div class="mall-body">
-        <dl class="mall-totals">
-          <div><dt>去过的商场</dt><dd data-mall-total>—</dd></div>
-          <div><dt>到访次数</dt><dd data-visit-total>—</dd></div>
-        </dl>
         <form class="mall-form">
           <fieldset>
-            <h3 data-mall-form-title>新增到访</h3>
             <label>商场名称<input name="mallName" maxlength="200" required placeholder="例如：万象城" autocomplete="off"></label>
             <div class="mall-suggestions" data-mall-suggestions role="group" aria-label="匹配以前记录过的商场" hidden></div>
+            <label>到访日期<input name="day" type="date" required></label>
+            <label>备注<textarea name="notes" rows="2" maxlength="1000"></textarea></label>
             <details data-mall-extra>
-              <summary>城市、日期、评分与备注</summary>
+              <summary>城市与评分</summary>
               <div class="mall-extra-fields">
                 <label>城市（选填）<input name="city" maxlength="80" placeholder="例如：杭州" autocomplete="off"></label>
-                <label>到访日期<input name="day" type="date" required></label>
                 <label>评分<select name="rating"><option value="">未评分</option><option value="5">5 分</option><option value="4">4 分</option><option value="3">3 分</option><option value="2">2 分</option><option value="1">1 分</option></select></label>
-                <label class="mall-notes-field">备注<textarea name="notes" rows="2" maxlength="1000" placeholder="记下这次到访的感受"></textarea></label>
               </div>
             </details>
+            <details data-mall-map-options><summary>地图位置</summary>
             <div class="mall-location-actions">
               <button type="button" class="quiet" data-mall-find>联网查位置</button>
               <button type="button" class="quiet" data-mall-map-toggle>高德选点</button>
@@ -56,8 +52,8 @@ export function installMobileMalls(maps) {
             <p class="mall-status" data-mall-location-status role="status"></p>
             <div class="mall-place-results" data-mall-results hidden></div>
             <a class="mall-amap-link" data-mall-open-amap rel="noreferrer" hidden>在高德查看</a>
-            <section class="mall-photo-panel" aria-labelledby="mall-photo-heading">
-              <div class="mall-photo-heading"><h4 id="mall-photo-heading">到访照片</h4><span data-mall-photo-count>0/3</span></div>
+            </details>
+            <details class="mall-photo-panel"><summary>到访照片 <span data-mall-photo-count>0/3</span></summary>
               <input type="file" accept="image/*" data-mall-photo-input multiple hidden>
               <div class="mall-photo-actions">
                 <button type="button" class="quiet" data-mall-photo-add>从手机选照片</button>
@@ -66,29 +62,22 @@ export function installMobileMalls(maps) {
               <p class="mall-photo-hint">匹配商场后会尝试查找公开照片。照片保存在本机。</p>
               <p class="mall-status" data-mall-photo-status role="status"></p>
               <div data-mall-photo-gallery></div>
-            </section>
+            </details>
+            <p class="mall-status" data-mall-editor-status role="status"></p>
             <div class="mall-form-actions">
               <button class="primary" type="submit" data-mall-save>记一次到访</button>
-              <button class="quiet" type="button" data-mall-cancel-edit hidden>取消编辑</button>
             </div>
           </fieldset>
         </form>
-        <p class="mall-status" data-mall-status role="status" aria-live="polite"></p>
-        <div class="mall-list-header">
-          <label><span class="product-sr-only">搜索商场足迹</span><input type="search" data-mall-search placeholder="商场、城市或备注" maxlength="140" enterkeyhint="done" autocapitalize="none" spellcheck="false"></label>
-          <label><span class="product-sr-only">商场排序</span><select data-mall-sort><option value="recent">最近到访</option><option value="visits">到访次数</option><option value="rating">平均评分</option></select></label>
-        </div>
-        <button type="button" class="quiet mall-photo-filter" data-mall-photo-filter aria-pressed="false">只看有照片</button>
-        <div class="mall-list" data-mall-list></div>
         <p class="mall-storage">同一商场每天记一次。记录保存在当前手机。联网搜索会发送商场名和所填城市。地点数据来自 <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">© OpenStreetMap</a>。</p>
       </div>`;
     document.body.append(dialog);
 
-    const $ = selector => dialog.querySelector(selector);
+    const $ = selector => dialog.querySelector(selector) || slot.querySelector(selector);
     const form = $('.mall-form'), fields = form.querySelector('fieldset');
     const { mallName, city, day, rating, notes } = form.elements;
     const search = $('[data-mall-search]'), sort = $('[data-mall-sort]');
-    const photoFilter = $('[data-mall-photo-filter]');
+    const photoFilter = $('[data-mall-photo-filter]'), filter = slot.querySelector('.trail-place-filter');
     const list = $('[data-mall-list]'), suggestions = $('[data-mall-suggestions]'), status = $('[data-mall-status]');
     const viewer = createMallPhotoViewer(dialog);
     const listPhotos = mallPhotoURLs();
@@ -115,11 +104,12 @@ export function installMobileMalls(maps) {
     }
     function isCurrent(snapshot) {
       const active = account();
-      return dialog.open && owner === snapshot && active?.key === snapshot.key && active.session === snapshot.session;
+      return owner === snapshot && active?.key === snapshot.key && active.session === snapshot.session;
     }
     function say(message, error = false) {
-      status.textContent = message;
-      status.dataset.error = String(error);
+      const target = dialog.open ? $('[data-mall-editor-status]') : status;
+      target.textContent = message;
+      target.dataset.error = String(error);
     }
     function paintSuggestions() {
       const matches = mallName.value.trim() ? filterMalls(groups, mallName.value).slice(0, 4) : [];
@@ -158,7 +148,7 @@ export function installMobileMalls(maps) {
         card.open = open.has(group.key);
         const title = element('summary'), info = element('span', '', 'mall-list-name');
         const attached = group.visits.some(visit => visitPhotos(visit).length);
-        info.append(element('strong', group.name), element('small', [group.city, '最近 ' + group.latest, attached && '有照片'].filter(Boolean).join(' · ')));
+        info.append(element('strong', group.name), element('small', [group.city, group.latest, attached && '有照片'].filter(Boolean).join(' · ')));
         const hits = [`${group.visits.length} 次`];
         if (group.ratings) hits.push(`★ ${group.averageRating.toFixed(1)}`);
         title.append(info, element('span', hits.join(' · '), 'mall-list-count'));
@@ -205,8 +195,7 @@ export function installMobileMalls(maps) {
     }
     function update() {
       groups = groupsForVisits(rows);
-      $('[data-mall-total]').textContent = ready ? String(groups.length) : '—';
-      $('[data-visit-total]').textContent = ready ? String(rows.length) : '—';
+      filter.hidden = !groups.length;
       fields.disabled = busy || !ready;
       syncFormState();
       paintList();
@@ -231,11 +220,12 @@ export function installMobileMalls(maps) {
     function resetForm() {
       form.reset();
       editing = null;
-      $('[data-mall-form-title]').textContent = '新增到访';
-      $('[data-mall-save]').textContent = '记一次到访';
-      $('[data-mall-cancel-edit]').hidden = true;
+      $('[data-mall-form-title]').textContent = '补记商场';
+      $('[data-mall-save]').textContent = '保存到访';
       day.value = day.max = dayKey(new Date());
       $('[data-mall-extra]').open = false;
+      $('[data-mall-map-options]').open = $('.mall-photo-panel').open = false;
+      $('[data-mall-editor-status]').textContent = '';
       suggestions.replaceChildren();
       suggestions.hidden = true;
       location.reset();
@@ -252,17 +242,15 @@ export function installMobileMalls(maps) {
       notes.value = visit.notes || '';
       $('[data-mall-form-title]').textContent = '编辑到访';
       $('[data-mall-save]').textContent = '保存本次到访';
-      $('[data-mall-cancel-edit]').hidden = false;
-      $('[data-mall-extra]').open = true;
       location.reset(visit.place || null);
       photos.reset(visitPhotos(visit));
-      say(`正在编辑 ${visit.day} 的到访。`);
+      dialog.showModal();
       $('.mall-body').scrollTop = 0;
     }
-    launcher.addEventListener('click', async () => {
-      if (dialog.open) return;
+    async function loadMalls() {
+      if (owner && isCurrent(owner) && (ready || busy)) return;
       owner = account();
-      if (!owner) { window.DaynestUI?.notify('请先登录，再打开商场足迹。', 'error'); return; }
+      if (!owner) return;
       const snapshot = owner;
       rows = [];
       ready = false;
@@ -273,9 +261,8 @@ export function installMobileMalls(maps) {
       photoFilter.setAttribute('aria-pressed', 'false');
       resetForm();
       update();
+      $('[data-mall-retry]').hidden = true;
       say('正在读取本机记录…');
-      dialog.showModal();
-      $('.mall-body').scrollTop = 0;
       try {
         const records = await store.list(snapshot.key);
         if (!isCurrent(snapshot)) return;
@@ -283,10 +270,47 @@ export function installMobileMalls(maps) {
         ready = true;
         say('');
       } catch (_) {
-        if (isCurrent(snapshot)) say('读取记录失败，请重新打开再试。', true);
+        if (isCurrent(snapshot)) { say('读取记录失败。', true); $('[data-mall-retry]').hidden=false; }
       } finally {
         if (isCurrent(snapshot)) { busy = false; update(); }
       }
+    }
+    function startManual() {
+      if (dialog.open || !ready || busy) return;
+      resetForm();
+      dialog.showModal();
+      $('.mall-body').scrollTop = 0;
+    }
+    $('[data-mall-retry]').addEventListener('click',loadMalls);
+    document.addEventListener('daynest:footprint-tab',event=>{if(event.detail==='mall')loadMalls();});
+    document.addEventListener('daynest:footprint-action', event => {
+      if (event.detail.kind!=='mall') return;
+      const snapshot = owner;
+      if (!snapshot || busy || !ready) return;
+      if (event.detail.action==='manual') { startManual(); return; }
+      window.DaynestQuickVisit.open({
+        mall:true,
+        manual:()=>{if(isCurrent(snapshot))startManual();},
+        async save(name, position) {
+          if (!isCurrent(snapshot)) throw Error('登录状态已变化，请重新打卡。');
+          const today = dayKey(new Date());
+          const visit = visitInput(name, Array.from(position.city||'').slice(0,40).join(''), today, today);
+          const place = {name:visit.name,city:visit.city,address:position.address||'',lat:position.lat,lng:position.lng,
+            coordinateSystem:position.coordinate,source:'map',osm:''};
+          busy = true;
+          update();
+          try {
+            const result = await store.add(snapshot.key, visit, visitDetails({place}));
+            if (!isCurrent(snapshot)) return;
+            rows = [...rows.filter(row=>row.id!==result.visit.id),result.visit];
+            say(result.added ? `已打卡 ${visit.name}。可在记录里补照片、评分或备注。` : '这家商场今天已经打过卡，可编辑已有记录。');
+            update();
+            for (const card of list.querySelectorAll('[data-key]')) if (card.dataset.key===result.visit.mallKey) card.open=true;
+          } finally {
+            if(isCurrent(snapshot)){busy=false;update();}
+          }
+        }
+      });
     });
     form.addEventListener('submit', async event => {
       event.preventDefault();
@@ -296,7 +320,8 @@ export function installMobileMalls(maps) {
       const today = dayKey(new Date());
       try {
         visit = visitInput(mallName.value, city.value, day.value, today);
-        details = visitDetails({ rating: rating.value, notes: notes.value, place: location.place, photos: photos.photos });
+        const place = location.place?.source === 'map' ? {...location.place, name:visit.name, city:visit.city} : location.place;
+        details = visitDetails({ rating: rating.value, notes: notes.value, place, photos: photos.photos });
       }
       catch (error) { say(error.message, true); return; }
       busy = true;
@@ -307,7 +332,7 @@ export function installMobileMalls(maps) {
           : await store.add(snapshot.key, visit, details);
         if (!isCurrent(snapshot)) return;
         rows = [...rows.filter(row => row.id !== result.visit.id), result.visit];
-        if (result.added || result.edited) resetForm();
+        if (result.added || result.edited) dialog.close();
         say(result.edited ? '已更新这次到访。' : result.added ? `已记录 ${visit.name}。` : '这家商场当天已经记过，可在记录里编辑评分和备注。');
       } catch (error) {
         if (isCurrent(snapshot)) say(error.message || '写入本机失败，请重试。', true);
@@ -315,20 +340,22 @@ export function installMobileMalls(maps) {
         if (isCurrent(snapshot)) { busy = false; update(); }
       }
     });
-    $('[data-mall-close]').addEventListener('click', () => dialog.close());
-    $('[data-mall-cancel-edit]').addEventListener('click', () => { resetForm(); say(''); });
+    $('[data-mall-close]').addEventListener('click', () => { if (!busy) dialog.close(); });
+    dialog.addEventListener('cancel', event=>{if(busy)event.preventDefault();});
     dialog.addEventListener('close', () => {
       if (dialog.open) return;
       viewer.close();
-      owner = null;
-      rows = groups = [];
-      ready = false;
       resetForm();
-      update();
-      say('');
     });
     for (const event of ['daynest:account-leaving', 'daynest:auth-expired']) {
-      document.addEventListener(event, () => { if (dialog.open) dialog.close(); });
+      document.addEventListener(event, () => {
+        owner = null;
+        rows = groups = [];
+        ready = busy = false;
+        if (dialog.open) dialog.close();
+        viewer.close(); resetForm(); update(); say('');
+        filter.open=false;
+      });
     }
     mallName.addEventListener('input', paintSuggestions);
     photoFilter.addEventListener('click', () => {
@@ -336,9 +363,6 @@ export function installMobileMalls(maps) {
       photoFilter.setAttribute('aria-pressed', String(photosOnly));
       paintList();
     });
-    form.addEventListener('invalid', event => {
-      if (event.target === day) $('[data-mall-extra]').open = true;
-    }, true);
     search.addEventListener('input', paintList);
     sort.addEventListener('change', paintList);
   }, { once: true });

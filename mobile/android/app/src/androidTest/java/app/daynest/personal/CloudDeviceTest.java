@@ -115,7 +115,7 @@ public class CloudDeviceTest {
         assertTrue(email.endsWith("@example.test"));
         launch();
         waitFor("window.DaynestMobile && document.getElementById('login-form') && !document.getElementById('mobile-connection').open", "automatic cloud connection");
-        assertEquals("\"https://111.230.184.144\"", evaluate("DaynestMobile.getConnectionInfo().server"));
+        assertEquals("\"https://47.115.132.47\"", evaluate("DaynestMobile.getConnectionInfo().server"));
         report("trusted_cloud_connection");
 
         if ("true".equals(evaluate("!document.getElementById('app-view').classList.contains('hidden')"))) {

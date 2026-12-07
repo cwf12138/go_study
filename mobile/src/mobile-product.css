@@ -118,7 +118,7 @@
     font-size: 23px; font-weight: 650;
   }
   .mobile-product .topbar #mobile-page-action.mobile-action-label { font-size: 14px; white-space: nowrap; }
-  .mobile-product:is([data-mobile-view="timeline"], [data-mobile-view="vocabulary"], [data-mobile-view="english"]) .topbar #mobile-page-action {
+  .mobile-product:is([data-mobile-view="vocabulary"], [data-mobile-view="english"]) .topbar #mobile-page-action {
     background: var(--dn-accent-soft); color: var(--dn-accent);
   }
   .mobile-product .topbar #mobile-page-action:disabled { opacity: .58; }

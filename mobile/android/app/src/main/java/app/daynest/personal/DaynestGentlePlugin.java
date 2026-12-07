@@ -43,29 +43,27 @@ public class DaynestGentlePlugin extends Plugin {
         SharedPreferences data = GentleReminderReceiver.store(getContext());
         call.resolve(new JSObject()
             .put("permitted", GentleReminderReceiver.permitted(getContext()))
-            .put("usageAllowed", GentleReminderReceiver.usageAllowed(getContext()))
-            .put("usageSupported", Build.VERSION.SDK_INT >= 28)
+            .put("exact", GentleReminderReceiver.exactAllowed(getContext()))
             .put("waterDue", data.getLong("water_due", 0))
             .put("moveDue", data.getLong("move_due", 0)));
     }
 
     @PluginMethod public void configure(PluginCall call) {
-        int start = call.getInt("start", -1), end = call.getInt("end", -1);
+        String periods = call.getString("periods", "");
         int water = call.getInt("water", 0), move = call.getInt("move", 0);
         boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled"));
-        if (!((start == -1 && end == -1) || (start >= 0 && start < 1440 && end >= 0 && end < 1440 && start != end))
-                || !validInterval(water) || !validInterval(move) || (enabled && water == 0 && move == 0)) {
+        if (!validInterval(water) || !validInterval(move) || (enabled && water == 0 && move == 0)) {
             call.reject("轻提醒时段或间隔无效。");
             return;
         }
         try {
-            GentleReminderReceiver.configure(getContext(), enabled, Boolean.TRUE.equals(call.getBoolean("smart")), start, end, water, move);
+            GentleReminderReceiver.configure(getContext(), enabled, Boolean.TRUE.equals(call.getBoolean("weekdays")), periods, water, move);
             status(call);
         } catch (RuntimeException error) { call.reject("无法安排手机轻提醒。"); }
     }
 
     private static boolean validInterval(int value) {
-        return value == 0 || value >= 5 && value <= 180;
+        return value == 0 || value >= 5 && value <= 480;
     }
 
     @PluginMethod public void adjust(PluginCall call) {
@@ -99,8 +97,10 @@ public class DaynestGentlePlugin extends Plugin {
         openSettings(call, intent);
     }
 
-    @PluginMethod public void usageSettings(PluginCall call) {
-        openSettings(call, new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+    @PluginMethod public void exactSettings(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 31) { status(call); return; }
+        openSettings(call, new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+            android.net.Uri.parse("package:" + getContext().getPackageName())));
     }
 
     private void openSettings(PluginCall call, Intent intent) {
@@ -109,7 +109,9 @@ public class DaynestGentlePlugin extends Plugin {
     }
 
     @PluginMethod public void test(PluginCall call) {
-        if (GentleReminderReceiver.post(getContext(), "test")) call.resolve();
-        else call.reject("请先允许 Daynest 发送系统通知。");
+        try {
+            if (GentleReminderReceiver.test(getContext())) call.resolve(new JSObject().put("seconds", GentleReminderReceiver.TEST_DELAY_SECONDS));
+            else call.reject("请先允许 Daynest 发送系统通知。");
+        } catch (RuntimeException error) { call.reject("暂时无法安排锁屏测试。"); }
     }
 }

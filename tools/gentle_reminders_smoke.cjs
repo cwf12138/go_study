@@ -53,17 +53,13 @@ function browser({withLocks=true,native}={}){
  await b.fire('gr-trigger','click',{currentTarget:b.node('gr-trigger')});assert(b.node('gr-dialog').open);
  await b.fire('gr-dialog','cancel');assert(!b.node('gr-dialog').open);assert.equal(b.doc.activeElement,b.node('gr-trigger'),'Esc should restore the actual opener');
  await b.fire('gr-settings-summary');assert(b.node('gr-settings').open);assert.equal(b.node('gr-settings-summary')['aria-expanded'],'true');
- const preset=b.node('gr-form').querySelectorAll('[data-gr-preset]').find(b=>b.dataset.grPreset==='water:30');
- await b.fire('gr-form','click',{target:{closest:()=>preset}});assert.equal(b.node('gr-water-minutes').value,'30');assert.equal(preset['aria-pressed'],'true');assert(A.dirty);
- const plus=b.node('gr-form').querySelectorAll('[data-gr-step]').find(b=>b.dataset.grStep==='water:5');
- await b.fire('gr-form','click',{target:{closest:()=>plus}});assert.equal(b.node('gr-water-minutes').value,'35');
- b.node('gr-water-minutes').value='180';await b.fire('gr-form','input');assert(plus.disabled);assert.equal(b.node('gr-water-minutes').value,'180');
+ b.node('gr-water-minutes').value='480';await b.fire('gr-form','input');assert(A.dirty);
  b.node('gr-water-enabled').checked=false;b.node('gr-water-minutes').value='';b.node('gr-window-start').value='';await b.fire('gr-form','input');assert(b.node('gr-water-minutes').disabled);assert(b.node('gr-window-start').disabled);
  await b.fire('gr-form','submit');assert(!A.dirty,'disabled incomplete inputs must not trap the user in an unsavable form');assert(!A.data.channels.water.enabled);
  await b.fire('gr-reload');b.node('gr-water-enabled').checked=true;b.node('gr-water-minutes').value='45';await b.fire('gr-form','input');await b.fire('gr-form','submit');
  assert.throws(()=>C.parse('{broken'));
  assert.throws(()=>C.parse(JSON.stringify({...C.fresh(),history:[{kind:'x',at:now}]})));
- for(const minutes of [0,4,181,5.2,NaN,Infinity]){const s=C.fresh();s.channels.water.minutes=minutes;assert.throws(()=>C.validateSettings(s));}
+ for(const minutes of [0,4,481,5.2,NaN,Infinity]){const s=C.fresh();s.channels.water.minutes=minutes;assert.throws(()=>C.validateSettings(s));}
  let s=C.fresh();s.window={enabled:true,start:'22:00',end:'07:00'};
  assert(C.inWindow(s,Date.parse('2026-10-22T23:00:00+08:00')));assert(C.inWindow(s,Date.parse('2026-10-23T06:59:00+08:00')));assert(!C.inWindow(s,Date.parse('2026-10-23T07:00:00+08:00')));
  s.window.start='24:00';assert.throws(()=>C.validateSettings(s));s.window.start=s.window.end;assert.throws(()=>C.validateSettings(s));
@@ -101,8 +97,8 @@ function browser({withLocks=true,native}={}){
  await Promise.all([A.tick(),refreshed.A.tick()]);assert.equal(sent.length,2,'one OS notice per channel across tabs');assert(sent.every(n=>n.options.silent));
  await Promise.all([A.tick(),refreshed.A.tick()]);assert.equal(sent.length,2,'no repeat notifications for pending reminders');
  // User logout synchronously marks a stop, invalidates queues and scrubs private UI.
- const beforeLogout=now;A.signedOut();store.delete('studyflow.token');assert.equal(A.owner,'');assert(b.node('gr-nudge').hidden);assert.equal(b.node('gr-history-list').innerHTML,'<li class="gr-empty">今天还没有记录。不用追求次数，照顾好自己就好。</li>');assert(sent.every(n=>n.closed));
- now+=24*60*M;store.set('studyflow.token',jwt('alice'));A.sync();assert(!A.data.running);assert.equal(A.data.channels.water.remaining,Math.max(0,waterDue-beforeLogout));
+ const leftBeforeLogout=C.remaining(A.data,'water',now);A.signedOut();store.delete('studyflow.token');assert.equal(A.owner,'');assert(b.node('gr-nudge').hidden);assert.equal(b.node('gr-history-list').innerHTML,'<li class="gr-empty">今天还没有记录。不用追求次数，照顾好自己就好。</li>');assert(sent.every(n=>n.closed));
+ now+=24*60*M;store.set('studyflow.token',jwt('alice'));A.sync();assert(!A.data.running);assert.equal(A.data.channels.water.remaining,leftBeforeLogout);
  await A.act('start');assert(!store.has(key('alice')+'.stopped'));assert(A.data.running);
  // Another account never inherits the first account's settings or history.
  store.set('studyflow.token',jwt('bob'));A.sync();assert.equal(A.owner,'bob');assert(!A.data.running);assert.equal(A.data.channels.water.minutes,45);assert.equal(A.data.history.length,0);
@@ -121,42 +117,60 @@ function browser({withLocks=true,native}={}){
  auto=C.tick(auto,until+45*M);
  assert.equal(auto.channels.water.cycle,oldCycle+1,'a reminder should repeat without confirmation');
  assert.equal(auto.history.length,0,'automatic repeats must not count as completions');
- assert.equal(C.change(auto,{type:'resume-use'},now).channels.water.dueAt,now+45*M);
- const legacy=C.fresh();delete legacy.smart;assert.equal(C.parse(JSON.stringify(legacy)).smart,false);
+ const legacy=C.fresh();legacy.smart=true;delete legacy.window.weekdays;
+ const migrated=C.parse(JSON.stringify(legacy));
+ assert(!('smart' in migrated));assert.equal(migrated.window.weekdays,false);
+ const workday=C.fresh({workday:true});
+ const local=time=>Date.parse(time+'+08:00');
+ assert(C.inWindow(workday,local('2026-12-04T17:29:00')));
+ assert(!C.inWindow(workday,local('2026-12-04T12:30:00')));
+ assert.equal(C.nextAt(workday.window,local('2026-12-04T11:30:00'),60*M),local('2026-12-04T14:00:00'));
+ assert.equal(C.nextAt(workday.window,local('2026-12-07T09:00:00'),480*M),local('2026-12-08T10:00:00'));
+ const overlap=JSON.parse(JSON.stringify(workday));overlap.window.extra[0].start='11:00';
+ assert.throws(()=>C.validateSettings(overlap),/重叠/);
+ assert(!C.inWindow(workday,local('2026-12-05T10:00:00')));
+ workday.window.start='22:00';workday.window.end='07:00';
+ assert(C.inWindow(workday,local('2026-12-05T01:00:00')),'overnight Friday includes early Saturday');
+ assert(!C.inWindow(workday,local('2026-12-07T01:00:00')),'early Monday is outside the weekday night shift');
 
  store.set('studyflow.token',jwt('native-test'));
- const configs=[], adjustments=[], nativeStatus={permitted:true,usageSupported:true,usageAllowed:false,waterDue:0,moveDue:0};
- let testsSent=0,stops=0,nativeOpen=false,opened;
+ const configs=[], adjustments=[], nativeStatus={permitted:false,exact:false,waterDue:0,moveDue:0};
+ let testsSent=0,stops=0,phoneRequests=0,nativeOpen=false,opened;
  const phone=browser({native:{
    async configure(config){configs.push(config);return {...nativeStatus,waterDue:config.enabled?now+config.water*M:0};},
    async status(){return nativeStatus;},
    async stop(){stops++;return nativeStatus;},
    async adjust(value){adjustments.push(value);return nativeStatus;},
-   async test(){testsSent++;},
+   async requestNotifications(){phoneRequests++;nativeStatus.permitted=true;return nativeStatus;},
+   async test(){testsSent++;return {seconds:15};},
    async takeOpen(){const open=nativeOpen;nativeOpen=false;return {open};},
    async addListener(event,callback){assert.equal(event,'opened');opened=callback;}
  }});
  await settle();
  assert.equal(configs.at(-1).enabled,false);
- await phone.fire('gr-notifications');
+ assert.equal(phone.node('gr-schedule-summary').textContent,'工作日 · 2 个时段');
+ assert(phone.node('gr-water-card').hidden);
  await phone.fire('gr-toggle');
- assert.equal(configs.at(-1).enabled,true);
+ assert.equal(phoneRequests,1,'the single enable control requests the OS permission');
+ assert(phone.node('gr-notifications').hidden);
+ assert.deepEqual(JSON.parse(JSON.stringify(configs.at(-1))),{enabled:true,weekdays:true,periods:'540-720,810-1050',water:0,move:60});
  phone.node('gr-window-enabled').checked=true;
  phone.node('gr-window-start').value='22:00';phone.node('gr-window-end').value='07:00';
- phone.node('gr-smart').checked=true;
+ phone.node('gr-water-enabled').checked=true;phone.node('gr-water-minutes').value='240';
+ phone.node('gr-repeat').value='daily';
  await phone.fire('gr-form','input');
- assert(!phone.node('gr-usage-settings').hidden);
+ assert(!phone.node('gr-exact-settings').hidden);
  await phone.fire('gr-form','submit');
- assert.deepEqual(JSON.parse(JSON.stringify(configs.at(-1))),{enabled:true,smart:true,start:1320,end:420,water:45,move:60});
- nativeStatus.usageAllowed=true;
+ assert.deepEqual(JSON.parse(JSON.stringify(configs.at(-1))),{enabled:true,weekdays:false,periods:'1320-420,810-1050',water:240,move:60});
+ nativeStatus.exact=true;
  for(const callback of phone.winEvents['daynest:mobile-resume']) callback();
  await settle();
- assert(phone.node('gr-usage-settings').hidden);
+ assert(phone.node('gr-exact-settings').hidden);
  await phone.fire('gr-water-done');
  assert.equal(adjustments.at(-1).kind,'water');
  await phone.fire('gr-test');
  assert.equal(testsSent,1);
- assert.match(phone.node('gr-notification-test-status').textContent,/测试通知已发送/);
+ assert.match(phone.node('gr-notification-test-status').textContent,/请现在锁屏，约 15 秒/);
  nativeOpen=true;await opened();
  assert(phone.node('gr-dialog').open,'notification tap should open the light reminder sheet');
  phone.A.signedOut();await settle();assert.equal(stops,1);

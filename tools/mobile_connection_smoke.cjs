@@ -74,7 +74,7 @@ function harness(saved, existingToken = '', defaultServer = '', primaryMarker) {
   };
 }
 (async () => {
-  const cloudOrigin = 'https://111.230.184.144';
+  const cloudOrigin = require('../mobile/app-config.json').defaultServer;
   const cloud = harness(undefined, 'unassigned-token', cloudOrigin); await cloud.init();
   assert.equal(cloud.scripts.length, 2); assert(!cloud.nodes.get('mobile-connection').open);
   assert.equal(cloud.nodes.get('auth-view').dataset.phase, 'ready');

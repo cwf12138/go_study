@@ -1,10 +1,10 @@
 # Linux 服务器部署
 
-首次部署：2026-11-09；HTTPS 与手机接入更新：2026-11-10。当前访问地址：<https://111.230.184.144/>。
+当前正式地址为阿里云 <https://47.115.132.47/>，Android 0.12.16 默认连接此地址。服务器使用 Ubuntu 24.04 x86_64、Nginx 和 systemd。公网 80 用于证书验证和 HTTPS 跳转，443 用于网页及手机客户端，Go 和本地阅读翻译服务仅监听回环地址。
 
-当前版本为 `daynest-20261110T155308Z-9ca41a4`，于北京时间 2026-11-10 23:55 部署。从本机项目构建 Linux amd64 静态程序，使用 systemd 运行，无需服务器安装 Go、Node 或 Docker。来源为 `9ca41a4` 及本轮部署脚本修改，构建元数据如实标记工作区有修改。
+从项目构建 Linux amd64 静态程序，使用 systemd 运行。当前服务版本由 `/api/v1/mobile-info` 提供。
 
-最新运维复核：北京时间 **2026-11-11 00:53**，公网 22、80、443 均可连接，HTTP 返回 308 跳转到 HTTPS；Certbot 指定 `daynest-ip` 的续期演练全部通过。下文保留此前超时及演练失败的排查历史，不再代表当前状态。演练未替换正式证书，后续仍由已配置定时器执行正常续期。
+2026-12-06 从腾讯云切换至阿里云。迁移校验通过的最终备份保存在阿里云 `/var/backups/daynest/from-tencent-20261206/`，原账号的密码哈希、业务资料及服务配置已迁移。已验证原账号可读取数据、本地翻译可用，证书续期演练通过。旧 Go 服务已停止，旧网页入口在腾讯云实例仍可访问时跳转到新地址。下文保留旧实例的部署和验收记录。
 
 ## 服务与文件位置
 
@@ -41,7 +41,7 @@ curl --fail http://127.0.0.1:8080/healthz
 curl --fail http://127.0.0.1:8080/readyz
 sudo nginx -t
 sudo systemctl status nginx daynest-certbot-renew.timer --no-pager
-curl --fail https://111.230.184.144/readyz
+curl --fail https://47.115.132.47/readyz
 ```
 
 修改配置后执行 `sudo systemctl restart daynest`。数据每 15 秒保存一次，正常停止服务时再保存一次。滚动 `.bak` 与主数据在同一台服务器上，应另外保管完整备份。
@@ -93,14 +93,15 @@ Copy-Item internal/httpapi/assets "$payload/assets" -Recurse
 Copy-Item scripts/deploy-linux.sh "$payload/deploy-linux.sh"
 tar -czf ".local/deploy/$release.tar.gz" -C $payload .
 if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
-scp ".local/deploy/$release.tar.gz" ubuntu@111.230.184.144:/home/ubuntu/daynest-deploy/
+ssh root@47.115.132.47 'install -d -m 0700 /root/daynest-deploy'
+scp ".local/deploy/$release.tar.gz" root@47.115.132.47:/root/daynest-deploy/
 ```
 
 在服务器上解压到新的私有目录，用该版本号调用安装脚本：
 
 ```bash
 release=替换成实际版本号
-cd /home/ubuntu/daynest-deploy
+cd /root/daynest-deploy
 mkdir -m 0700 "$release"
 tar -xzf "$release.tar.gz" -C "$release"
 sudo bash "$release/deploy-linux.sh" "$PWD/$release" "$release"
@@ -118,12 +119,14 @@ sudo bash "$release/deploy-linux.sh" "$PWD/$release" "$release"
 
 HTTPS 安装脚本为 [setup-server-https.sh](../scripts/setup-server-https.sh)，前提是已安装 Nginx 和支持 IP 证书的 Certbot。它会备份原配置与数据，调整 Go 监听地址，并配置证书、反向代理和续期定时器。已运行的服务器无需重复执行首次安装流程。
 
-证书采用 HTTP-01 验证，公网 TCP 80 必须持续可达，443 用于 App，22 用于 SSH 运维。仅修改防火墙模板不代表实例规则已经生效。2026-11-10 最后一次外部检测：443 可连接，22、80 超时；因此 SSH 运维和续期连通性尚未完成验收。此前 80 可达时续期演练已通过，不能替代当前网络检查。当前证书到期时间为 **2026-11-16 16:20（北京时间）**，应在到期前恢复 80 连通并重新演练：
+证书采用 HTTP-01 验证，公网 TCP 80 必须持续可达，443 用于 App，22 用于 SSH 运维。续期演练与日志检查命令如下：
 
 ```bash
 sudo /opt/daynest-certbot/bin/certbot renew --dry-run
 sudo journalctl -u daynest-certbot-renew.service -n 100 --no-pager
 ```
+
+### 腾讯云旧实例排查历史
 
 脚本最终配置会将普通 HTTP 请求跳转到 HTTPS，并保留 ACME 验证路径。服务器最后一次跳转配置变更期间 SSH 连接中断，公网 80 当前超时，实际跳转尚待复核；HTTPS 入口已独立验证正常。
 

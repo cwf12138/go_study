@@ -89,7 +89,6 @@ export function installMobileUX() {
       'daily-checkins': ['新建打卡任务', '新建', 'dci-create'],
       vocabulary: ['选择或安装词书', '词书', 'vocab-open-catalog'],
       english: ['打开我的阅读', '我的阅读', 'english-library-toggle'],
-      timeline: ['查看本月足迹', '本月', 'trail-today'],
     };
     const dashboard = byID('panel-dashboard');
     const dashboardGrid = dashboard?.querySelector('.today-grid');

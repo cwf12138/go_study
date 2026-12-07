@@ -1,8 +1,8 @@
 (() => {
   'use strict';
   const $ = selector => document.querySelector(selector);
-  const shelf = $('#trail-checkins-dialog');
-  const list = $('#trail-places-list'), listStatus = $('#trail-places-status');
+  const shelf = $('#trail-checkins-pane'), panel = $('#panel-timeline');
+  const list = $('#trail-places-list'), listStatus = $('#trail-places-status'), filter = shelf.querySelector('.trail-place-filter');
   const search = $('#trail-place-search'), sort = $('#trail-place-sort'), retry = $('#trail-places-retry');
   const auth = () => localStorage.getItem('studyflow.token');
   const offset = () => -new Date().getTimezoneOffset();
@@ -11,8 +11,9 @@
     return `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`;
   };
   const escape = value => String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+  const visitID = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
   const deleting = new Set();
-  let rows = [], groups = new Map(), request, focusedVisit;
+  let rows = [], groups = new Map(), request, focusedVisit, loadedToken;
 
   function renderPlaces() {
     const open = new Set([...list.querySelectorAll('details[open]')].map(node=>node.dataset.place));
@@ -26,8 +27,7 @@
       group.visits.push(visit);
       if (visit.id===focusedVisit) open.add(key);
     }
-    $('#trail-place-total').textContent = groups.size;
-    $('#trail-visit-total').textContent = rows.length;
+    filter.hidden = !groups.size;
     const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const visible = [...groups.values()].filter(group=>{
       const text = group.visits.map(visit=>[visit.title,visit.city,visit.notes].join(' ')).join(' ').toLowerCase();
@@ -35,7 +35,7 @@
     });
     if (sort.value==='visits') visible.sort((a,b)=>b.visits.length-a.visits.length);
     list.innerHTML = visible.length ? visible.map(group=>renderPlace(group,open.has(group.key))).join('') :
-      `<p class="trail-places-empty">${groups.size?'没有找到匹配的地点。':'还没有到访。去过的公园、景点和街区都可以记在这里。'}</p>`;
+      `<p class="trail-places-empty">${groups.size?'没有找到匹配的地点。':'还没有打卡记录。'}</p>`;
     if (focusedVisit) {
       list.querySelector(`[data-visit-id="${CSS.escape(focusedVisit)}"]`)?.scrollIntoView({block:'nearest'});
       focusedVisit = null;
@@ -46,7 +46,7 @@
     const {latest,location,visits,key} = group;
     const href = mapURL(latest.title,latest.city,location);
     return `<details class="trail-place-card" data-place="${escape(key)}"${open?' open':''}>
-      <summary><span><strong>${escape(latest.title)}</strong><small>${escape([latest.city,'最近到访 '+latest.date].filter(Boolean).join(' · '))}</small></span><span class="trail-place-count">${visits.length} 次</span></summary>
+      <summary><span><strong>${escape(latest.title)}</strong><small>${escape([latest.city,latest.date].filter(Boolean).join(' · '))}</small></span><span class="trail-place-count">${visits.length} 次</span></summary>
       <div class="trail-place-actions"><a href="${escape(href)}" target="_blank" rel="noopener noreferrer" data-place-map>在高德查看 ↗</a><button class="quiet" type="button" data-place-revisit>再记一次</button></div>
       <ul>${visits.map(visit=>`<li data-visit-id="${escape(visit.id)}"><div><time datetime="${escape(visit.date)}">${escape(visit.date)}</time>${visit.notes?`<p>${escape(visit.notes)}</p>`:''}</div><div class="trail-visit-actions"><button type="button" data-visit-edit>编辑</button><button type="button" data-visit-delete>删除</button></div></li>`).join('')}</ul>
     </details>`;
@@ -54,7 +54,7 @@
 
   async function loadPlaces(visitID) {
     const token = auth();
-    if (!token) return;
+    if (!token || shelf.hidden) return;
     const job = request = {};
     focusedVisit = visitID;
     listStatus.textContent = '正在读取到访记录…';
@@ -62,40 +62,40 @@
     if (!rows.length) list.replaceChildren();
     try {
       const result = await writeCheckin('/api/v1/timeline/checkins','GET',token);
-      if (request!==job || token!==auth() || !shelf.open) return;
+      if (request!==job || token!==auth() || shelf.hidden) return;
       rows = result;
+      loadedToken = token;
       listStatus.textContent = '';
       renderPlaces();
     } catch(error) {
-      if (request!==job || token!==auth() || !shelf.open) return;
+      if (request!==job || token!==auth() || shelf.hidden) return;
       listStatus.textContent = error.name==='AbortError'?'读取超时，可重试。':error.message;
       retry.hidden = false;
     }
   }
 
-  function openPlaces(visitID) {
-    if (!auth()) return;
-    if (!shelf.open) {
-      search.value = '';
-      shelf.showModal();
-    }
-    loadPlaces(visitID);
+  function loadVisible() {
+    if (!shelf.hidden && panel.classList.contains('active') && auth()!==loadedToken) loadPlaces();
   }
-
-  $('#trail-open-checkins').addEventListener('click',()=>openPlaces());
-  $('#trail-checkins-close').addEventListener('click',()=>shelf.close());
+  new MutationObserver(loadVisible).observe(panel,{attributes:true,attributeFilter:['class']});
+  document.addEventListener('daynest:account-ready',loadVisible);
+  document.addEventListener('daynest:footprint-tab',loadVisible);
+  loadVisible();
   $('#trail-list').addEventListener('click',event=>{
     const source = event.target.closest('[data-trail-visit]');
-    if (source) openPlaces(source.dataset.trailVisit);
+    if (!source) return;
+    search.value='';
+    if (shelf.hidden) $('#trail-open-checkins')?.click();
+    loadPlaces(source.dataset.trailVisit);
   });
   retry.addEventListener('click',()=>loadPlaces());
   search.addEventListener('input',renderPlaces);
   sort.addEventListener('change',renderPlaces);
   document.addEventListener('daynest:account-leaving',()=>{
-    request = null; rows = []; groups.clear(); list.replaceChildren();
-    $('#trail-place-total').textContent = $('#trail-visit-total').textContent = '—';
+    loadedToken = request = null; rows = []; groups.clear(); list.replaceChildren();
+    listStatus.textContent=''; retry.hidden=true;
+    search.value=''; sort.value='recent'; filter.open=false; filter.hidden=true;
     if (dialog.open) dialog.close();
-    if (shelf.open) shelf.close();
     draft = null;
   });
 
@@ -176,7 +176,7 @@
 
   function startCheckin(entry,editing=false){
 
-    const id=(editing?entry.id:null)||Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
+    const id=editing?entry.id:visitID();
     draft={id,token:auth(),editing,busy:false};
     form.reset();
     $('#trail-checkin-title').textContent=editing?'编辑到访':'记录到访';
@@ -204,7 +204,26 @@
     } finally {clearTimeout(timer)}
   }
 
-  $('#trail-add-checkin').addEventListener('click',()=>{if(auth())startCheckin()});
+  document.addEventListener('daynest:footprint-action',event=>{
+    if(event.detail.kind!=='checkin'||!auth()||dialog.open)return;
+    if(event.detail.action==='manual'){startCheckin();return;}
+    const token=auth(), id=visitID();
+    if (!token) return;
+    window.DaynestQuickVisit.open({
+      manual:()=>{if(token===auth())startCheckin()},
+      async save(title, position) {
+        if(token!==auth())throw Error('登录状态已变化，请重新打卡。');
+        const {lat,lng,coordinate}=position;
+        const saved=await writeCheckin('/api/v1/explore/checkin','POST',token,{
+          id,title,place:Array.from(position.city||'').slice(0,60).join(''),date:today(),body:'',offset:offset(),location:{lat,lng,coordinate}
+        });
+        if(token!==auth()) return;
+        search.value='';loadPlaces(saved.id);
+        document.dispatchEvent(new Event('daynest:checkins-changed'));
+        window.DaynestUI?.notify('当前位置已打卡。');
+      }
+    });
+  });
   [placeName,city].forEach(field=>field.addEventListener('input',syncSearchLink));
   $('#trail-checkin-close').addEventListener('click',()=>{if(!draft?.busy)dialog.close()});
   dialog.addEventListener('cancel',event=>{if(draft?.busy)event.preventDefault()});

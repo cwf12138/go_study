@@ -9,6 +9,8 @@ data/
 .env
 /key
 /secret
+/secret.txt
+/secret_ali.txt
 .local/
 
 # Editors / operating systems

@@ -7,7 +7,7 @@
   };
   function server(raw) {
     const text = String(raw || '').trim();
-    if (!/^https?:\/\//i.test(text) || text.length > 500 || /[\\\u0000-\u0020]/.test(text)) throw Error('请填写完整服务地址，如 https://111.230.184.144');
+    if (!/^https?:\/\//i.test(text) || text.length > 500 || /[\\\u0000-\u0020]/.test(text)) throw Error('请填写完整服务地址，如 https://47.115.132.47');
     const u = new URL(text);
     if (u.username || u.password || u.search || u.hash || u.pathname !== '/') throw Error('服务器地址只能包含协议、主机与端口，不能含账号、路径或参数。');
     if (['localhost','127.0.0.1','[::1]','0.0.0.0'].includes(u.hostname)) throw Error('手机上的 localhost 指手机自己，请填写服务器地址。模拟器连接电脑可用 10.0.2.2。');

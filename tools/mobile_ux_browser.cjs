@@ -31,6 +31,9 @@ async function setCalendarView(view) {
   assert(ready, 'isolated API starts');
   const fixturePassword = crypto.randomBytes(24).toString('hex');
   const account = (await (await fetch(origin + '/api/v1/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Mobile UX', email: 'mobile-ux@example.test', password: fixturePassword }) })).json()).data;
+  const mallBridge = require('../mobile/node_modules/esbuild').buildSync({bundle:true,write:false,stdin:{
+    resolveDir:path.join(root,'mobile/src'),contents:"import {installMobileMalls} from './mobile-malls.js'; installMobileMalls(window.DaynestCheckinMap);"
+  }}).outputFiles[0].text;
   const bridge = fs.readFileSync(path.join(root, 'mobile/src/core.js'), 'utf8') + '\n' + fs.readFileSync(path.join(root, 'mobile/src/mobile-client.js'), 'utf8').replace('export function boot', 'function boot') + '\n' + fs.readFileSync(path.join(root, 'mobile/src/mobile-ux.js'), 'utf8').replace('export function installMobileUX', 'function installMobileUX') + '\n' +
     fs.readFileSync(path.join(root, 'mobile/src/mobile-today.js'), 'utf8').replaceAll('export function ', 'function ') + '\n' +
     fs.readFileSync(path.join(root, 'mobile/src/mobile-reminders.js'), 'utf8').replaceAll('export function ', 'function ') + '\n' +
@@ -40,6 +43,7 @@ async function setCalendarView(view) {
     window.__browserOpens = [];
     window.__checkinMaps = [];
     window.DaynestCheckinMap = {
+      locate: async () => ({lat:30.58,lng:114.40,coordinate:'gcj02',name:'定位测试地点',city:'武汉',address:'测试地址'}),
       pick: async () => ({lng:114.38,lat:30.57}),
       openPlace: async (point,name) => window.__checkinMaps.push({point,name}),
       openLink: async url => window.__checkinMaps.push({url}),
@@ -55,7 +59,7 @@ async function setCalendarView(view) {
         reminders = {...reminders,quietEnabled:hours.enabled,quietStart:hours.start,quietEnd:hours.end};
         return {...reminders};
       }
-    });`;
+    });\n${mallBridge}`;
   server = http.createServer((request, response) => {
     const url = new URL(request.url, 'http://localhost');
     if (url.pathname === '/mobile-bridge.js') { response.writeHead(200, { 'Content-Type': 'text/javascript' }); response.end(bridge); return; }
@@ -149,7 +153,7 @@ async function setCalendarView(view) {
       const action = await page.locator('#mobile-page-action').boundingBox();
       const leadingControl = await page.locator(view === 'dashboard' ? '#content-search-trigger' : '#page-title').boundingBox();
       if (view === "moods") assert(await page.locator("#mood-month-open").isVisible());
-      if (['calendar', 'moods', 'literature', 'destinations'].includes(view)) assert.equal(action, null);
+      if (['calendar', 'moods', 'literature', 'destinations', 'timeline'].includes(view)) assert.equal(action, null);
       else assert(action && leadingControl && leadingControl.x + leadingControl.width <= action.x + 1, `${view} primary action should be reachable beside its leading control`);
       pass('layout_' + view + '_' + width);
     }
@@ -179,10 +183,20 @@ async function setCalendarView(view) {
   await page.locator('#gr-window-enabled').check();
   await page.locator('#gr-window-start').fill('22:00');
   await page.locator('#gr-window-end').fill('07:00');
-  await page.locator('[data-gr-preset="water:30"]').click();
+  await page.locator('#gr-water-minutes').fill('180');
   await page.locator('#gr-save').click();
   await page.waitForFunction(()=>document.getElementById('gr-schedule-summary').textContent==='22:00–07:00');
-  assert.equal(await page.locator('#gr-water-interval').textContent(),'每 30 分钟');
+  assert.equal(await page.locator('#gr-water-interval').textContent(),'每 180 分钟');
+  await page.locator('#gr-work-preset').click();
+  await page.locator('#gr-add-period').click();
+  await page.locator('[data-gr-period="1"][data-gr-limit="start"]').fill('19:30');
+  await page.locator('[data-gr-period="1"][data-gr-limit="end"]').fill('21:30');
+  await page.locator('#gr-save').click();
+  await page.waitForFunction(()=>document.getElementById('gr-schedule-summary').textContent.includes('3 个时段'));
+  await page.locator('[data-gr-remove-period="1"]').click();
+  await page.locator('#gr-water-enabled').uncheck();
+  await page.locator('#gr-save').click();
+  await page.locator('#gr-water-card').waitFor({state:'hidden'});
   assert(await page.locator('#gr-dialog').evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth+1));
   await page.locator('#gr-close').click();
   await page.locator('#gr-dialog[open]').waitFor({state:'detached'});
@@ -865,17 +879,17 @@ async function setCalendarView(view) {
   await page.click('#mobile-functions-close');
   pass('retired_keepsakes_link_redirects_to_life_timeline');
   assert(!(await page.locator('#trail-history').evaluate(node=>node.open)));
-  await page.click('#mobile-page-action');
-  assert(await page.locator('#trail-history').evaluate(node=>node.open));
-  await page.click('#trail-history > summary');
-  await page.click('#trail-open-checkins');
-  await contained(page.locator('#trail-checkins-dialog'),'check-in places');
+  assert(await page.locator('#trail-checkins-pane').isVisible());
+  assert(!(await page.locator('#trail-place-search').isVisible()));
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  await contained(page.locator('#trail-quick-checkin'),'main footprint action');
   await page.click('#trail-add-checkin');
   await contained(page.locator('#trail-checkin-dialog'),'check-in form');
   await page.fill('#trail-checkin-name','东湖绿道');
   await page.fill('#trail-checkin-city','武汉');
   await page.fill('#trail-checkin-date','2026-01-02');
   await page.fill('#trail-checkin-notes','沿湖骑车');
+  await page.click('#trail-checkin-pin > summary');
   await page.click('#trail-checkin-search');
   const searchURL=new URL((await page.evaluate(()=>window.__checkinMaps.at(-1))).url);
   assert.equal(searchURL.origin+searchURL.pathname,'https://uri.amap.com/search');
@@ -900,12 +914,12 @@ async function setCalendarView(view) {
   await page.click('#trail-checkin-save');
   await place.getByText('沿湖看日落').waitFor();
   assert.equal(await page.locator('.trail-place-card').count(),1);
-  assert.equal(await page.locator('#trail-place-total').textContent(),'1');
-  assert.equal(await page.locator('#trail-visit-total').textContent(),'2');
+  assert.equal(await place.locator('li').count(),2);
+  await page.click('#trail-checkins-pane .trail-place-filter > summary');
   await page.fill('#trail-place-search','没有匹配');
   assert.equal(await page.locator('.trail-place-card').count(),0);
   await page.fill('#trail-place-search','武汉');
-  await place.locator('summary').click();
+  if (!await place.evaluate(node=>node.open)) await place.locator('summary').click();
   const visit=place.locator('li').filter({hasText:'2026-02-03'});
   await visit.getByRole('button',{name:'编辑'}).click();
   await page.fill('#trail-checkin-notes','沿湖散步');
@@ -916,17 +930,54 @@ async function setCalendarView(view) {
   await page.evaluate(()=>{const confirm=window.confirm;window.confirm=()=>{window.confirm=confirm;return true;}});
   await visit.getByRole('button',{name:'删除'}).click();
   await visit.waitFor({state:'detached'});
-  assert.equal(await page.locator('#trail-visit-total').textContent(),'1');
+  assert.equal(await place.locator('li').count(),1);
+  await page.click('#trail-quick-checkin');
+  const quickVisit=page.locator('#quick-visit-dialog');
+  await quickVisit.locator('[data-quick-name]').waitFor();
+  assert.equal(await quickVisit.locator('input[name=place]').inputValue(),'定位测试地点');
+  await quickVisit.locator('button[type=submit]').click();
+  const located=page.locator('.trail-place-card').filter({hasText:'定位测试地点'});
+  await located.waitFor();
+  assert.match(await located.locator('[data-place-map]').getAttribute('href'),/position=114.4%2C30.58/);
+  await located.locator('[data-visit-edit]').click();
+  await page.fill('#trail-checkin-notes','打卡后补记');
+  await page.click('#trail-checkin-save');
+  await located.getByText('打卡后补记').waitFor();
+  pass('timeline_current_location_checkin_and_later_notes');
   await page.screenshot({path:path.join(out,'timeline-checkin-places.png')});
-  await page.click('#trail-checkins-close');
   await page.click('#trail-history > summary');
   await page.fill('#trail-month','2026-01');
   await page.selectOption('#trail-kind','checkin');
   await page.click('#trail-filter button[type="submit"]');
   await page.getByRole('button',{name:'查看到访'}).click();
   await place.getByText('沿湖骑车').waitFor();
-  await page.click('#trail-checkins-close');
+  await page.click('#trail-history > summary');
   pass('timeline_checkin_groups_revisits_across_months_and_amap_marker');
+  await page.locator('#mall-open').click();
+  await page.locator('#trail-mall-slot').waitFor();
+  assert(!(await page.locator('#trail-checkins-pane').isVisible()));
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  await page.locator('#trail-mall-slot .mall-empty').waitFor();
+  await page.locator('#trail-quick-checkin').click();
+  await quickVisit.locator('details > summary').click();
+  await quickVisit.locator('input[name=place]').fill('');
+  await quickVisit.locator('button[type=submit]').click();
+  const mall=page.locator('.mall-list-item').filter({hasText:'待命名商场'});
+  await mall.waitFor();
+  assert.match(await mall.locator('a').getAttribute('href'),/position=114.4%2C30.58/);
+  await mall.locator('[data-edit-visit]').click();
+  await page.locator('#mall-dialog input[name=mallName]').fill('测试购物中心');
+  await page.locator('#mall-dialog textarea[name=notes]').fill('商场打卡后补记');
+  await page.locator('[data-mall-save]').click();
+  const editedMall=page.locator('.mall-list-item').filter({hasText:'测试购物中心'});
+  await editedMall.waitFor();
+  if (!await editedMall.evaluate(node=>node.open)) await editedMall.locator('summary').click();
+  await editedMall.getByText('商场打卡后补记').waitFor();
+  await page.locator('#mall-dialog').waitFor({state:'hidden'});
+  await page.screenshot({path:path.join(out,'timeline-mall-inline.png')});
+  await page.locator('#mall-open').press('ArrowLeft');
+  assert(await page.locator('#trail-checkins-pane').isVisible());
+  pass('mall_current_location_checkin_and_later_notes');
   await page.evaluate(() => { location.hash = 'care'; });
   await page.waitForFunction(() => location.hash === '#dashboard' && document.body.dataset.mobileView === 'dashboard');
   assert.equal(await page.locator('#panel-care,[data-view=care],#calendar-source option[value=care]').count(),0);
