@@ -8,7 +8,8 @@
     <link rel="stylesheet" href="/static/styles.css?v=20260901-6&search=20261130&focus=20261130">
     <link rel="stylesheet" href="/static/mood-journal.css?v=20260924-mood-unified&mood=20261127&stickers=4">
 <!-- web-only -->    <link rel="stylesheet" href="/static/focus-studio.css?v=20261130-timer"><!-- /web-only -->
-    <link rel="stylesheet" href="/static/timeline.css?v=20261208-places">
+    <link rel="stylesheet" href="/static/timeline.css?v=20261209-journal">
+    <script src="/static/daynest-icons.js?v=2"></script>
     <link rel="stylesheet" href="/static/daily-checkins.css?v=20261206">
     <link rel="stylesheet" href="/static/sync-status.css?v=20260909-1">
     <link rel="stylesheet" href="/static/weather.css?v=20260909-1">
@@ -39,7 +40,7 @@
 <!-- web-only -->    <link rel="stylesheet" href="/static/meals.css?v=20261011-1&retired=20261126"><!-- /web-only -->
 <!-- web-only -->    <link rel="stylesheet" href="/static/meal-choice.css?v=20261121-1"><!-- /web-only -->
     <link rel="stylesheet" href="/static/content-search.css?v=20261020-1&retired=20261206&search=20261130&home=1">
-    <link rel="stylesheet" href="/static/gentle-reminders.css?v=20261206-periods">
+    <link rel="stylesheet" href="/static/gentle-reminders.css?v=20261209-atlas">
     <link rel="stylesheet" href="/static/important-days.css?v=20261022-1">
     <link rel="stylesheet" href="/static/product-polish.css?v=20261026-1">
     <link rel="stylesheet" href="/static/navigation.css?v=20261027-1">
@@ -112,25 +113,25 @@
         <button id="navigation-manage" class="navigation-manage" type="button" aria-haspopup="dialog" aria-controls="navigation-settings">整理导航<span>常用优先 ⌘</span></button>
         <nav class="nav daynest-nav" aria-label="主导航">
           <div class="nav-group" role="group" aria-label="今天"><p class="nav-group-label">今天</p>
-            <button class="nav-link active" type="button" data-view="dashboard"><span aria-hidden="true">◫</span>今天</button>
-            <button class="nav-link" type="button" data-view="calendar" data-search-keywords="今日签"><span aria-hidden="true">▦</span>智能日历</button>
-            <button class="nav-link" type="button" data-view="daily-checkins" data-search-keywords="习惯 任务 连续 月度"><span aria-hidden="true">✓</span>每日打卡</button>
-<!-- web-only -->            <button class="nav-link" type="button" data-view="todo"><span aria-hidden="true">☑</span>待办清单</button><!-- /web-only -->
-<!-- web-only -->            <button class="nav-link" type="button" data-view="toolkit" data-search-keywords="选择 下一件小事"><span aria-hidden="true">⊞</span>随身工具</button><!-- /web-only -->
-<!-- web-only -->            <button class="nav-link" type="button" data-view="meals"><span aria-hidden="true">♨</span>今天吃什么</button><!-- /web-only -->
+            <button class="nav-link active" type="button" data-view="dashboard"><span aria-hidden="true"><span data-dn-icon="house"></span></span>今天</button>
+            <button class="nav-link" type="button" data-view="calendar" data-search-keywords="今日签"><span aria-hidden="true"><span data-dn-icon="calendar-days"></span></span>智能日历</button>
+            <button class="nav-link" type="button" data-view="daily-checkins" data-search-keywords="习惯 任务 连续 月度"><span aria-hidden="true"><span data-dn-icon="clipboard-check"></span></span>每日打卡</button>
+<!-- web-only -->            <button class="nav-link" type="button" data-view="todo"><span aria-hidden="true"><span data-dn-icon="clipboard-check"></span></span>待办清单</button><!-- /web-only -->
+<!-- web-only -->            <button class="nav-link" type="button" data-view="toolkit" data-search-keywords="选择 下一件小事"><span aria-hidden="true"><span data-dn-icon="layout-grid"></span></span>随身工具</button><!-- /web-only -->
+<!-- web-only -->            <button class="nav-link" type="button" data-view="meals"><span aria-hidden="true"><span data-dn-icon="compass"></span></span>今天吃什么</button><!-- /web-only -->
             <!-- android-only
-            <button class="nav-link" type="button" data-view="destinations" data-search-keywords="周末 旅行 景点 出游"><span aria-hidden="true">⌖</span>目的地推荐</button>
+            <button class="nav-link" type="button" data-view="destinations" data-search-keywords="周末 旅行 景点 出游"><span aria-hidden="true"><span data-dn-icon="compass"></span></span>目的地推荐</button>
             /android-only -->
           </div>
           <div class="nav-group" role="group" aria-label="记录"><p class="nav-group-label">记录</p>
-            <button class="nav-link" type="button" data-view="moods"><span aria-hidden="true">☺</span>心情日记</button>
-            <button class="nav-link" type="button" data-view="ledger"><span aria-hidden="true">¥</span>生活账本</button>
-            <button class="nav-link" type="button" data-view="subscriptions"><span aria-hidden="true">↻</span>订阅管家</button>
-            <button class="nav-link" type="button" data-view="timeline"><span aria-hidden="true">↟</span>生活足迹</button>
+            <button class="nav-link" type="button" data-view="moods"><span aria-hidden="true"><span data-dn-icon="smile"></span></span>心情日记</button>
+            <button class="nav-link" type="button" data-view="ledger"><span aria-hidden="true"><span data-dn-icon="wallet"></span></span>生活账本</button>
+            <button class="nav-link" type="button" data-view="subscriptions"><span aria-hidden="true"><span data-dn-icon="repeat"></span></span>订阅管家</button>
+            <button class="nav-link" type="button" data-view="timeline"><span aria-hidden="true"><span data-dn-icon="map-pin"></span></span>生活足迹</button>
           </div>
           <div class="nav-group" role="group" aria-label="成长"><p class="nav-group-label">成长</p>
-<!-- web-only -->            <button class="nav-link" type="button" data-view="focus" data-search-keywords="声音 白噪音"><span aria-hidden="true">◷</span>专注会话</button><!-- /web-only -->
-            <button class="nav-link" type="button" data-view="vocabulary" data-search-keywords="单词 英语 阅读"><span aria-hidden="true">◎</span>学习与阅读</button>
+<!-- web-only -->            <button class="nav-link" type="button" data-view="focus" data-search-keywords="声音 白噪音"><span aria-hidden="true"><span data-dn-icon="timer"></span></span>专注会话</button><!-- /web-only -->
+            <button class="nav-link" type="button" data-view="vocabulary" data-search-keywords="单词 英语 阅读"><span aria-hidden="true"><span data-dn-icon="book-open"></span></span>学习与阅读</button>
           </div>
         </nav>
         <div class="sidebar-footer" data-state="loading"><span class="status-dot" aria-hidden="true"></span><span id="sidebar-connection">连接待检查</span></div>
@@ -143,7 +144,7 @@
             <div id="topbar-glance" class="topbar-glance user-actions" role="group" aria-label="天气、节假日、今日签与轻提醒">
             <button id="holiday-trigger" class="holiday-widget" type="button" aria-haspopup="dialog" aria-controls="holiday-dialog"><span class="holiday-icon" aria-hidden="true">▦</span><span class="holiday-copy"><strong id="holiday-name">下个节假日</strong><small id="holiday-caption">正在查看假期…</small></span><span class="holiday-count"><b id="holiday-days">—</b><small>天</small></span></button>
 
-            <button id="gr-trigger" class="gr-trigger" type="button" aria-haspopup="dialog" aria-controls="gr-dialog" disabled><span class="gr-trigger-icon" aria-hidden="true">◷</span><span class="gr-trigger-copy"><b>轻提醒</b><small id="gr-caption">照顾一下自己</small></span><i id="gr-dot" hidden></i></button>
+            <button id="gr-trigger" class="gr-trigger" type="button" aria-haspopup="dialog" aria-controls="gr-dialog" disabled><span class="gr-trigger-icon" aria-hidden="true"><span data-dn-icon="bell"></span></span><span class="gr-trigger-copy"><b>轻提醒</b><small id="gr-caption">照顾一下自己</small></span><i id="gr-dot" hidden></i></button>
           </div>
           <div class="user-actions"><button id="content-search-trigger" class="content-search-trigger" type="button" aria-label="搜索我的记录" aria-haspopup="dialog" aria-controls="content-search-dialog" title="全局内容搜索 · Ctrl+Shift+F 或 /"><span aria-hidden="true">⌕</span><span>搜索内容</span></button><button id="command-trigger" class="command-trigger" type="button" aria-label="打开快捷命令"><span>⌕</span><kbd>Ctrl K</kbd></button><button id="diagnostics-open" class="icon-button diagnostics-trigger" type="button" aria-label="设置与诊断" title="设置与诊断" aria-haspopup="dialog" aria-controls="dg-dialog"><span aria-hidden="true">⚙</span></button><button id="theme-toggle" class="theme-toggle" type="button" aria-label="切换至夜间模式" title="切换主题"><span aria-hidden="true">☾</span><span id="theme-toggle-label">夜间</span></button><span id="user-name"></span><button id="logout" class="quiet" type="button">退出</button></div>
           <dialog id="holiday-dialog" aria-labelledby="holiday-title"><header><div><p class="eyebrow">A LITTLE BREAK AHEAD</p><h3 id="holiday-title">下个节假日</h3></div><button id="holiday-close" class="quiet" type="button" aria-label="关闭节假日详情">✕</button></header><div class="holiday-detail"><p id="holiday-detail-name">正在查看假期…</p><strong id="holiday-detail-days">—</strong><p id="holiday-detail-dates"></p></div><p id="holiday-current"></p><p id="holiday-status" role="status"></p><div class="holiday-dialog-actions"><a id="holiday-source" target="_blank" rel="noopener noreferrer" hidden>查看官方放假通知 ↗</a><button id="holiday-retry" class="quiet" type="button">刷新</button></div><p class="holiday-note">中国大陆节假日 · 按北京时间自然日计数。已核实安排按放假首日倒计时；未收录安排时仅显示节日日期，不推测放假天数或调休。普通周末不计入。</p></dialog>
@@ -286,26 +287,43 @@
 
           <section id="panel-timeline" class="panel">
             <section class="trail-place-hub" aria-label="去过的地方">
-              <header class="trail-home-header"><button id="trail-quick-checkin" class="primary" type="button">当前位置打卡</button><button id="trail-add-checkin" class="trail-text-action" type="button">补记</button></header>
-              <!-- android-only <div class="trail-place-tabs" role="tablist" aria-label="到访类型"><button id="trail-open-checkins" type="button" role="tab" aria-selected="true" aria-controls="trail-checkins-pane" data-trail-tab="checkin">打卡点</button><button id="mall-open" type="button" role="tab" aria-selected="false" aria-controls="trail-mall-slot" data-trail-tab="mall" tabindex="-1">商场</button></div> /android-only -->
-              <section id="trail-checkins-pane" aria-label="打卡点记录">
-                <details class="trail-place-filter" hidden><summary>筛选记录</summary><div class="trail-places-controls"><input id="trail-place-search" type="search" aria-label="搜索地点、城市或备注" placeholder="搜索地点"><select id="trail-place-sort" aria-label="地点排序"><option value="recent">最近到访</option><option value="visits">到访次数</option></select></div></details>
-                <p id="trail-places-status" role="status"></p><button id="trail-places-retry" class="quiet" type="button" hidden>重新加载</button>
-                <div id="trail-places-list"></div>
-              </section>
-              <!-- android-only <section id="trail-mall-slot" role="tabpanel" aria-labelledby="mall-open" hidden></section> /android-only -->
-            </section>
-            <details id="trail-history" class="trail-history">
-              <summary>日常记录</summary>
-              <div class="trail-history-body">
-                <form id="trail-filter" class="trail-controls"><label>月份<input id="trail-month" type="month" required></label><label>记录类型<select id="trail-kind"><option value="">全部足迹</option><option value="checkin">打卡点</option><option value="task">完成任务</option><!-- web-only --><option value="todo">完成待办</option><option value="focus">专注完成</option><!-- /web-only --><option value="book">读完书籍</option></select></label><button class="primary" type="submit">查看足迹</button><button id="trail-today" class="quiet" type="button">回到本月</button></form>
-                <div class="trail-stats"><article><span>足迹</span><strong id="trail-total">—</strong></article><article><span>有记录的天数</span><strong id="trail-days">—</strong></article><!-- web-only --><article><span>专注分钟</span><strong id="trail-minutes">—</strong></article><!-- /web-only --></div>
-                <p id="trail-status" role="status" aria-live="polite"></p><div id="trail-list" class="trail-list"></div>
-                <nav class="trail-pagination" aria-label="日常记录分页"><button id="trail-prev" class="quiet" type="button" disabled>上一页</button><span id="trail-page">第 1 页</span><button id="trail-next" class="quiet" type="button" disabled>下一页</button></nav>
+              <header class="trail-atlas">
+                <div class="trail-atlas-copy">
+                  <h3 id="trail-atlas-title">我的足迹</h3>
+                  <p id="trail-atlas-counts" hidden><b id="trail-count-places"></b> 个地点 <span aria-hidden="true">·</span> <b id="trail-count-visits"></b> 次到访</p>
+                </div>
+                <span class="trail-atlas-pin" aria-hidden="true"><span data-dn-icon="map-pin"></span></span>
+                <div class="trail-home-header">
+                  <button id="trail-quick-checkin" class="primary" type="button"><span data-dn-icon="locate-fixed"></span>当前位置打卡</button>
+                  <button id="trail-add-checkin" type="button"><span data-dn-icon="plus"></span>补记</button>
+                </div>
+              </header>
+              <div class="trail-records">
+                <div class="trail-place-tabs" role="tablist" aria-label="足迹浏览方式">
+                  <button id="trail-open-history" type="button" role="tab" aria-selected="true" aria-controls="trail-history" data-trail-tab="timeline"><span data-dn-icon="history"></span>时间线</button>
+                  <button id="trail-open-checkins" type="button" role="tab" aria-selected="false" aria-controls="trail-checkins-pane" data-trail-tab="checkin" tabindex="-1"><span data-dn-icon="map-pin"></span>打卡点</button>
+                  <!-- android-only <button id="mall-open" type="button" role="tab" aria-selected="false" aria-controls="trail-mall-slot" data-trail-tab="mall" tabindex="-1"><span data-dn-icon="shopping-bag"></span>商场</button> /android-only -->
+                </div>
+                <section id="trail-history" class="trail-chronology" role="tabpanel" aria-labelledby="trail-open-history">
+                  <form id="trail-filter" class="trail-controls"><input id="trail-month" type="month" aria-label="足迹月份" required><select id="trail-kind" aria-label="记录类型"><option value="">全部记录</option><option value="checkin">打卡点</option><!-- android-only <option value="mall">商场</option> /android-only --><option value="task">完成任务</option><!-- web-only --><option value="todo">完成待办</option><option value="focus">专注完成</option><!-- /web-only --><option value="book">读完书籍</option><option value="memo">历史备忘录</option></select></form>
+                  <p id="trail-status" role="status" aria-live="polite"></p><div id="trail-list" class="trail-list"></div>
+                  <button id="trail-next" class="quiet" type="button" hidden>加载更多</button>
+                </section>
+                <section id="trail-checkins-pane" class="trail-record-pane" role="tabpanel" aria-labelledby="trail-open-checkins" hidden>
+                  <h3 class="trail-record-title">到访记录</h3>
+                  <details class="trail-place-filter" hidden><summary><span data-dn-icon="list-filter"></span>筛选记录</summary><div class="trail-places-controls"><input id="trail-place-search" type="search" aria-label="搜索地点、城市或备注" placeholder="搜索地点"><select id="trail-place-sort" aria-label="地点排序"><option value="recent">最近到访</option><option value="visits">到访次数</option></select></div></details>
+                  <p id="trail-places-status" role="status"></p><button id="trail-places-retry" class="quiet" type="button" hidden>重新加载</button>
+                  <div id="trail-places-list"></div>
+                </section>
+                <!-- android-only <section id="trail-mall-slot" class="trail-record-pane" role="tabpanel" aria-labelledby="mall-open" hidden></section> /android-only -->
               </div>
-            </details>
+            </section>
+            <dialog id="trail-visit-actions" class="mobile-product-sheet" aria-labelledby="trail-visit-actions-title">
+              <header><h2 id="trail-visit-actions-title">到访操作</h2><button class="icon-button" type="button" aria-label="关闭到访操作"><span data-dn-icon="x"></span></button></header>
+              <div class="trail-sheet-actions"><button type="button" data-record-edit><span data-dn-icon="pencil"></span>编辑记录</button><button type="button" data-record-delete><span data-dn-icon="trash-2"></span>删除记录</button></div>
+            </dialog>
             <dialog id="trail-checkin-dialog" aria-labelledby="trail-checkin-title">
-              <header><h3 id="trail-checkin-title">记录到访</h3><button id="trail-checkin-close" class="icon-button" type="button" aria-label="关闭到访表单">×</button></header>
+              <header><h3 id="trail-checkin-title">记录到访</h3><button id="trail-checkin-close" class="icon-button" type="button" aria-label="关闭到访表单"><span data-dn-icon="x"></span></button></header>
               <form id="trail-checkin-form">
                 <label>地点名称<input id="trail-checkin-name" required maxlength="100" placeholder="例如：东湖绿道" autocomplete="off"></label>
                 <div class="trail-checkin-fields"><label>城市<input id="trail-checkin-city" maxlength="60" placeholder="例如：武汉" autocomplete="off"></label><label>到访日期<input id="trail-checkin-date" type="date" required></label></div>
@@ -323,7 +341,7 @@
             <div class="mood-workspace">
               <div class="mood-main-column">
                 <article class="surface mood-calendar-card">
-                  <div class="mood-calendar-head"><div><h3><button id="mood-month-open" type="button" aria-haspopup="dialog" aria-controls="mood-month-dialog"><span id="mood-month-title" aria-live="polite">本月</span><span aria-hidden="true">⌄</span></button></h3><p class="mood-section-caption">一个表情，留住一天。</p></div><div class="mood-month-actions"><button id="mood-prev-month" class="mood-icon-button" type="button" aria-label="上一个月">‹</button><button id="mood-next-month" class="mood-icon-button" type="button" aria-label="下一个月">›</button></div></div>
+                  <div class="mood-calendar-head"><div><h3><button id="mood-month-open" type="button" aria-haspopup="dialog" aria-controls="mood-month-dialog"><span id="mood-month-title" aria-live="polite">本月</span><span aria-hidden="true">⌄</span></button></h3><p class="mood-section-caption">一个表情，留住一天。</p></div><div class="mood-month-actions"><button id="mood-prev-month" class="mood-icon-button" type="button" aria-label="上一个月"><span data-dn-icon="chevron-left"></span></button><button id="mood-next-month" class="mood-icon-button" type="button" aria-label="下一个月"><span data-dn-icon="chevron-right"></span></button></div></div>
                   <div class="mood-weekdays" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
                   <div id="mood-calendar" class="mood-calendar" aria-label="心情日历"></div>
                   <div class="mood-legend"><span><img class="mood-avatar" src="/static/mood-art/awful-wisp-v4.png" width="192" height="192" alt="" aria-hidden="true" draggable="false" loading="lazy" decoding="async"> 很糟</span><span><img class="mood-avatar" src="/static/mood-art/low-wisp-v4.png" width="192" height="192" alt="" aria-hidden="true" draggable="false" loading="lazy" decoding="async"> 低落</span><span><img class="mood-avatar" src="/static/mood-art/neutral-wisp-v4.png" width="192" height="192" alt="" aria-hidden="true" draggable="false" loading="lazy" decoding="async"> 平静</span><span><img class="mood-avatar" src="/static/mood-art/good-wisp-v4.png" width="192" height="192" alt="" aria-hidden="true" draggable="false" loading="lazy" decoding="async"> 不错</span><span><img class="mood-avatar" src="/static/mood-art/great-wisp-v4.png" width="192" height="192" alt="" aria-hidden="true" draggable="false" loading="lazy" decoding="async"> 很好</span></div>
@@ -703,7 +721,7 @@
     </dialog>
     <dialog id="id-dialog" class="id-dialog" aria-labelledby="id-heading"><header class="id-heading"><div><p>MAKE EVERY DAY MEAN SOMETHING</p><h2 id="id-heading">把重要的日子，放在心上。</h2><span>生日、纪念日，或是下一段旅程。</span></div><button id="id-close" type="button" aria-label="关闭重要日子">×</button></header><div class="id-body"><div class="id-toolbar"><button id="id-new" class="id-primary" type="button">＋ 添加日子</button><button id="id-refresh" type="button">↻ 刷新</button><input id="id-query" type="search" maxlength="80" aria-label="搜索重要日子" placeholder="搜索名称或备注…" enterkeyhint="done" autocapitalize="none" spellcheck="false"><select id="id-view" aria-label="日子视图"><option value="all">全部日子</option><option value="soon">未来 30 天</option><option value="trash">回收站</option></select><select id="id-category" aria-label="日子分类"><option value="">全部分类</option><option value="birthday">生日</option><option value="anniversary">纪念日</option><option value="plan">计划</option><option value="other">其他</option></select><select id="id-sort" aria-label="排序"><option value="nearest">最近日期优先</option><option value="created">最近创建优先</option></select></div><p id="id-status" role="status" aria-live="polite"></p><div class="id-retry-actions"><button id="id-retry" type="button" hidden>原样重试保存</button><button id="id-reconcile" type="button" hidden>重新载入并核对</button></div><section id="id-editor" class="id-editor" hidden><h3 id="id-editor-title">添加重要日子</h3><form id="id-form"><label>名称<input id="id-title" maxlength="80" required placeholder="例如：我们的纪念日"></label><div class="id-form-grid"><label>日期（公历）<input id="id-date" type="date" min="1900-01-01" max="2200-12-31" required></label><label>分类<select id="id-edit-category"><option value="anniversary">纪念日</option><option value="birthday">生日</option><option value="plan">计划</option><option value="other">其他</option></select></label></div><label>备注<textarea id="id-note" rows="2" maxlength="1000" placeholder="想为这一天做些什么？"></textarea></label><div class="id-checks"><label><input id="id-annual" type="checkbox">每年重复</label><label><input id="id-pinned" type="checkbox">置顶显示</label></div><p>按北京时间自然日计算，不包含今天。2 月 29 日每年重复时，等待下一个闰年；不显示农历、不提供系统通知。</p><div class="id-form-actions"><button id="id-cancel" type="button">收起表单</button><button id="id-save" class="id-primary" type="submit">保存日子</button></div></form></section><div id="id-list" class="id-list"></div><div class="id-pagination"><button id="id-prev" type="button">上一页</button><span id="id-page">1 / 1</span><button id="id-next" type="button">下一页</button></div><footer>置顶日子优先显示。过去的一次性日子会显示已过去天数；每年重复显示下一次日期。移入回收站后可恢复，不会自动清除。数据按账号保存在服务器并纳入个人导出。</footer></div></dialog>
     <dialog id="gr-dialog" class="gr-dialog" aria-labelledby="gr-title" aria-describedby="gr-intro">
-      <header class="gr-head"><div><h2 id="gr-title">轻提醒</h2><p id="gr-intro">工作间隙，起来走一走</p></div><button id="gr-close" class="gr-icon-button" type="button" aria-label="关闭轻提醒">×</button></header>
+      <header class="gr-head"><div><h2 id="gr-title">轻提醒</h2><p id="gr-intro">工作间隙，起来走一走</p></div><button id="gr-close" class="gr-icon-button" type="button" aria-label="关闭轻提醒"><span data-dn-icon="x"></span></button></header>
       <div class="gr-body">
         <div class="gr-overview"><div><span id="gr-state-dot" aria-hidden="true"></span><div><strong id="gr-state">提醒已关闭</strong><p id="gr-state-help">设好时段和间隔，开启后自动提醒。</p></div></div><button id="gr-toggle" class="gr-primary" type="button">开启提醒</button></div>
         <p id="gr-error" class="gr-error" role="alert" hidden></p>
@@ -730,8 +748,8 @@
             <div class="gr-form-footer"><button id="gr-reload" type="button">还原未保存更改</button><button id="gr-save" class="gr-primary" type="submit">保存设置</button></div><p id="gr-save-status" role="status" aria-live="polite"></p>
           </form></div>
         </details>
-        <div class="gr-notifications"><div><strong id="gr-notification-title">系统通知</strong><p id="gr-notification-status">网页内提示已就绪。</p></div><div class="gr-notification-actions"><button id="gr-notifications" type="button">开启系统通知</button><button id="gr-test" type="button" hidden>锁屏测试</button></div><p id="gr-notification-test-status" role="status" aria-live="polite"></p></div>
-        <details id="gr-band-help" class="gr-history" hidden><summary>荣耀手环设置</summary><div class="gr-disclosure-body"><p>在荣耀运动健康中打开「设备 → 已连接的手环 → 消息通知」，允许转发 Daynest 消息。</p><p>点「锁屏测试」后锁屏，再查看手机通知栏和手环消息中心。</p><p id="gr-exact-help" hidden>如省电模式延后提醒，可允许 Daynest 使用「闹钟和提醒」。</p><button id="gr-exact-settings" type="button" hidden>准时提醒设置</button></div></details>
+        <div class="gr-notifications"><div><strong id="gr-notification-title">系统通知</strong><p id="gr-notification-status">网页内提示已就绪。</p><p id="gr-last-posted"></p></div><div class="gr-notification-actions"><button id="gr-notifications" type="button">开启系统通知</button><button id="gr-exact-settings" type="button" hidden>准时提醒设置</button><button id="gr-test" type="button" hidden>锁屏测试</button></div><p id="gr-notification-test-status" role="status" aria-live="polite"></p></div>
+        <details id="gr-band-help" class="gr-history" hidden><summary>荣耀手环设置</summary><div class="gr-disclosure-body"><p>在荣耀运动健康中打开「设备 → 已连接的手环 → 消息通知」，允许转发 Daynest 消息。</p><p>点「锁屏测试」后锁屏，再查看手机通知栏和手环消息中心。</p></div></details>
         <details id="gr-history" class="gr-history"><summary>今天的记录 <span id="gr-history-count">0 次</span></summary><div class="gr-disclosure-body"><div class="gr-today"><strong><b id="gr-move-count">0</b> 次活动 <span id="gr-water-total"><i>·</i> <b id="gr-water-count">0</b> 次饮水</span></strong></div><ol id="gr-history-list"></ol></div></details>
         <footer class="gr-footnote"><p id="gr-local-note">设置与记录保存在当前设备和账号。退出登录会暂停。</p><p id="gr-capability"></p><button id="gr-reset" class="gr-link" type="button">清除此账号的本机提醒数据</button></footer>
       </div>
@@ -811,7 +829,7 @@
     <script src="/static/important-days-core.js?v=20261022-1" defer></script>
     <script src="/static/important-days.js?v=20261022-1" defer></script>
     <script src="/static/gentle-reminders-motion.js?v=20261022-motion-2" defer></script>
-    <script src="/static/gentle-reminders.js?v=20261206-periods" defer></script>
+    <script src="/static/gentle-reminders.js?v=20261209-atlas" defer></script>
     <script src="/static/subscriptions-core.js?v=20261011-1" defer></script>
     <script src="/static/subscriptions.js?v=20261011-1" defer></script>
 <!-- web-only -->    <script src="/static/meal-choice-core.js?v=20261014-1" defer></script><!-- /web-only -->
@@ -822,10 +840,10 @@
 <!-- web-only -->    <script src="/static/toolkit-pocket-core.js?v=20261009-text&ui=20261126" defer></script><!-- /web-only -->
 <!-- web-only -->    <script src="/static/toolkit-pocket.js?v=20261009-text&ui=20261126" defer></script><!-- /web-only -->
     <script src="/static/ledger.js?v=20260922-1" defer></script>
-    <script src="/static/timeline.js?v=20261208-places" defer></script>
+    <script src="/static/timeline.js?v=20261209-journal" defer></script>
     <script src="/static/daily-checkins.js?v=20261206" defer></script>
-    <script src="/static/quick-visit.js?v=20261208-places" defer></script>
-    <script src="/static/checkins.js?v=20261208-places" defer></script>
+    <script src="/static/quick-visit.js?v=20261209-atlas" defer></script>
+    <script src="/static/checkins.js?v=20261209-journal" defer></script>
     <script src="/static/weather.js?v=20261009-1" defer></script>
     <script src="/static/holiday.js?v=20261009-1" defer></script>
     <script src="/static/calendar-editor-core.js?v=20261118-1" defer></script>

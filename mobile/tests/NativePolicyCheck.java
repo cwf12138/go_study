@@ -37,6 +37,10 @@ public class NativePolicyCheck {
                 throw new AssertionError("A reminder at the closing boundary waits for the next opening");
             if (split.sameWindow(beforeLunch, localTime("2026-12-07T12:15:00")))
                 throw new AssertionError("A delayed notification cannot arrive during lunch");
+            if (split.nextAfterMiss(beforeLunch, localTime("2026-12-07T13:45:00"), 60) != localTime("2026-12-07T14:00:00"))
+                throw new AssertionError("Late delivery after lunch must preserve the next planned slot");
+            if (split.nextAfterMiss(beforeLunch, localTime("2026-12-07T14:00:00"), 60) != localTime("2026-12-07T15:00:00"))
+                throw new AssertionError("Recovery must advance beyond missed slots without sending a burst");
             if (split.nextFrom(localTime("2026-12-07T09:00:00"), 480) != localTime("2026-12-08T10:00:00"))
                 throw new AssertionError("Long intervals carry into the next eligible day");
             long fridayNight = localTime("2026-12-04T23:40:00");

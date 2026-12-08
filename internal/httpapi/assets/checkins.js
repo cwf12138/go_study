@@ -11,6 +11,7 @@
     return `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`;
   };
   const escape = value => String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+  const icon = name => window.DaynestIcons?.markup(name) || '';
   const visitID = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
   const deleting = new Set();
   let rows = [], groups = new Map(), request, focusedVisit, loadedToken;
@@ -28,6 +29,7 @@
       if (visit.id===focusedVisit) open.add(key);
     }
     filter.hidden = !groups.size;
+    document.dispatchEvent(new CustomEvent('daynest:footprint-summary', {detail:{kind:'checkin',places:groups.size,visits:rows.length}}));
     const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const visible = [...groups.values()].filter(group=>{
       const text = group.visits.map(visit=>[visit.title,visit.city,visit.notes].join(' ')).join(' ').toLowerCase();
@@ -35,26 +37,30 @@
     });
     if (sort.value==='visits') visible.sort((a,b)=>b.visits.length-a.visits.length);
     list.innerHTML = visible.length ? visible.map(group=>renderPlace(group,open.has(group.key))).join('') :
-      `<p class="trail-places-empty">${groups.size?'没有找到匹配的地点。':'还没有打卡记录。'}</p>`;
+      groups.size ? '<p class="trail-places-empty">没有找到匹配的地点。</p>' :
+        `<div class="trail-empty"><span class="trail-empty-mark">${icon('map-pin-plus')}</span><strong>还没有打卡点</strong><p>打卡后，地点和到访日期会显示在这里。</p></div>`;
     if (focusedVisit) {
-      list.querySelector(`[data-visit-id="${CSS.escape(focusedVisit)}"]`)?.scrollIntoView({block:'nearest'});
+      const visit = list.querySelector(`[data-visit-id="${CSS.escape(focusedVisit)}"]`);
+      visit?.scrollIntoView({block:'nearest'});
+      visit?.focus({preventScroll:true});
       focusedVisit = null;
     }
   }
 
   function renderPlace(group,open) {
     const {latest,location,visits,key} = group;
-    const href = mapURL(latest.title,latest.city,location);
+    const title = window.DaynestQuickVisit?.displayTitle(latest.title) ?? latest.title;
+    const href = mapURL(title,latest.city,location);
     return `<details class="trail-place-card" data-place="${escape(key)}"${open?' open':''}>
-      <summary><span><strong>${escape(latest.title)}</strong><small>${escape([latest.city,latest.date].filter(Boolean).join(' · '))}</small></span><span class="trail-place-count">${visits.length} 次</span></summary>
-      <div class="trail-place-actions"><a href="${escape(href)}" target="_blank" rel="noopener noreferrer" data-place-map>在高德查看 ↗</a><button class="quiet" type="button" data-place-revisit>再记一次</button></div>
-      <ul>${visits.map(visit=>`<li data-visit-id="${escape(visit.id)}"><div><time datetime="${escape(visit.date)}">${escape(visit.date)}</time>${visit.notes?`<p>${escape(visit.notes)}</p>`:''}</div><div class="trail-visit-actions"><button type="button" data-visit-edit>编辑</button><button type="button" data-visit-delete>删除</button></div></li>`).join('')}</ul>
+      <summary><span class="trail-place-mark">${icon('map-pin')}</span><span class="trail-place-name"><strong>${escape(title)}</strong><small>${escape([latest.city,latest.date].filter(Boolean).join(' · '))}</small></span><span class="trail-place-count">${visits.length} 次 ${icon('chevron-right')}</span></summary>
+      <div class="trail-place-actions"><a class="trail-action" href="${escape(href)}" target="_blank" rel="noopener noreferrer" data-place-map>${icon('external-link')}在高德查看</a><button class="trail-action" type="button" data-place-revisit>${icon('plus')}再记一次</button></div>
+      <ul>${visits.map(visit=>`<li data-visit-id="${escape(visit.id)}" class="trail-visit-row" tabindex="-1"><div><time datetime="${escape(visit.date)}">${escape(visit.date)}</time>${visit.notes?`<p>${escape(visit.notes)}</p>`:''}</div><button class="trail-action trail-action-more" type="button" aria-haspopup="dialog" aria-label="${escape(visit.date)} 到访的更多操作" data-visit-more>${icon('ellipsis')}</button></li>`).join('')}</ul>
     </details>`;
   }
 
   async function loadPlaces(visitID) {
     const token = auth();
-    if (!token || shelf.hidden) return;
+    if (!token || shelf.hidden) { loadedToken = null; return; }
     const job = request = {};
     focusedVisit = visitID;
     listStatus.textContent = '正在读取到访记录…';
@@ -99,7 +105,7 @@
     draft = null;
   });
 
-  list.addEventListener('click',async event=>{
+  list.addEventListener('click',event=>{
     const card = event.target.closest('[data-place]');
     const group = card && groups.get(card.dataset.place);
     if (!group) return;
@@ -109,12 +115,17 @@
       startCheckin({...group.latest,location:group.location},false);
       return;
     }
-    const item = event.target.closest('[data-visit-id]');
+    const button = event.target.closest('[data-visit-more]');
+    const item = button?.closest('[data-visit-id]');
     const visit = item && group.visits.find(row=>row.id===item.dataset.visitId);
-    if (!visit) return;
-    if (event.target.closest('[data-visit-edit]')) {startCheckin(visit,true);return;}
-    const button = event.target.closest('[data-visit-delete]');
-    if (!button || deleting.has(visit.id) || !window.confirm('删除这条到访记录？')) return;
+    if (!visit || deleting.has(visit.id)) return;
+    window.DaynestVisitActions.open(window.DaynestQuickVisit.displayTitle(visit.title), {
+      edit:()=>startCheckin(visit,true), delete:()=>removeVisit(visit,button)
+    });
+  });
+
+  async function removeVisit(visit,button) {
+    if (deleting.has(visit.id) || !window.confirm('删除这条到访记录？')) return;
     const token = auth();
     deleting.add(visit.id);
     button.disabled = true;
@@ -130,7 +141,7 @@
     } catch(error) {
       if (token===auth()) window.DaynestUI?.notify(error.message||'删除失败，请重试。','error');
     } finally {deleting.delete(visit.id);button.disabled=false;}
-  });
+  }
 
   function mapURL(name,city,location) {
     const params=new URLSearchParams({src:'Daynest',callnative:'1'});

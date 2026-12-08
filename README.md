@@ -4,7 +4,7 @@
 
 ## Android 手机端（连接个人云端）
 
-`mobile/` Capacitor Android 客户端当前构建版本为 **0.12.20 / versionCode 46**，默认通过 `https://47.115.132.47` 连接阿里云个人服务器。「生活足迹」可在同页查看打卡点与商场，并按当前标签定位打卡。App 内高德定位和选点需在构建时配置高德 Android Key。[Android 使用说明](mobile/README.md) · [智谱配置说明](docs/ai-kitchen.md)
+`mobile/` Capacitor Android 客户端当前构建版本为 **0.12.23 / versionCode 49**，默认通过 `https://47.115.132.47` 连接阿里云个人服务器。「生活足迹」可在同页查看打卡点与商场，并按当前标签定位打卡。App 内高德定位和选点需在构建时配置高德 Android Key。[Android 使用说明](mobile/README.md) · [智谱配置说明](docs/ai-kitchen.md)
 
 构建需要 **Node.js 22+、JDK 21、Android SDK 36**。已使用实际配置的 SDK 生成新版 APK 并覆盖安装到已连接 Android 15 手机。构建、使用与验收方式见 [Android 使用与构建说明](mobile/README.md)，服务器操作见 [部署说明](docs/deployment.md)。网页版仍无需 Node 依赖。
 

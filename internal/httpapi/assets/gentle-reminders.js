@@ -4,10 +4,7 @@
   if (!C || !M || !$('dialog')) return;
   const N = window.DaynestGentleNative;
   const app = document.getElementById('app-view'), locks = !!navigator.locks?.request;
-  const icons = {
-    water: '<svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 5S11 20 11 29a13 13 0 0 0 26 0C37 20 24 5 24 5Z" fill="currentColor" opacity=".15"/><path d="M24 7S12 21 12 29a12 12 0 0 0 24 0C36 21 24 7 24 7Z" stroke="currentColor" stroke-width="2.2"/><path d="M18 29a6 6 0 0 0 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
-    move: '<svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="28" cy="10" r="4" fill="currentColor" opacity=".25" stroke="currentColor" stroke-width="2"/><path d="m14 21 9-4 8 6 7-2M23 17l-3 14-8 9m8-9 10 2 3 9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 15h6M5 23h5" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".4"/></svg>'
-  };
+  const icons = {water: window.DaynestIcons?.markup('droplets') || '', move: window.DaynestIcons?.markup('footprints') || ''};
   const names = { water: '喝一点水', move: '起身活动' }, dones = { water: '喝过了', move: '活动过了' };
   const defaults = {workday:!!N};
   let owner = '', epoch = 0, data = C.fresh(defaults), dirty = false, editingRevision = 0, busy = false, working = false;
@@ -16,14 +13,14 @@
   let dialogOpener = null, restoreFocus = false;
   let nativeInfo, nativeSignature = '', nativeQueue = Promise.resolve(), lastNativeRead = 0;
   const notifications = new Map(), nudgeRows = new Map();
-  function identity() {
-    if (app.classList.contains('hidden')) return '';
+  function storedIdentity() {
     try {
       const part = (localStorage.getItem('studyflow.token') || '').split('.')[1] || '';
       const id = JSON.parse(atob(part.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(part.length/4)*4,'='))).sub;
       return typeof id === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : '';
     } catch { return ''; }
   }
+  function identity() { return app.classList.contains('hidden') ? '' : storedIdentity(); }
   const key = id => 'daynest.gentle-reminders.v1.' + id;
   function read(id) {
     const s = C.parse(localStorage.getItem(key(id)),defaults), stop = Number(localStorage.getItem(key(id) + '.stopped'));
@@ -35,7 +32,7 @@
     catch { return false; }
   }
   function systemAvailable() { return !N && locks && window.isSecureContext && typeof Notification !== 'undefined'; }
-  const nativeManaged = () => Boolean(N && nativeInfo?.permitted && data.running);
+  const nativeManaged = () => Boolean(N && nativeInfo?.permitted && nativeInfo.scheduled !== false && data.running);
 
   function syncNative({force=false,kind,delay=0,stop=false}={}) {
     if(!N)return Promise.resolve();
@@ -51,7 +48,7 @@
         else if(force || signature!==nativeSignature){nativeInfo=await N.configure(config);nativeSignature=signature;}
         else nativeInfo=await N.status();
         if(kind && config.enabled && generation===epoch)nativeInfo=await N.adjust({kind,delay});
-      } catch(e){if(generation===epoch)error(e?.message||'暂时无法读取或设置手机通知。');}
+      } catch(e){if(generation===epoch){nativeSignature='';nativeInfo=null;error(e?.message||'暂时无法读取或设置手机通知。');}}
       if(generation===epoch){lastNativeRead=Date.now();render();}
     });
     return nativeQueue;
@@ -81,6 +78,7 @@
   }
   function sync() {
     const next = identity();
+    if (N && owner && !next && storedIdentity() === owner) return false;
     if (next !== owner) {
       const wasActive = !!owner;
       markStopped();
@@ -174,13 +172,16 @@
   function notificationLabel() {
     if(N){
       $('notification-title').textContent='手机与手环通知';
-      $('notification-status').textContent=!nativeInfo?'正在检查通知权限…':!nativeInfo.permitted?'允许 Daynest 发送通知后可在后台提醒。':'锁屏时也会发送通知。';
+      $('notification-status').textContent=!nativeInfo?'正在检查通知权限…':!nativeInfo.permitted?'允许 Daynest 发送通知后可在后台提醒。':
+        nativeInfo.backgroundRestricted?'系统已限制后台运行。请在系统应用设置中允许 Daynest 在后台运行。':
+        nativeInfo.exact===false?'已允许通知。省电模式下可能延后。':'已允许锁屏通知。';
+      $('last-posted').textContent=nativeInfo?.lastPosted ? '上次发送到手机：'+new Date(nativeInfo.lastPosted).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
       $('notifications').hidden=!!nativeInfo?.permitted;
       $('notifications').disabled=busy||permissionBusy||!owner||storageError;
       $('notifications').textContent=permissionBusy?'等待授权…':'允许通知';
       $('test').hidden=false;$('test').disabled=permissionBusy||!owner;
       $('band-help').hidden=false;
-      $('exact-help').hidden=$('exact-settings').hidden=nativeInfo?.exact!==false;
+      $('exact-settings').hidden=nativeInfo?.exact!==false;
       return;
     }
     const permission = typeof Notification === 'undefined' ? '' : Notification.permission;
@@ -193,10 +194,10 @@
   function render() {
     const now = Date.now(), native=nativeManaged(), enabled = C.KINDS.filter(k => data.channels[k].enabled);
     const block = C.blocked(data, now, !N && focus(now));
-    const pending = enabled.filter(k => data.channels[k].pendingAt), due = !native && !storageError && data.running && !block ? pending : [];
+    const pending = enabled.filter(k => data.channels[k].pendingAt), due = !N && !storageError && data.running && !block ? pending : [];
     $('trigger').disabled = !owner;
     const needsPermission = N && nativeInfo?.permitted===false;
-    const stateLabel = !data.running ? '提醒已关闭' : needsPermission ? '等待通知权限' : block==='quiet'?'当前不在提醒时段':block==='focus'?'专注中，已暂缓':due.length?'到时间了':'提醒已开启';
+    const stateLabel = !data.running ? '提醒已关闭' : needsPermission ? '等待通知权限' : N&&!native ? '正在安排手机提醒' : block==='quiet'?'当前不在提醒时段':block==='focus'?'专注中，已暂缓':due.length?'到时间了':'提醒已开启';
     $('state').textContent = storageError ? '提醒已停止，需要检查本机存储' : stateLabel;
     const spans=C.periods(data.window), schedule=data.window.enabled ? `${data.window.weekdays?'工作日 ':''}${spans.map(span=>`${span.start}–${span.end}`).join(' / ')}` : '全天';
     $('state-help').textContent = storageError ? '本机存储不可用，提醒未运行。' : !data.running ? (N?schedule:'设好时段和间隔，开启后自动提醒。') : needsPermission ? '允许通知后即可锁屏提醒。' : block==='quiet' ? schedule :
@@ -208,7 +209,7 @@
     $('toggle').disabled = busy || permissionBusy || storageError || !owner;
     $('trigger').dataset.state = storageError || !data.running ? 'paused' : due.length ? 'due' : 'running';
     const nearest = Math.min(...enabled.map(k => C.remaining(data,k,now)));
-    $('caption').textContent = !owner ? '饮水与活动' : storageError ? '需要检查设置' : !data.running ? '设置提醒' : needsPermission ? '等待通知权限' : block==='quiet' ? '等待提醒时段' : native?'后台提醒已开启':pending.length && block==='focus' ? '等专注结束' : due.length ? `${due.length} 项提醒` : `${Math.max(1, Math.ceil(nearest/C.MINUTE))} 分钟后`;
+    $('caption').textContent = !owner ? '饮水与活动' : storageError ? '需要检查设置' : !data.running ? '设置提醒' : needsPermission ? '等待通知权限' : N&&!native ? '正在安排提醒' : block==='quiet' ? '等待提醒时段' : native?'后台提醒已开启':pending.length && block==='focus' ? '等专注结束' : due.length ? `${due.length} 项提醒` : `${Math.max(1, Math.ceil(nearest/C.MINUTE))} 分钟后`;
     $('schedule-summary').textContent=data.window.enabled && spans.length>1 ? `${data.window.weekdays?'工作日 · ':''}${spans.length} 个时段` : schedule;
     $('dot').hidden = !due.length; $('trigger').setAttribute('aria-label', '轻提醒：'+$('caption').textContent);
     $('cards').dataset.single=String(enabled.length===1);
@@ -287,7 +288,7 @@
       lastNativeRead=Date.now();
       syncNative();
     }
-    if (nativeManaged()) { render(); return; }
+    if (N) { render(); return; }
     working = true;
     const generation = epoch, deliver = [];
     try {

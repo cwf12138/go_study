@@ -15,8 +15,11 @@ public class GentleReminderReceiver extends BroadcastReceiver {
     static final String CHANNEL = "daynest_gentle";
     static final String OPEN = "app.daynest.personal.OPEN_GENTLE";
     private static final String ALARM = "app.daynest.personal.GENTLE_ALARM";
+    private static final String BACKUP_ALARM = "app.daynest.personal.GENTLE_BACKUP_ALARM";
     private static final String TEST_ALARM = "app.daynest.personal.GENTLE_TEST_ALARM";
     private static final int ALARM_CODE = 4470;
+    private static final int BACKUP_CODE = 4475;
+    private static final long BACKUP_DELAY = 15 * 60000L;
     private static final int TEST_CODE = 4474;
     static final int TEST_DELAY_SECONDS = 15;
     private static final String[] KINDS = {"water", "move"};
@@ -64,7 +67,7 @@ public class GentleReminderReceiver extends BroadcastReceiver {
                 : reset || interval != prefs.getInt(kind, 0) || previous == 0
                     ? hours.nextFrom(now, interval) : previous;
             editor.putLong(kind + "_due", next);
-            if (!enabled || interval == 0) context.getSystemService(NotificationManager.class).cancel(notificationID(kind));
+            if (!enabled || interval == 0) clearNotification(context, kind);
         }
         editor.apply();
         schedule(context);
@@ -76,7 +79,7 @@ public class GentleReminderReceiver extends BroadcastReceiver {
         if (!prefs.getBoolean("enabled", false) || interval == 0) return;
         long next = currentSchedule(prefs).nextFrom(System.currentTimeMillis(), delayMinutes > 0 ? delayMinutes : interval);
         prefs.edit().putLong(kind + "_due", next).apply();
-        context.getSystemService(NotificationManager.class).cancel(notificationID(kind));
+        clearNotification(context, kind);
         schedule(context);
     }
 
@@ -84,29 +87,40 @@ public class GentleReminderReceiver extends BroadcastReceiver {
         configure(context, false, false, "", 0, 0);
     }
 
-    private static long nearest(SharedPreferences prefs) {
+    static long nearest(SharedPreferences prefs) {
         long water = prefs.getLong("water_due", 0), move = prefs.getLong("move_due", 0);
         return water == 0 ? move : move == 0 ? water : Math.min(water, move);
     }
 
-    private static void schedule(Context context) {
+    static synchronized void schedule(Context context) {
         SharedPreferences prefs = store(context);
         long next = nearest(prefs);
         Intent intent = new Intent(context, GentleReminderReceiver.class).setAction(ALARM).putExtra("at", next);
         PendingIntent pending = PendingIntent.getBroadcast(context, ALARM_CODE, intent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent backup = PendingIntent.getBroadcast(context, BACKUP_CODE,
+            new Intent(context, GentleReminderReceiver.class).setAction(BACKUP_ALARM).putExtra("at", next),
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         AlarmManager alarm = context.getSystemService(AlarmManager.class);
-        if (next == 0 || !prefs.getBoolean("enabled", false) || !permitted(context)) alarm.cancel(pending);
-        else scheduleWakeup(context, next, pending);
+        if (next == 0 || !prefs.getBoolean("enabled", false) || !permitted(context)) {
+            alarm.cancel(pending);
+            alarm.cancel(backup);
+        } else {
+            long when = Math.max(next, System.currentTimeMillis() + 1000L);
+            // Register a separate inexact alarm so canceling exact alarms does not remove the recovery path.
+            boolean exact = scheduleExact(context, when, pending);
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, exact ? when + BACKUP_DELAY : when, backup);
+            if (!exact) alarm.cancel(pending);
+        }
     }
 
-    private static void scheduleWakeup(Context context, long when, PendingIntent pending) {
+    private static boolean scheduleExact(Context context, long when, PendingIntent pending) {
         AlarmManager alarm = context.getSystemService(AlarmManager.class);
         if (exactAllowed(context)) {
-            try { alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, pending); return; }
+            try { alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, pending); return true; }
             catch (SecurityException ignored) { /* Permission changed while scheduling. */ }
         }
-        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, pending);
+        return false;
     }
 
     static boolean test(Context context) {
@@ -114,7 +128,9 @@ public class GentleReminderReceiver extends BroadcastReceiver {
         Intent intent = new Intent(context, GentleReminderReceiver.class).setAction(TEST_ALARM);
         PendingIntent pending = PendingIntent.getBroadcast(context, TEST_CODE, intent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        scheduleWakeup(context, System.currentTimeMillis() + TEST_DELAY_SECONDS * 1000L, pending);
+        long when = System.currentTimeMillis() + TEST_DELAY_SECONDS * 1000L;
+        if (!scheduleExact(context, when, pending))
+            context.getSystemService(AlarmManager.class).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, pending);
         return true;
     }
 
@@ -132,10 +148,13 @@ public class GentleReminderReceiver extends BroadcastReceiver {
         GentleReminderSchedule hours = currentSchedule(prefs);
         SharedPreferences.Editor editor = prefs.edit();
 
-        if (!ALARM.equals(action)) {
+        if (!ALARM.equals(action) && !BACKUP_ALARM.equals(action)) {
+            boolean clockChanged = Intent.ACTION_TIME_CHANGED.equals(action) || Intent.ACTION_TIMEZONE_CHANGED.equals(action);
             for (String kind : KINDS) {
                 int interval = prefs.getInt(kind, 0);
-                editor.putLong(kind + "_due", interval > 0 ? hours.nextFrom(now, interval) : 0);
+                long previous = prefs.getLong(kind + "_due", 0L);
+                editor.putLong(kind + "_due", interval == 0 ? 0L
+                    : clockChanged || previous == 0 ? hours.nextFrom(now, interval) : previous);
             }
             editor.apply();
             schedule(context);
@@ -148,8 +167,12 @@ public class GentleReminderReceiver extends BroadcastReceiver {
             long due = prefs.getLong(kind + "_due", 0L);
             int interval = prefs.getInt(kind, 0);
             if (due == 0 || due > now || interval == 0) continue;
-            if (hours.sameWindow(due, now)) post(context, kind);
-            editor.putLong(kind + "_due", hours.nextFrom(now, interval));
+            if (hours.sameWindow(due, now) && post(context, kind)) {
+                editor.putLong(kind + "_last_posted", now);
+                editor.putLong(kind + "_due", hours.nextFrom(now, interval));
+            } else {
+                editor.putLong(kind + "_due", hours.nextAfterMiss(due, now, interval));
+            }
         }
         editor.apply();
         schedule(context);
@@ -157,6 +180,13 @@ public class GentleReminderReceiver extends BroadcastReceiver {
 
     private static int notificationID(String kind) {
         return "water".equals(kind) ? 4471 : "move".equals(kind) ? 4472 : 4473;
+    }
+
+    private static void clearNotification(Context context, String kind) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        int id = notificationID(kind);
+        manager.cancel(id);
+        manager.cancel(id + 10);
     }
 
     static boolean post(Context context, String kind) {
@@ -167,7 +197,10 @@ public class GentleReminderReceiver extends BroadcastReceiver {
             channel.enableVibration(true);
             manager.createNotificationChannel(channel);
         }
-        int id = notificationID(kind);
+        int base = notificationID(kind);
+        SharedPreferences prefs = store(context);
+        int previous = prefs.getInt(kind + "_notification", base);
+        int id = previous == base ? base + 10 : base;
         Intent open = new Intent(context, MainActivity.class).setAction(OPEN);
         PendingIntent tap = PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(context, CHANNEL) : new Notification.Builder(context);
@@ -175,7 +208,12 @@ public class GentleReminderReceiver extends BroadcastReceiver {
             .setContentText("water".equals(kind) ? "喝一点水" : "move".equals(kind) ? "起来走走，也可以去接水或上洗手间。" : "手环联动测试 · 起来走一走")
             .setContentIntent(tap).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PUBLIC)
             .setPriority(Notification.PRIORITY_DEFAULT).setDefaults(Notification.DEFAULT_VIBRATE);
-        try { manager.notify(id, builder.build()); return true; }
+        try {
+            manager.notify(id, builder.build());
+            manager.cancel(previous);
+            prefs.edit().putInt(kind + "_notification", id).apply();
+            return true;
+        }
         catch (SecurityException ignored) { return false; }
     }
 }

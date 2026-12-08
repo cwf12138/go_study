@@ -5,21 +5,21 @@ const mobileTabViews = new Set(mobileTabs.map(([view]) => view));
 
 const mobileGroups = [
   ['日常', [
-    ['dashboard', '今天', '◫', '查看今天的安排'],
-    ['calendar', '智能日历', '▦', '查看日程和今日签'],
-    ['daily-checkins', '每日打卡', '✓', '记录每天完成的任务', '习惯 连续 月度'],
-    ['destinations', '目的地推荐', '⌖', '联网查找适合出游的地方', '周末 旅行 景点 周边'],
+    ['dashboard', '今天', 'house', '查看今天的安排'],
+    ['calendar', '智能日历', 'calendar-days', '查看日程和今日签'],
+    ['daily-checkins', '每日打卡', 'clipboard-check', '记录每天完成的任务', '习惯 连续 月度'],
+    ['destinations', '目的地推荐', 'compass', '联网查找适合出游的地方', '周末 旅行 景点 周边'],
   ]],
   ['记录', [
-    ['moods', '心情日历', '☺', '记心情日记和月度回顾'],
-    ['ledger', '生活账本', '¥', '查看收支和账单', '记账 流水 消费'],
-    ['subscriptions', '订阅管家', '↻', '费用与续费日期', '会员 扣费'],
-    ['timeline', '生活足迹', '↟', '查看日常记录、商场足迹和打卡点'],
+    ['moods', '心情日历', 'smile', '记心情日记和月度回顾'],
+    ['ledger', '生活账本', 'wallet', '查看收支和账单', '记账 流水 消费'],
+    ['subscriptions', '订阅管家', 'repeat', '费用与续费日期', '会员 扣费'],
+    ['timeline', '生活足迹', 'map-pin', '查看日常记录、商场足迹和打卡点'],
   ]],
   ['学习', [
-    ['vocabulary', '单词学习', 'Aa', '安装词书和背单词', '词汇 词典'],
-    ['english', '英语精读', 'En', '读外刊和回看收藏'],
-    ['literature', '阅读书房', '▰', '世界名著和古诗文'],
+    ['vocabulary', '单词学习', 'languages', '安装词书和背单词', '词汇 词典'],
+    ['english', '英语精读', 'newspaper', '读外刊和回看收藏'],
+    ['literature', '阅读书房', 'book-open', '世界名著和古诗文'],
   ]],
 ];
 
@@ -30,33 +30,17 @@ export function installMobileUX() {
     if (document.getElementById('mobile-tabs')) return;
     const app = document.getElementById('app-view');
     if (!app) return;
-    const paths = {
-      dashboard: 'M3 10 12 3l9 7M5 9v12h5v-7h4v7h5V9',
-      calendar: 'M5 5h14v16H5zM8 3v4m8-4v4M5 10h14',
-      moods: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 10h.01M15 10h.01M8.5 14a4 4 0 0 0 7 0',
-      all: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
-      settings: 'M4 7h16M4 17h16M9 4v6m6 4v6',
-      search: 'M16 10a6 6 0 1 1-12 0 6 6 0 1 1 12 0m-1.5 4.5L21 21',
-      today: 'M5 5h14v16H5zM8 3v4m8-4v4M5 10h14m-10 5h.01m2.99 0h.01m2.99 0h.01',
-      add: 'M12 5v14M5 12h14',
-      review: 'M4 5v15h16M8 16v-3m4 3V9m4 7v-5m4 5V6',
-      back: 'm15 5-7 7 7 7',
-    };
-    const icon = name => {
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
-      svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor');
-      svg.setAttribute('stroke-width', '1.7'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
-      const path = document.createElementNS(svg.namespaceURI, 'path'); path.setAttribute('d', paths[name]); svg.append(path); return svg;
-    };
+    const iconNames = {dashboard:'house',calendar:'calendar-days',moods:'smile',all:'layout-grid',settings:'sliders-horizontal',
+      today:'calendar-check',add:'plus',review:'chart-no-axes-column',back:'chevron-left'};
+    const icon = name => window.DaynestIcons.create(iconNames[name] || name);
     const routes = new Map();
     for (const node of document.querySelectorAll('.nav-link[data-view]')) {
       if (!routes.has(node.dataset.view)) routes.set(node.dataset.view, node);
     }
-    const groups = mobileGroups.map(([title, entries]) => ({ title, pages: entries.flatMap(([view, label, glyph, description, aliases = '']) => {
+    const groups = mobileGroups.map(([title, entries]) => ({ title, pages: entries.flatMap(([view, label, iconName, description, aliases = '']) => {
       const node = routes.get(view);
       if (!node) return [];
-      return [{ view, label, glyph, description, searchText: `${label} ${description} ${title} ${view} ${aliases}`.normalize('NFKC').toLocaleLowerCase() }];
+      return [{ view, label, iconName, description, searchText: `${label} ${description} ${title} ${view} ${aliases}`.normalize('NFKC').toLocaleLowerCase() }];
     }) }));
     document.body.classList.add('mobile-product');
     const narrow = window.matchMedia('(max-width:920px)');
@@ -168,13 +152,15 @@ export function installMobileUX() {
     const nav = document.createElement('nav'); nav.id = 'mobile-tabs'; nav.className = 'mobile-tabs'; nav.setAttribute('aria-label', '主要功能'); nav.hidden = true;
     for (const [view, title] of mobileTabs) {
       const button = document.createElement('button'); button.type = 'button'; button.dataset.mobileView = view;
-      const label = document.createElement('span'); label.textContent = title; button.append(icon(view), label); nav.append(button);
+      const label = document.createElement('span'); label.textContent = title;
+      const mark = document.createElement('span'); mark.className = 'mobile-tab-mark'; mark.append(icon(view));
+      button.append(mark, label); nav.append(button);
       if (view === 'moods') button.setAttribute('aria-label', '心情日历');
     }
     const all = nav.querySelector('[data-mobile-view=all]');
     const dialog = document.createElement('dialog'); dialog.id = 'mobile-functions'; dialog.className = 'mobile-functions'; dialog.setAttribute('aria-labelledby','mobile-functions-title');
-    dialog.innerHTML = `<div class="mobile-functions-toolbar"><header><h2 id="mobile-functions-title">频道</h2><div class="mobile-functions-actions"><button type="button" data-mobile-action="settings" aria-label="设置与数据"></button><button type="button" id="mobile-functions-close" aria-label="关闭频道">×</button></div></header>
-      <div class="mobile-functions-search"><label for="mobile-functions-query" class="product-sr-only">查找功能</label><input id="mobile-functions-query" type="search" placeholder="查找功能，如记账、菜谱" autocomplete="off" enterkeyhint="search" autocapitalize="none" spellcheck="false"><button id="mobile-functions-clear" type="button" aria-label="清空关键词" hidden>×</button></div>
+    dialog.innerHTML = `<div class="mobile-functions-toolbar"><header><h2 id="mobile-functions-title">频道</h2><div class="mobile-functions-actions"><button type="button" data-mobile-action="settings" aria-label="设置与数据"></button><button type="button" id="mobile-functions-close" aria-label="关闭频道">${window.DaynestIcons.markup('x')}</button></div></header>
+      <div class="mobile-functions-search"><label for="mobile-functions-query" class="product-sr-only">查找功能</label><input id="mobile-functions-query" type="search" placeholder="查找功能，如记账、足迹" autocomplete="off" enterkeyhint="search" autocapitalize="none" spellcheck="false"><button id="mobile-functions-clear" type="button" aria-label="清空关键词" hidden>${window.DaynestIcons.markup('x')}</button></div>
       <div class="mobile-categories" role="group" aria-label="功能分类"></div></div>
       <section class="mobile-functions-recent" aria-labelledby="mobile-functions-recent-title" hidden><h3 id="mobile-functions-recent-title">最近打开</h3><div></div></section>
       <p id="mobile-functions-count" role="status" aria-live="polite"></p><div id="mobile-functions-list"></div>
@@ -223,7 +209,7 @@ export function installMobileUX() {
           const button = document.createElement('button');
           button.type = 'button'; button.dataset.mobileRecent = view; button.dataset.channelGroup = page.group;
           const mark = document.createElement('span');
-          mark.textContent = page.glyph; mark.setAttribute('aria-hidden', 'true');
+          mark.append(icon(page.iconName));
           button.append(mark, document.createTextNode(page.label));
           recentList.append(button);
         }
@@ -417,7 +403,7 @@ function fillChannelCard(button, page, group) {
   const mark = document.createElement('span');
   mark.className = 'mobile-function-mark';
   mark.setAttribute('aria-hidden', 'true');
-  mark.textContent = page.glyph;
+  mark.append(window.DaynestIcons.create(page.iconName));
   const text = document.createElement('span');
   text.className = 'mobile-function-copy';
   const title = document.createElement('strong');
@@ -551,10 +537,15 @@ function installMobileMood(narrow, icon) {
   footer.className = 'mobile-mood-footer';
   footer.setAttribute('role', 'group');
   footer.setAttribute('aria-label', '心情日历操作');
-  const scene = document.createElement('div');
-  scene.className = 'mobile-mood-scene';
-  scene.setAttribute('aria-hidden', 'true');
-  calendar.after(footer, scene);
+  const monthSummary = document.createElement('section');
+  monthSummary.className = 'mobile-mood-summary';
+  monthSummary.setAttribute('aria-label', '月历记录概览');
+  const monthCopy = document.createElement('div');
+  const monthCount = document.createElement('strong');
+  const monthLatest = document.createElement('p');
+  monthCopy.append(monthCount, monthLatest);
+  monthSummary.append(icon('calendar-check'), monthCopy);
+  calendar.after(monthSummary, footer);
 
   function button(id, label, iconName) {
     const control = document.createElement('button');
@@ -570,7 +561,7 @@ function installMobileMood(narrow, icon) {
 
   const reviewHeader = document.createElement('header');
   reviewHeader.className = 'mobile-mood-review-head';
-  const reviewBack = button('mobile-mood-review-back', '‹ 月历');
+  const reviewBack = button('mobile-mood-review-back', '月历', 'back');
   reviewBack.setAttribute('aria-label', '返回心情月历');
   const reviewTitle = document.createElement('h2');
   reviewTitle.tabIndex = -1;
@@ -588,7 +579,7 @@ function installMobileMood(narrow, icon) {
   add.setAttribute('aria-haspopup', 'dialog');
   add.setAttribute('aria-controls', sheet.id);
   panel.append(sheet);
-  const close = button('mobile-mood-entry-close', '×');
+  const close = button('mobile-mood-entry-close', '', 'x');
   close.setAttribute('aria-label', '关闭心情记录');
   const deleteButton = card.querySelector('#delete-mood-entry');
   const deleteAnchor = document.createComment('delete mood');
@@ -687,6 +678,14 @@ function installMobileMood(narrow, icon) {
   let displayedMonth = monthTitle.textContent;
   let monthAnimation;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function summarizeMonth() {
+    const days = calendar.querySelectorAll('.mood-day.has-entry');
+    const last = days[days.length - 1];
+    monthCount.textContent = days.length ? `已记录 ${days.length} 天` : '这个月还没有心情记录';
+    monthLatest.textContent = last ? `最近一次 · ${Number(last.dataset.moodDate.slice(-2))}日 · ${last.getAttribute('aria-label').split('，')[1]}` : '点一个日期，记下那天的心情。';
+  }
+  new MutationObserver(summarizeMonth).observe(calendar, {childList:true});
+  summarizeMonth();
   new MutationObserver(() => {
     const next = monthTitle.textContent;
     if (next === displayedMonth) return;

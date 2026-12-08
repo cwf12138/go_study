@@ -1,7 +1,7 @@
 {
   "name": "daynest-android",
-  "version": "0.12.20",
-  "daynestAndroidVersionCode": 46,
+  "version": "0.12.23",
+  "daynestAndroidVersionCode": 49,
   "private": true,
   "description": "Daynest Android app connected to the personal cloud server",
   "engines": { "node": ">=22" },

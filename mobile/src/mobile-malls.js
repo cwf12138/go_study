@@ -14,8 +14,10 @@ export function installMobileMalls(maps) {
   document.addEventListener('DOMContentLoaded', () => {
     const slot = document.getElementById('trail-mall-slot');
     if (!slot) return;
+    const icon = name => window.DaynestIcons?.create(name) || document.createTextNode('');
+    const iconMarkup = name => window.DaynestIcons?.markup(name) || '';
     const store = createMallStore(window.indexedDB);
-    slot.innerHTML = `<details class="trail-place-filter" hidden><summary>筛选记录</summary>
+    slot.innerHTML = `<h3 class="trail-record-title">到访记录</h3><details class="trail-place-filter" hidden><summary>${iconMarkup('list-filter')}筛选记录</summary>
       <div class="trail-places-controls">
         <input type="search" data-mall-search aria-label="搜索商场" placeholder="搜索商场" maxlength="140">
         <select data-mall-sort aria-label="商场排序"><option value="recent">最近到访</option><option value="visits">到访次数</option><option value="rating">平均评分</option></select>
@@ -28,7 +30,7 @@ export function installMobileMalls(maps) {
     dialog.className = 'mall-dialog';
     dialog.setAttribute('aria-labelledby', 'mall-title');
     dialog.innerHTML = `
-      <header><h2 id="mall-title" data-mall-form-title>补记商场</h2><button type="button" data-mall-close aria-label="关闭商场表单">×</button></header>
+      <header><h2 id="mall-title" data-mall-form-title>补记商场</h2><button type="button" data-mall-close aria-label="关闭商场表单">${iconMarkup('x')}</button></header>
       <div class="mall-body">
         <form class="mall-form">
           <fieldset>
@@ -138,8 +140,15 @@ export function installMobileMalls(maps) {
       listPhotos.release();
       list.replaceChildren();
       if (!ready) return;
+      document.dispatchEvent(new CustomEvent('daynest:footprint-summary', {detail:{kind:'mall',places:groups.length,visits:rows.length}}));
       if (!matches.length) {
-        list.append(element('p', groups.length ? '没有找到符合筛选条件的到访。' : '还没有到访记录。', 'mall-empty'));
+        if (groups.length) list.append(element('p', '没有找到符合筛选条件的到访。', 'mall-empty'));
+        else {
+          const empty = element('div', '', 'trail-empty mall-empty'), mark = element('span', '', 'trail-empty-mark');
+          mark.append(icon('shopping-bag'));
+          empty.append(mark, element('strong','还没有商场足迹'), element('p','记录到访后，可以补上照片和评分。'));
+          list.append(empty);
+        }
         return;
       }
       for (const group of matches) {
@@ -148,15 +157,26 @@ export function installMobileMalls(maps) {
         card.open = open.has(group.key);
         const title = element('summary'), info = element('span', '', 'mall-list-name');
         const attached = group.visits.some(visit => visitPhotos(visit).length);
-        info.append(element('strong', group.name), element('small', [group.city, group.latest, attached && '有照片'].filter(Boolean).join(' · ')));
-        const hits = [`${group.visits.length} 次`];
-        if (group.ratings) hits.push(`★ ${group.averageRating.toFixed(1)}`);
-        title.append(info, element('span', hits.join(' · '), 'mall-list-count'));
+        const displayName = window.DaynestQuickVisit?.displayTitle(group.name) ?? group.name;
+        const meta = element('small', [group.city, group.latest].filter(Boolean).join(' · '));
+        if (attached) { meta.title = '有照片'; meta.append(icon('camera')); }
+        info.append(element('strong', displayName), meta);
+        const mark = element('span', '', 'trail-place-mark'), count = element('span', '', 'mall-list-count trail-place-count');
+        mark.append(icon('shopping-bag'));
+        count.append(element('span', `${group.visits.length} 次`));
+        if (group.ratings) {
+          const rating = element('span', '', 'mall-list-rating');
+          rating.append(icon('star'), document.createTextNode(group.averageRating.toFixed(1)));
+          count.prepend(rating);
+        }
+        count.append(icon('chevron-right'));
+        title.append(mark, info, count);
         card.append(title);
         const link = mallMapURL(group.place);
         if (link) {
-          const address = element('div', '', 'mall-list-address'), anchor = element('a', '在高德查看');
-          address.append(element('span', group.place.address || `${group.place.lat.toFixed(5)}, ${group.place.lng.toFixed(5)}`));
+          const address = element('div', '', 'mall-list-address'), anchor = element('a', '在高德查看', 'trail-action');
+          address.append(element('span', group.place.address || '位置已保存'));
+          anchor.prepend(icon('external-link'));
           anchor.href = link;
           anchor.rel = 'noreferrer';
           bindMallMapLink(anchor, maps, () => group.place, message => say(message, true));
@@ -167,31 +187,38 @@ export function installMobileMalls(maps) {
         for (const visit of group.visits) {
           const attachments = visitPhotos(visit);
           if (photosOnly && !attachments.length) continue;
-          const row = element('li'), copy = element('div', '', 'mall-visit-summary'), actions = element('div', '', 'mall-visit-actions');
-          const when = element('time', visit.day), remove = element('button', '删除记录', 'mall-visit-remove');
+          const row = element('li', '', 'trail-visit-row'), copy = element('div', '', 'mall-visit-summary');
+          const when = element('time', visit.day);
+          row.dataset.mallVisit = visit.id;
+          row.tabIndex = -1;
           when.dateTime = visit.day;
           copy.append(when);
           if (visit.rating) copy.append(element('span', ` · ${visit.rating} 分`));
           if (visit.notes) copy.append(element('small', visit.notes, 'mall-visit-note'));
-          const edit = element('button', '编辑记录', 'mall-visit-edit');
-          edit.type = 'button';
-          edit.dataset.editVisit = visit.id;
-          edit.disabled = busy;
-          edit.addEventListener('click', () => startEdit(visit));
-          remove.type = 'button';
-          remove.dataset.removeVisit = visit.id;
-          remove.setAttribute('aria-label', `删除${group.name} ${visit.day} 的到访`);
-          remove.addEventListener('click', () => removeVisit(visit));
-          remove.disabled = busy;
-          actions.append(edit, remove);
-          row.append(copy);
+          const actions = element('button', '', 'trail-action trail-action-more');
+          actions.type = 'button';
+          actions.dataset.mallVisitMore = '';
+          actions.disabled = busy;
+          actions.setAttribute('aria-haspopup', 'dialog');
+          actions.setAttribute('aria-label', `${visit.day} 到访的更多操作`);
+          actions.append(icon('ellipsis'));
+          actions.addEventListener('click',()=>window.DaynestVisitActions.open(displayName, {
+            edit:()=>startEdit(visit), delete:()=>removeVisit(visit)
+          }));
+          row.append(copy, actions);
           if (attachments.length) row.append(mallPhotoTiles(attachments, listPhotos, viewer.show));
-          row.append(actions);
           dates.append(row);
         }
         card.append(dates);
         list.append(card);
       }
+    }
+    let publishedRows;
+    function publishVisits(failed = false) {
+      if (!failed && publishedRows === rows) return;
+      publishedRows = rows;
+      const visits = rows.map(({id,name,city,day})=>({id,name,city,day}));
+      document.dispatchEvent(new CustomEvent('daynest:footprint-local',{detail:{visits,failed}}));
     }
     function update() {
       groups = groupsForVisits(rows);
@@ -199,6 +226,7 @@ export function installMobileMalls(maps) {
       fields.disabled = busy || !ready;
       syncFormState();
       paintList();
+      if (ready) publishVisits();
     }
     async function removeVisit(visit) {
       if (!owner || busy || !window.confirm(`删除 ${visit.day} 到访「${visit.name}」的记录和照片？`)) return;
@@ -270,7 +298,7 @@ export function installMobileMalls(maps) {
         ready = true;
         say('');
       } catch (_) {
-        if (isCurrent(snapshot)) { say('读取记录失败。', true); $('[data-mall-retry]').hidden=false; }
+        if (isCurrent(snapshot)) { say('读取记录失败。', true); $('[data-mall-retry]').hidden=false; publishVisits(true); }
       } finally {
         if (isCurrent(snapshot)) { busy = false; update(); }
       }
@@ -282,7 +310,21 @@ export function installMobileMalls(maps) {
       $('.mall-body').scrollTop = 0;
     }
     $('[data-mall-retry]').addEventListener('click',loadMalls);
-    document.addEventListener('daynest:footprint-tab',event=>{if(event.detail==='mall')loadMalls();});
+    document.addEventListener('daynest:footprint-tab',event=>{if(event.detail!=='checkin')loadMalls();});
+    document.getElementById('trail-list').addEventListener('click',event=>{
+      const button = event.target.closest('[data-trail-mall-visit]');
+      if (!button) return;
+      document.getElementById('mall-open').click();
+      search.value = '';
+      photosOnly = false;
+      photoFilter.setAttribute('aria-pressed','false');
+      paintList();
+      const visit = list.querySelector(`[data-mall-visit="${CSS.escape(button.dataset.trailMallVisit)}"]`);
+      if (!visit) return;
+      visit.closest('details').open = true;
+      visit.scrollIntoView({block:'nearest'});
+      visit.focus({preventScroll:true});
+    });
     document.addEventListener('daynest:footprint-action', event => {
       if (event.detail.kind!=='mall') return;
       const snapshot = owner;

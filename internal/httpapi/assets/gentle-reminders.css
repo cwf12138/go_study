@@ -70,6 +70,9 @@
 .gr-today{margin:8px 0 14px;padding:8px 0 12px}
 .gr-feedback:empty{display:none}
 .gr-notifications{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center}
+#gr-last-posted:empty { display: none; }
+.gr-trigger .gr-trigger-icon .dn-icon { width: 18px; height: 18px; }
+.gr-dialog .gr-icon-button .dn-icon,.gr-art .dn-icon { width: 22px; height: 22px; }
 .gr-notification-actions{display:flex;flex-wrap:wrap;gap:8px}
 #gr-notification-test-status{grid-column:1/-1;color:var(--gr-accent)}
 #gr-notification-test-status:empty{display:none}

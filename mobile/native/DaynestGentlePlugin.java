@@ -1,6 +1,7 @@
 package app.daynest.personal;
 
 import android.Manifest;
+import android.app.ActivityManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
@@ -23,6 +24,8 @@ public class DaynestGentlePlugin extends Plugin {
 
     @Override public void load() { readOpen(getActivity().getIntent()); }
 
+    @Override protected void handleOnResume() { GentleReminderReceiver.schedule(getContext()); }
+
     @Override protected void handleOnNewIntent(Intent intent) {
         if (readOpen(intent)) notifyListeners("opened", new JSObject(), true);
     }
@@ -44,6 +47,10 @@ public class DaynestGentlePlugin extends Plugin {
         call.resolve(new JSObject()
             .put("permitted", GentleReminderReceiver.permitted(getContext()))
             .put("exact", GentleReminderReceiver.exactAllowed(getContext()))
+            .put("scheduled", data.getBoolean("enabled", false) && GentleReminderReceiver.nearest(data) > 0)
+            .put("backgroundRestricted", Build.VERSION.SDK_INT >= 28
+                && getContext().getSystemService(ActivityManager.class).isBackgroundRestricted())
+            .put("lastPosted", Math.max(data.getLong("water_last_posted", 0), data.getLong("move_last_posted", 0)))
             .put("waterDue", data.getLong("water_due", 0))
             .put("moveDue", data.getLong("move_due", 0)));
     }

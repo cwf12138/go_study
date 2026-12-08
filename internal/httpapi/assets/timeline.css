@@ -1,57 +1,129 @@
-.trail-place-hub,.trail-history { width: 100%; max-width: 740px; margin-inline: auto; }
-.trail-home-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 16px; }
+.dn-icon { display: inline-block; width: 1.25em; height: 1.25em; flex: none; vertical-align: -.2em; }
+.trail-place-hub { width: 100%; max-width: 740px; margin-inline: auto; }
+.trail-atlas {
+  display: grid; align-content: space-between; position: relative; isolation: isolate; overflow: hidden;
+  min-height: 176px; padding: 20px; border-radius: 22px; gap: 18px;
+  background: linear-gradient(100deg,#173c31 5%,#143e32ee 32%,#123b3288 65%,#1a3d2822 100%), #173c31 url("/static/footprint-atlas.webp") center 54% / cover;
+  color: #f9fff1; box-shadow: 0 9px 22px -14px #183f32a6;
+}
+.trail-atlas-copy { position: relative; z-index: 1; min-width: 0; }
+.trail-atlas h3 { margin: 0; font-size: clamp(24px, 5vw, 32px); line-height: 1.15; letter-spacing: -.025em; color: inherit; }
+.trail-atlas p { margin: 10px 0 0; color: #e2efd8; font-size: 13px; font-variant-numeric: tabular-nums; }
+.trail-atlas p b { color: #f9fff1; font-size: 16px; }
+.trail-atlas p span { margin-inline: 2px; }
+.trail-atlas-pin {
+  position: absolute; top: 24px; right: clamp(23px, 10%, 80px); display: grid; place-items: center;
+  width: 46px; height: 46px; border-radius: 50%; background: #f2f4cb; color: #244633;
+  box-shadow: 0 0 0 8px #e8f2ca40, 0 3px 12px #0d3b2f4d; font-size: 20px;
+}
+.trail-home-header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; position: relative; z-index: 1; }
 .trail-home-header button,.trail-text-action { min-height: 44px; }
+.trail-home-header button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; margin: 0; padding: 8px 12px;
+  border-radius: 11px; border: 1px solid #dae8d08c; color: #fafff5; background: #133b30ca;
+  font: inherit; font-size: 13px; font-weight: 650; white-space: nowrap;
+}
+.trail-home-header button.primary { color: #153a2d; background: #dceeb5; border-color: #dceeb5; box-shadow: none; }
+.trail-home-header button.primary:hover { background: #e8f5cd; border-color: #e8f5cd; color: #153a2d; }
+.trail-home-header button:not(.primary):hover { color: #fff; background: #204b3e; }
+.trail-home-header button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .trail-text-action { padding: 7px 9px; border: 0; background: none; color: var(--muted); font: inherit; }
 .trail-text-action:hover { color: var(--ink); }
-.trail-place-tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); }
-.trail-place-tabs button { min-height: 44px; margin-bottom: -1px; padding: 0 3px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; }
-.trail-place-tabs button[aria-selected="true"] { border-color: var(--dn-accent,var(--blue)); color: var(--ink); font-weight: 700; }
-.trail-place-filter { margin: 4px 0 8px; }
-.trail-place-filter summary { width: fit-content; margin-left: auto; padding-block: 10px; min-height: 40px; cursor: pointer; color: var(--muted); font-size: 13px; }
+.trail-records { margin-top: 15px; padding: 12px 16px 8px; border: 1px solid var(--line); border-radius: var(--dn-card-radius,20px); background: var(--paper); }
+.trail-place-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 4px; padding: 4px; border-radius: 13px; background: var(--dn-background,#f1f5f1); }
+.trail-place-tabs button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: var(--dn-tap,44px); min-width: 0;
+  border: 1px solid transparent; border-radius: var(--dn-control-radius,11px); background: none; color: var(--muted); font: inherit; font-size: 13px; white-space: nowrap; padding-inline: 3px;
+}
+.trail-place-tabs button[aria-selected="true"] {
+  border-color: var(--line); background: var(--paper); color: var(--dn-accent,#155344); font-weight: 700; box-shadow: 0 2px 4px #173c3110;
+}
+.trail-record-pane { position: relative; min-width: 0; padding-top: 53px; }
+.trail-record-title { position: absolute; left: 0; top: 18px; margin: 0; color: var(--ink); font-size: 17px; }
+.trail-place-filter { margin: 0 0 9px; }
+.trail-place-filter summary {
+  display: flex; align-items: center; gap: 5px; position: absolute; inset: 6px 0 auto auto; min-height: 44px;
+  padding-inline: 5px; color: var(--muted); cursor: pointer; font-size: 13px; list-style: none;
+}
+.trail-place-filter summary::-webkit-details-marker,.trail-place-card summary::-webkit-details-marker { display: none; }
+.trail-place-filter:not([open]) { margin-bottom: 0; }
+.trail-place-filter[open] summary { color: var(--dn-accent,var(--blue)); }
 .trail-places-controls,.trail-checkin-fields { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; min-width: 0; }
 .trail-places-controls :is(input,select),#trail-checkin-form :is(input,textarea) { min-width: 0; width: 100%; background: var(--paper); font-size: 16px; }
 #trail-places-list,.mall-list { border-top: 1px solid var(--line); }
 .trail-places-empty,#trail-places-status,#trail-checkin-status { margin: 14px 0; color: var(--muted); font-size: 13px; }
 #trail-status:empty,#trail-places-status:empty,#trail-checkin-status:empty,#quick-visit-dialog p:empty { display: none; }
+.trail-empty { display: grid; justify-items: center; gap: 8px; padding: 20px 8px 24px; text-align: center; }
+.trail-empty strong { color: var(--ink); font-size: 15px; }
+.trail-empty p { margin: 0; color: var(--muted); font-size: 13px; }
+.trail-empty-mark,.trail-place-mark {
+  display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 12px;
+  background: var(--dn-accent-soft,#e6f0e7); color: var(--dn-accent,#15594c); font-size: 18px;
+}
+.trail-empty-mark { margin-bottom: 2px; border-radius: 15px; width: 52px; height: 52px; font-size: 20px; }
 .trail-place-card { border-bottom: 1px solid var(--line); }
-.trail-place-card > summary { list-style: none; display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 13px 3px; min-height: 60px; cursor: pointer; }
-.trail-place-card > summary::-webkit-details-marker { display: none; }
-.trail-place-card > summary > span:first-child { min-width: 0; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.trail-place-card:last-child { border-bottom: 0; }
+.trail-place-card > summary,.mall-list-item > summary {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 10px; align-items: center;
+  min-height: 67px; padding: 10px 0; list-style: none; cursor: pointer;
+}
+.trail-place-name { min-width: 0; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.trail-place-name strong,.mall-list-name strong { font-size: 15px; }
 .trail-place-card small,.trail-place-count { color: var(--muted); font-size: 12px; }
-.trail-place-count { flex: 0 0 auto; }
-.trail-place-count::after { content: '›'; padding-inline-start: 8px; }
-.trail-place-card[open] .trail-place-count::after { content: '⌄'; }
-.trail-place-actions,.trail-checkin-map-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; }
-.trail-place-card a,.trail-checkin-map-actions a,#trail-checkin-pin a,[data-quick-map] { color: var(--dn-accent,var(--blue)); font-size: 13px; font-weight: 600; }
-.trail-place-card ul { margin: 0; padding: 0 3px; list-style: none; }
-.trail-place-card li { border-top: 1px solid var(--line); display: flex; align-items: start; justify-content: space-between; gap: 8px; padding: 7px 0; }
-.trail-place-card li > div:first-child { min-width: 0; }
-.trail-place-card li p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
-.trail-place-card time { font-size: 13px; color: var(--muted); }
-.trail-visit-actions { display: flex; flex-shrink: 0; }
-.trail-visit-actions button { min-height: 44px; padding: 4px 7px; background: none; border: 0; color: var(--ink); }
-.trail-visit-actions [data-visit-delete] { color: var(--muted); }
-.trail-history { margin-top: 20px; border-top: 1px solid var(--line); }
-.trail-history > summary { padding: 13px 3px; cursor: pointer; font-size: 14px; color: var(--muted); }
-.trail-history-body { min-width: 0; padding: 0 3px 12px; }
-.trail-controls { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
-.trail-controls label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
-.trail-controls input,.trail-controls select { min-width: 0; background: var(--paper); }
-.trail-stats { display: flex; flex-wrap: wrap; gap: 14px; margin: 14px 0; }
-.trail-stats article { display: flex; align-items: baseline; gap: 7px; }
-.trail-stats span,#trail-status { font-size: 13px; color: var(--muted); }
-.trail-list { display: grid; }
-.trail-item { display: flex; align-items: center; gap: 10px; padding: 11px 3px; border-bottom: 1px solid var(--line); }
-.trail-item > div { flex: 1; min-width: 0; }
-.trail-item h4 { margin: 3px 0; overflow-wrap: anywhere; }
-.trail-item small,.trail-item time { color: var(--muted); font-size: 12px; }
-.trail-icon { color: var(--dn-accent,var(--blue)); flex-shrink: 0; }
-.trail-pagination { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 12px 0 0; font-size: 13px; }
-.trail-pagination button:disabled { opacity: .5; }
+.trail-place-count { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.trail-place-count > .dn-icon { width: 14px; height: 14px; }
+:is(.trail-place-card,.mall-list-item)[open] .trail-place-count > .dn-icon { transform: rotate(90deg); }
+.trail-place-actions,.trail-checkin-map-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.trail-place-actions { margin: 2px 0 10px; }
+.trail-action {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: var(--dn-tap,44px); padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--dn-control-radius,11px);
+  background: var(--paper); color: var(--dn-accent,var(--blue)); font: inherit; font-size: 13px; font-weight: 650; text-decoration: none;
+}
+.trail-action:hover { background: var(--dn-accent-soft,var(--canvas)); }
+.trail-action-more { width: var(--dn-tap,44px); padding: 0; align-self: start; color: var(--ink); }
+.trail-action-more .dn-icon { width: 20px; height: 20px; }
+.trail-checkin-map-actions a,#trail-checkin-pin a,[data-quick-map] { color: var(--dn-accent,var(--blue)); font-size: 13px; font-weight: 600; }
+.trail-place-card ul { margin: 0; padding: 0; list-style: none; }
+.trail-visit-row { border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 8px 0; }
+.trail-visit-row > :nth-child(n+3) { grid-column: 1/-1; }
+.trail-visit-row p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.trail-visit-row time { font-size: 13px; color: var(--muted); }
+.trail-visit-row:focus { outline: 2px solid var(--dn-accent,var(--blue)); outline-offset: 2px; border-radius: var(--dn-control-radius,11px); }
+:root[data-theme="dark"] .trail-atlas { background-image: linear-gradient(100deg,#152a25 7%,#182e27ee 34%,#172e2977 65%,#16292266 100%),url("/static/footprint-atlas.webp"); }
+:root[data-theme="dark"] .trail-place-tabs { background: var(--dn-background,#172234); }
+:root[data-theme="dark"] .trail-place-tabs button[aria-selected="true"] { color: var(--dn-accent,var(--ink)); }
+:root[data-theme="dark"] .trail-empty-mark,:root[data-theme="dark"] .trail-place-mark { background: var(--dn-accent-soft,#223a35); color: var(--dn-accent,#93cfb2); }
+.trail-chronology { padding-top: 12px; }
+.trail-controls { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 8px; }
+.trail-controls :is(input,select) { min-width: 0; min-height: var(--dn-tap,44px); padding-inline: 8px; background: var(--paper); font-size: 16px; }
+#trail-status { font-size: 13px; color: var(--muted); }
+.trail-list { display: grid; gap: 8px; }
+.trail-day h4 { margin: 12px 0 0; padding-bottom: 5px; color: var(--muted); font-size: 13px; font-weight: 650; }
+.trail-chronology-row {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 10px;
+  width: 100%; min-height: 65px; padding: 8px 0; border: 0; border-top: 1px solid var(--line); text-align: start;
+  background: transparent; color: var(--ink);
+}
+button.trail-chronology-row:hover { background: var(--dn-background,var(--canvas)); }
+.trail-chronology-row small,.trail-chronology-row > .dn-icon { color: var(--muted); font-size: 12px; }
+.trail-mall-mark { background: var(--dn-record-tint); color: var(--dn-record-mark); }
+#trail-next { width: 100%; min-height: var(--dn-tap,44px); margin-top: 8px; }
+#trail-visit-actions { width: min(430px,calc(100vw - 24px)); padding: 0; border: 1px solid var(--line); border-radius: var(--dn-card-radius,20px); background: var(--paper); color: var(--ink); }
+#trail-visit-actions[open] { display: block; }
+#trail-visit-actions::backdrop { background: #10192385; }
+#trail-visit-actions > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+#trail-visit-actions h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+#trail-visit-actions header button { min-width: var(--dn-tap,44px); min-height: var(--dn-tap,44px); }
+.trail-sheet-actions { display: grid; padding: 8px 14px 12px; }
+.trail-sheet-actions button { display: flex; align-items: center; gap: 10px; min-height: 50px; padding-inline: 8px; background: transparent; border: 0; color: var(--ink); text-align: start; }
+.trail-sheet-actions button + button { border-top: 1px solid var(--line); }
+.trail-sheet-actions [data-record-delete] { color: var(--danger); }
+.trail-sheet-actions button:hover { background: var(--dn-background,var(--canvas)); }
 #trail-checkin-dialog,#quick-visit-dialog { width: min(460px,calc(100vw - 24px)); max-height: calc(var(--mobile-viewport-height,100dvh) - 24px); padding: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); color: var(--ink); }
 #trail-checkin-dialog::backdrop,#quick-visit-dialog::backdrop { background: #10192385; }
 #trail-checkin-dialog > header,#quick-visit-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
-#trail-checkin-dialog h3,#quick-visit-dialog h3 { margin: 0; font-size: 18px; }
+#trail-checkin-dialog h3,#quick-visit-dialog h2 { margin: 0; font-size: 18px; }
 #trail-checkin-form,#quick-visit-dialog form { display: grid; gap: 13px; padding: 16px; }
 #trail-checkin-form label,#quick-visit-dialog label { display: grid; gap: 6px; min-width: 0; font-size: 13px; }
 .trail-checkin-fields { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
@@ -63,10 +135,19 @@
 #quick-visit-dialog input { width: 100%; font-size: 16px; }
 #quick-visit-dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 #quick-visit-dialog [data-quick-place] { display: grid; gap: 5px; }
+.quick-place-heading { display: flex; align-items: center; gap: 11px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.quick-place-heading > div { min-width: 0; }
+#quick-visit-dialog [data-quick-name] { font-size: 1.2rem; overflow-wrap: anywhere; }
+#quick-visit-dialog [data-quick-provider] { width: min(100%,36ch); }
+#quick-visit-dialog .quick-place-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+#quick-visit-dialog .quick-place-actions a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+@media(max-width:600px) {
+  #quick-visit-dialog footer button[type="submit"] { flex: 1; }
+}
 #panel-timeline [hidden],#quick-visit-dialog [hidden] { display: none !important; }
 @media(max-width: 480px) {
-  .trail-home-header { margin: 0 0 13px; gap: 4px 9px; }
+  .trail-atlas { padding: 17px; min-height: 164px; }
+  .trail-records { padding-inline: 13px; }
   .trail-home-header .primary { flex: 1; }
   #trail-checkin-dialog,#quick-visit-dialog { margin: auto auto max(9px,env(safe-area-inset-bottom)); }
-  .trail-controls label { flex: 1 1 115px; }
 }

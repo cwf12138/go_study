@@ -82,4 +82,10 @@ final class GentleReminderSchedule {
             }
         }
     }
+
+    long nextAfterMiss(long due, long now, int interval) {
+        if (now - due > 24 * 60 * MINUTE) return nextFrom(now, interval);
+        do { due = nextFrom(due, interval); } while (due <= now);
+        return due;
+    }
 }

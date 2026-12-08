@@ -8,11 +8,14 @@ import android.content.Intent;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.location.Address;
+import android.location.Geocoder;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -22,6 +25,12 @@ import android.text.util.Linkify;
 import android.widget.TextView;
 
 import androidx.activity.result.ActivityResult;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -41,6 +50,8 @@ import com.amap.apis.utils.core.api.AMapUtilCoreApi;
     @Permission(alias = "foregroundLocation", strings = {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION})
 })
 public class DaynestMapsPlugin extends Plugin {
+    private static final long ADDRESS_TIMEOUT = 4500L;
+    private static final ExecutorService GEOCODING = Executors.newSingleThreadExecutor();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private PluginCall locating;
     private AMapLocationClient amap;
@@ -99,16 +110,12 @@ public class DaynestMapsPlugin extends Plugin {
                 AMapUtilCoreApi.setCollectInfoEnable(false);
                 AMapLocationClient.setApiKey(key);
                 amap = new AMapLocationClient(context);
-                amap.setLocationOption(new AMapLocationClientOption().setOnceLocation(true).setNeedAddress(true)
-                    .setLocationCacheEnable(false).setHttpTimeOut(7000));
+                amap.setLocationOption(new AMapLocationClientOption().setOnceLocation(true).setNeedAddress(false)
+                    .setLocationCacheEnable(false).setHttpTimeOut(8000));
                 amap.setLocationListener(location -> handler.post(() -> {
                     if (locating != call || amap == null) return;
                     if (location != null && location.getErrorCode() == 0 && validPoint(location)) {
-                        JSObject result = point(location, AMapLocation.COORD_TYPE_GCJ02.equalsIgnoreCase(location.getCoordType()) ? "gcj02" : "wgs84");
-                        result.put("name", firstName(location.getAoiName(), location.getPoiName()));
-                        result.put("address", location.getAddress());
-                        result.put("city", location.getCity());
-                        finishLocation(result, null, null);
+                        resolveAmapAddress(call, location);
                     } else startSystemLocation();
                 }));
                 handler.postDelayed(this::startSystemLocation, 8000);
@@ -119,6 +126,37 @@ public class DaynestMapsPlugin extends Plugin {
         startSystemLocation();
     }
 
+    private void resolveAmapAddress(PluginCall call, AMapLocation location) {
+        handler.removeCallbacksAndMessages(null);
+        boolean gcj = AMapLocation.COORD_TYPE_GCJ02.equalsIgnoreCase(location.getCoordType());
+        JSObject result = point(location, gcj ? "gcj02" : "wgs84");
+        Runnable fallback = () -> {
+            if (locating != call) return;
+            stopAmap();
+            if (gcj) finishLocation(result, null, null);
+            else resolveSystemAddress(call, location, result);
+        };
+        handler.postDelayed(fallback, ADDRESS_TIMEOUT);
+        try {
+            amap.setReGeoLocationCallback(address -> handler.post(() -> {
+                if (locating != call || amap == null) return;
+                if (address == null || (!hasText(address.getAddress()) && !hasText(address.getPoiName()) && !hasText(address.getAoiName()))) {
+                    handler.removeCallbacks(fallback);
+                    fallback.run();
+                    return;
+                }
+                result.put("name", firstName(address.getAoiName(), address.getPoiName()));
+                result.put("address", address.getAddress());
+                result.put("city", address.getCity());
+                finishLocation(result, null, null);
+            }));
+            amap.getReGeoLocation(location);
+        } catch (RuntimeException unavailable) {
+            handler.removeCallbacks(fallback);
+            fallback.run();
+        }
+    }
+
     private void startSystemLocation() {
         if (locating == null || listener != null) return;
         handler.removeCallbacksAndMessages(null);
@@ -127,7 +165,11 @@ public class DaynestMapsPlugin extends Plugin {
         listener = new LocationListener() {
             @Override public void onLocationChanged(Location location) {
                 long age = SystemClock.elapsedRealtimeNanos() - location.getElapsedRealtimeNanos();
-                if (age >= 0 && age < 30_000_000_000L && validPoint(location)) finishLocation(point(location, "wgs84"), null, null);
+                if (age >= 0 && age < 30_000_000_000L && validPoint(location)) {
+                    handler.removeCallbacks(timeout);
+                    stopSystemLocation();
+                    resolveSystemAddress(locating, location, point(location, "wgs84"));
+                }
             }
             @Override public void onProviderEnabled(String provider) {}
             @Override public void onProviderDisabled(String provider) {}
@@ -145,8 +187,45 @@ public class DaynestMapsPlugin extends Plugin {
         else finishLocation(null, "手机定位不可用，请检查系统定位或手动补记。", "LOCATION_UNAVAILABLE");
     }
 
-    private static String firstName(String area, String poi) {
-        return area != null && !area.trim().isEmpty() ? area : poi;
+    private void resolveSystemAddress(PluginCall call, Location location, JSObject result) {
+        if (!Geocoder.isPresent()) { finishLocation(result, null, null); return; }
+        Geocoder geocoder = new Geocoder(getContext(), Locale.getDefault());
+        double lat = location.getLatitude(), lng = location.getLongitude();
+        handler.postDelayed(() -> { if (locating == call) finishLocation(result, null, null); }, ADDRESS_TIMEOUT);
+        if (Build.VERSION.SDK_INT >= 33) {
+            try {
+                geocoder.getFromLocation(lat, lng, 1, new Geocoder.GeocodeListener() {
+                    @Override public void onGeocode(List<Address> addresses) { deliverSystemAddress(call, result, addresses); }
+                    @Override public void onError(String error) { deliverSystemAddress(call, result, null); }
+                });
+            } catch (RuntimeException unavailable) { deliverSystemAddress(call, result, null); }
+        } else {
+            GEOCODING.execute(() -> {
+                List<Address> addresses = null;
+                try { addresses = geocoder.getFromLocation(lat, lng, 1); }
+                catch (IOException | RuntimeException unavailable) { /* The point is still available. */ }
+                deliverSystemAddress(call, result, addresses);
+            });
+        }
+    }
+
+    private void deliverSystemAddress(PluginCall call, JSObject result, List<Address> addresses) {
+        handler.post(() -> {
+            if (locating != call) return;
+            if (addresses != null && !addresses.isEmpty()) {
+                Address address = addresses.get(0);
+                result.put("name", firstName(address.getPremises(), address.getThoroughfare()));
+                result.put("address", address.getAddressLine(0));
+                result.put("city", firstName(address.getLocality(), address.getSubAdminArea()));
+            }
+            finishLocation(result, null, null);
+        });
+    }
+
+    private static boolean hasText(String value) { return value != null && !value.trim().isEmpty(); }
+
+    private static String firstName(String preferred, String alternative) {
+        return hasText(preferred) ? preferred : alternative;
     }
 
     private static boolean validPoint(Location location) {
@@ -165,15 +244,19 @@ public class DaynestMapsPlugin extends Plugin {
         amap = null;
     }
 
+    private void stopSystemLocation() {
+        if (listener != null) systemLocation.removeUpdates(listener);
+        listener = null;
+        systemLocation = null;
+    }
+
     private void finishLocation(JSObject result, String error, String code) {
         if (locating == null) return;
         PluginCall call = locating;
         locating = null;
         handler.removeCallbacksAndMessages(null);
         stopAmap();
-        if (listener != null) systemLocation.removeUpdates(listener);
-        listener = null;
-        systemLocation = null;
+        stopSystemLocation();
         if (result != null) call.resolve(result);
         else call.reject(error, code);
     }
