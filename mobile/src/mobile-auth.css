@@ -1,13 +1,13 @@
 .daynest-native #auth-view {
-  --auth-ink: #192924;
-  --auth-muted: #54665e;
-  --auth-paper: #fffefa;
-  --auth-line: #d6e0da;
-  --auth-accent: #17634f;
-  --auth-on-accent: #fff;
-  --auth-field: #f6f8f5;
-  --auth-error: #9b222f;
-  --auth-error-paper: #fff0ed;
+  --auth-ink: var(--ink);
+  --auth-muted: var(--muted);
+  --auth-paper: var(--paper);
+  --auth-line: var(--line);
+  --auth-accent: var(--dn-accent);
+  --auth-on-accent: var(--dn-on-accent);
+  --auth-field: var(--dn-field);
+  --auth-error: var(--dn-danger);
+  --auth-error-paper: var(--dn-danger-soft);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
@@ -20,18 +20,7 @@
   margin: 0;
   padding: 0;
   color: var(--auth-ink);
-  background: #163d32;
-}
-[data-theme="dark"] .daynest-native #auth-view {
-  --auth-ink: #edf4ef;
-  --auth-muted: #b2c6bb;
-  --auth-paper: #14221e;
-  --auth-line: #456058;
-  --auth-accent: #a9e1ce;
-  --auth-on-accent: #14342a;
-  --auth-field: #1d3029;
-  --auth-error: #ffb4ba;
-  --auth-error-paper: #40272c;
+  background: var(--dn-background);
 }
 .daynest-native #auth-view.hidden { display: none; }
 .daynest-native #auth-view .hero {
@@ -43,10 +32,11 @@
   gap: 10px;
   min-height: clamp(132px, 24dvh, 210px);
   padding: 24px max(24px, calc((100vw - 402px) / 2)) 35px;
-  color: #f5fcf7;
-  background: linear-gradient(135deg, #143b32 14%, #215d48);
+  border-radius: 0;
+  color: var(--auth-ink);
+  background: var(--dn-cover-wash), var(--dn-art) center 10% / cover no-repeat;
 }
-.daynest-native #auth-view .hero > p { margin: 0; color: #c6e0d5; font-size: 15px; }
+.daynest-native #auth-view .hero > p { margin: 0; color: var(--auth-muted); font-size: 15px; }
 .auth-brand { display: flex; align-items: center; gap: 11px; font-size: 28px; font-weight: 740; letter-spacing: -.045em; }
 .auth-brand-mark {
   display: grid;
@@ -54,14 +44,8 @@
   width: 43px;
   height: 43px;
   border-radius: 14px;
-  color: #123d2e;
-  background: #c3ead9;
-  font-size: 24px;
+  background: var(--dn-accent-soft);
 }
-.auth-hero-art { position: absolute; z-index: -1; right: -24px; bottom: -46px; width: 188px; height: 188px; transform: rotate(-22deg); pointer-events: none; }
-.auth-hero-art i { position: absolute; inset: 0; border: 1px solid #c2e9cf45; border-radius: 43px; }
-.auth-hero-art i:nth-child(2) { inset: 20px; background: #badfc610; }
-.auth-hero-art i:nth-child(3) { inset: 40px; background: #badfc617; }
 .daynest-native #auth-view .auth-card {
   z-index: 1;
   display: flex;

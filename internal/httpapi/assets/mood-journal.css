@@ -1,10 +1,17 @@
 /* Mood journal: quiet surfaces, expressive records, one color per emotion. */
 #panel-moods {
   --mood-icon-size: 38px;
-  --journal-accent: #566b5b;
-  --journal-paper: color-mix(in srgb, var(--paper) 97%, #efd064);
-  --journal-soft: color-mix(in srgb, var(--journal-accent) 6%, var(--paper));
-  --journal-border: color-mix(in srgb, var(--ink) 10%, var(--paper));
+  --journal-accent: var(--dn-accent);
+  --journal-on-accent: var(--dn-on-accent);
+  --journal-ink: var(--ink);
+  --journal-muted: var(--muted);
+  --journal-paper: var(--paper);
+  --journal-soft: var(--dn-accent-soft);
+  --journal-border: color-mix(in srgb,var(--ink) 23%,transparent);
+  padding:clamp(12px,2vw,28px); border-radius:24px; color:var(--journal-ink);
+  background:var(--journal-paper) var(--dn-mood-wash) center / cover no-repeat;
+  background-image:var(--dn-mood-wash),var(--dn-art);
+  background-position:center bottom;
 }
 #panel-moods [data-mood-choice="awful"], #panel-moods [data-emotion="awful"] { --mood-tint:#baa9dc; --mood-ink:#594578; }
 #panel-moods [data-mood-choice="low"], #panel-moods [data-emotion="low"] { --mood-tint:#8cbad8; --mood-ink:#365c78; }
@@ -19,7 +26,7 @@
 
 #panel-moods .mood-workspace { display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); grid-template-areas:"calendar entry" "trend insights"; gap:22px; align-items:stretch; }
 #panel-moods .mood-main-column, #panel-moods .mood-side-column { display:contents; }
-#panel-moods .surface { min-width:0; height:100%; padding:28px; border:1px solid var(--journal-border); border-radius:20px; background:var(--journal-paper); box-shadow:0 3px 14px #17203303; }
+#panel-moods .surface { min-width:0; height:100%; padding:28px; border:1px solid var(--journal-border); border-radius:20px; background:color-mix(in srgb,var(--journal-paper) 88%,transparent); box-shadow:0 3px 14px #17203303; }
 #panel-moods .mood-calendar-card { grid-area:calendar; display:flex; flex-direction:column; }
 #panel-moods .mood-entry-card { grid-area:entry; }
 #panel-moods .mood-trend-card { grid-area:trend; display:flex; flex-direction:column; }
@@ -32,7 +39,13 @@
   display:inline-flex; min-height:44px; align-items:center; justify-content:center; gap:7px; padding:4px 5px;
   border:0; border-radius:10px; background:transparent; color:inherit; font:inherit; white-space:nowrap;
 }
-#mood-month-open span:last-child { color:var(--muted); font-size:.82em; }
+.mood-month-chevron {
+  display:grid; place-items:center; width:27px; height:27px; flex:none;
+  border:1px solid var(--journal-border); border-radius:8px;
+  background:var(--journal-soft); color:var(--journal-accent);
+}
+.mood-month-chevron .dn-icon { width:17px; height:17px; }
+#mood-month-open[aria-expanded="true"] .mood-month-chevron .dn-icon { transform:rotate(180deg); }
 #mood-month-open:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
 #mood-month-dialog {
   width:min(360px, calc(100vw - 28px)); max-width:100%; padding:20px; border:1px solid var(--line); border-radius:18px;
@@ -67,7 +80,7 @@
   padding:0; border:1px solid var(--journal-border); border-radius:50%;
 }
 #panel-moods .mood-day.future:not(.has-entry) .mood-date { border-style:dashed; }
-#panel-moods .mood-day.today .mood-date { border-color:var(--journal-accent); border-radius:999px; background:var(--journal-accent); color:var(--paper); }
+#panel-moods .mood-day.today .mood-date { border-color:var(--journal-accent); border-radius:999px; background:var(--journal-accent); color:var(--journal-on-accent); }
 #panel-moods .mood-day:not(.has-entry) .mood-face { display:none; }
 #panel-moods .mood-avatar { display:block; width:38px; height:38px; object-fit:contain; flex-shrink:0; pointer-events:none; user-select:none; }
 #panel-moods .mood-face .mood-avatar { width:100%; height:100%; }
@@ -98,7 +111,7 @@
 #panel-moods #mood-note { min-height:124px; padding:13px 15px; font-size:15px; line-height:1.8; resize:vertical; }
 #panel-moods .mood-writing-meta { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; color:var(--muted); font-size:12px; line-height:1.6; }
 #panel-moods .mood-writing-meta > span:last-child { white-space:nowrap; }
-#panel-moods .mood-form .primary { min-height:46px; border:0; border-radius:12px; background:var(--journal-accent); color:#fff; box-shadow:none; font-size:15px; font-weight:600; }
+#panel-moods .mood-form .primary { min-height:46px; border:0; border-radius:12px; background:var(--journal-accent); color:var(--journal-on-accent); box-shadow:none; font-size:15px; font-weight:600; }
 #panel-moods #delete-mood-entry { flex-shrink:0; font-size:12px; font-weight:500; }
 #panel-moods #delete-mood-entry:disabled { opacity:.35; }
 #panel-moods .mood-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:24px 0; padding:18px 0; border-top:1px solid var(--journal-border); border-bottom:1px solid var(--journal-border); }
@@ -133,9 +146,7 @@
   #panel-moods .mood-picker button:hover .mood-avatar { transform:translateY(-2px); }
   #panel-moods .mood-form .primary:hover { filter:brightness(1.08); }
 }
-:root[data-theme="dark"] #panel-moods { --journal-accent:#a7c0ad; --journal-paper:var(--paper); --journal-border:var(--line); }
 :root[data-theme="dark"] #panel-moods [data-mood-choice] { --mood-ink:var(--mood-tint); }
-:root[data-theme="dark"] #panel-moods .mood-form .primary { color:#1b2920; }
 @media(max-width:1179px) {
   #panel-moods .mood-workspace { grid-template-columns:minmax(0,1fr); grid-template-areas:"calendar" "entry" "trend" "insights"; }
   #panel-moods .mood-calendar { flex:none; min-height:0; grid-auto-rows:minmax(76px,1fr); }

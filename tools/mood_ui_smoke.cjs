@@ -17,7 +17,7 @@ assert.match(css,/#panel-moods \.mood-avatar[^}]*object-fit:contain/,'sticker si
 assert.match(css,/grid-template-areas:"calendar entry" "trend insights"/,'desktop rows must stay aligned');
 assert.ok(css.includes('prefers-reduced-motion'));
 assert.ok(css.includes(':root[data-theme="dark"] #panel-moods'));
-assert.doesNotMatch(css,/linear-gradient|mood-hero-art/,'no mixed 3D or gradient decoration');
+assert.doesNotMatch(css,/mood-hero-art/,'the original hero overlay stays retired');
 assert.equal((pickerHTML.match(/loading="lazy"/g)||[]).length,5,'hidden panel must not eagerly fetch all illustrations');
 assert.doesNotMatch(pickerHTML,/😣|🙁|😐|🙂|😄/,'do not fall back to platform emoji');
 for(const id of ['mood-today','mood-draft-status','mood-note-count'])assert.ok(html.includes(`id="${id}"`));

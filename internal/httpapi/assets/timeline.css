@@ -3,29 +3,29 @@
 .trail-atlas {
   display: grid; align-content: space-between; position: relative; isolation: isolate; overflow: hidden;
   min-height: 176px; padding: 20px; border-radius: 22px; gap: 18px;
-  background: linear-gradient(100deg,#173c31 5%,#143e32ee 32%,#123b3288 65%,#1a3d2822 100%), #173c31 url("/static/footprint-atlas.webp") center 54% / cover;
-  color: #f9fff1; box-shadow: 0 9px 22px -14px #183f32a6;
+  background: linear-gradient(100deg,#392a40 7%,#392a40ee 32%,#392a4077 65%,#2f283f28), #392a40 url("/static/footprint-atlas.webp") center 54% / cover;
+  color: #fff8ef; box-shadow: var(--dn-shadow);
 }
 .trail-atlas-copy { position: relative; z-index: 1; min-width: 0; }
 .trail-atlas h3 { margin: 0; font-size: clamp(24px, 5vw, 32px); line-height: 1.15; letter-spacing: -.025em; color: inherit; }
-.trail-atlas p { margin: 10px 0 0; color: #e2efd8; font-size: 13px; font-variant-numeric: tabular-nums; }
-.trail-atlas p b { color: #f9fff1; font-size: 16px; }
+.trail-atlas p { margin: 10px 0 0; color: #efdeed; font-size: 13px; font-variant-numeric: tabular-nums; }
+.trail-atlas p b { color: #fff8ef; font-size: 16px; }
 .trail-atlas p span { margin-inline: 2px; }
 .trail-atlas-pin {
   position: absolute; top: 24px; right: clamp(23px, 10%, 80px); display: grid; place-items: center;
-  width: 46px; height: 46px; border-radius: 50%; background: #f2f4cb; color: #244633;
-  box-shadow: 0 0 0 8px #e8f2ca40, 0 3px 12px #0d3b2f4d; font-size: 20px;
+  width: 46px; height: 46px; border-radius: 50%; background: #f6e7cd; color: #66401f;
+  box-shadow: 0 0 0 8px #f6e7cd40, 0 3px 12px #392a404d; font-size: 20px;
 }
 .trail-home-header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; position: relative; z-index: 1; }
 .trail-home-header button,.trail-text-action { min-height: 44px; }
 .trail-home-header button {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; margin: 0; padding: 8px 12px;
-  border-radius: 11px; border: 1px solid #dae8d08c; color: #fafff5; background: #133b30ca;
+  border-radius: var(--dn-control-radius); border: 1px solid #ecd7ec9c; color: #fff8ef; background: #392a40dc;
   font: inherit; font-size: 13px; font-weight: 650; white-space: nowrap;
 }
-.trail-home-header button.primary { color: #153a2d; background: #dceeb5; border-color: #dceeb5; box-shadow: none; }
-.trail-home-header button.primary:hover { background: #e8f5cd; border-color: #e8f5cd; color: #153a2d; }
-.trail-home-header button:not(.primary):hover { color: #fff; background: #204b3e; }
+.trail-home-header button.primary { color: #322239; background: #e3c7f6; border-color: #e3c7f6; box-shadow: none; }
+.trail-home-header button.primary:hover { background: #efd9fa; border-color: #efd9fa; color: #322239; }
+.trail-home-header button:not(.primary):hover { color: #fff8ef; background: #584160; }
 .trail-home-header button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .trail-text-action { padding: 7px 9px; border: 0; background: none; color: var(--muted); font: inherit; }
 .trail-text-action:hover { color: var(--ink); }
@@ -90,7 +90,7 @@
 .trail-visit-row p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 .trail-visit-row time { font-size: 13px; color: var(--muted); }
 .trail-visit-row:focus { outline: 2px solid var(--dn-accent,var(--blue)); outline-offset: 2px; border-radius: var(--dn-control-radius,11px); }
-:root[data-theme="dark"] .trail-atlas { background-image: linear-gradient(100deg,#152a25 7%,#182e27ee 34%,#172e2977 65%,#16292266 100%),url("/static/footprint-atlas.webp"); }
+:root[data-theme="dark"] .trail-atlas { background-image: linear-gradient(100deg,#251c2f 7%,#2c2135ee 34%,#31233f88 65%,#31233f55),url("/static/footprint-atlas.webp"); }
 :root[data-theme="dark"] .trail-place-tabs { background: var(--dn-background,#172234); }
 :root[data-theme="dark"] .trail-place-tabs button[aria-selected="true"] { color: var(--dn-accent,var(--ink)); }
 :root[data-theme="dark"] .trail-empty-mark,:root[data-theme="dark"] .trail-place-mark { background: var(--dn-accent-soft,#223a35); color: var(--dn-accent,#93cfb2); }

@@ -1973,10 +1973,13 @@
       return selectMoodMonth(monthKey(today), localDateKey(today));
     });
     const moodMonthDialog = $("#mood-month-dialog");
-    $("#mood-month-open").addEventListener("click", () => {
+    const moodMonthOpen = $("#mood-month-open");
+    moodMonthOpen.addEventListener("click", () => {
       $("#mood-month-input").value = state.moodMonth;
       moodMonthDialog.showModal();
+      moodMonthOpen.setAttribute("aria-expanded", "true");
     });
+    moodMonthDialog.addEventListener("close", () => moodMonthOpen.setAttribute("aria-expanded", String(moodMonthDialog.open)));
     $("#mood-month-close").addEventListener("click", () => moodMonthDialog.close());
     $("#mood-month-form").addEventListener("submit", event => {
       event.preventDefault();

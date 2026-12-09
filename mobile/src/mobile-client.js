@@ -306,8 +306,7 @@ function installMobileAuth(actions) {
   const tabs = card.querySelector('.tabs');
   const login = document.getElementById('login-form'), register = document.getElementById('register-form');
   const forms = [login, register];
-  hero.innerHTML = `<div class="auth-brand"><span class="auth-brand-mark" aria-hidden="true">✓</span><span>Daynest</span></div>
-    <div class="auth-hero-art" aria-hidden="true"><i></i><i></i><i></i></div>
+  hero.innerHTML = `<div class="auth-brand"><span class="auth-brand-mark" aria-hidden="true"><img src="/static/mood-art/neutral-wisp-v4.png" width="35" height="35" alt=""></span><span>Daynest</span></div>
     <p>安排日程，记录生活。</p>`;
   const intro = document.createElement('header');
   intro.innerHTML = '<h1 id="mobile-auth-heading">欢迎回来</h1><p id="mobile-auth-description">使用邮箱登录你的 Daynest 账号。</p>';

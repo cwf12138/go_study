@@ -6,9 +6,9 @@
     <meta name="description" content="日常 Daynest：日程、待办、随手记录与个人成长的生活空间">
     <title>日常 · Daynest</title>
     <link rel="stylesheet" href="/static/styles.css?v=20260901-6&search=20261130&focus=20261130">
-    <link rel="stylesheet" href="/static/mood-journal.css?v=20260924-mood-unified&mood=20261127&stickers=4">
+    <link rel="stylesheet" href="/static/mood-journal.css?v=20261210-theme">
 <!-- web-only -->    <link rel="stylesheet" href="/static/focus-studio.css?v=20261130-timer"><!-- /web-only -->
-    <link rel="stylesheet" href="/static/timeline.css?v=20261209-journal">
+    <link rel="stylesheet" href="/static/timeline.css?v=20261210-theme">
     <script src="/static/daynest-icons.js?v=2"></script>
     <link rel="stylesheet" href="/static/daily-checkins.css?v=20261206">
     <link rel="stylesheet" href="/static/sync-status.css?v=20260909-1">
@@ -52,10 +52,11 @@
 <!-- web-only -->    <link rel="stylesheet" href="/static/todo-drafts.css?v=20261118-1"><!-- /web-only -->
     <link rel="stylesheet" href="/static/product-scope.css?v=20261125&retired=20261126">
     <link rel="stylesheet" href="/static/calendar-workspace.css?v=20261202">
-    <link rel="stylesheet" href="/static/layout.css?v=20260922-1&retired=20261126">
     <!-- android-only
     <link rel="stylesheet" href="/static/destinations.css">
     /android-only -->
+    <link rel="stylesheet" href="/static/woodland-theme.css?v=1">
+    <link rel="stylesheet" href="/static/layout.css?v=20260922-1&retired=20261126">
   </head>
   <body>
           <dialog id="daily-dialog" aria-labelledby="daily-dialog-title">
@@ -341,7 +342,13 @@
             <div class="mood-workspace">
               <div class="mood-main-column">
                 <article class="surface mood-calendar-card">
-                  <div class="mood-calendar-head"><div><h3><button id="mood-month-open" type="button" aria-haspopup="dialog" aria-controls="mood-month-dialog"><span id="mood-month-title" aria-live="polite">本月</span><span aria-hidden="true">⌄</span></button></h3><p class="mood-section-caption">一个表情，留住一天。</p></div><div class="mood-month-actions"><button id="mood-prev-month" class="mood-icon-button" type="button" aria-label="上一个月"><span data-dn-icon="chevron-left"></span></button><button id="mood-next-month" class="mood-icon-button" type="button" aria-label="下一个月"><span data-dn-icon="chevron-right"></span></button></div></div>
+                  <div class="mood-calendar-head">
+                    <div>
+                      <h3><button id="mood-month-open" type="button" aria-haspopup="dialog" aria-controls="mood-month-dialog" aria-expanded="false" aria-labelledby="mood-month-title mood-month-jump-label"><span id="mood-month-title" aria-live="polite">本月</span><span id="mood-month-jump-label" class="product-sr-only">跳转月份</span><span class="mood-month-chevron" aria-hidden="true"><span data-dn-icon="chevron-down"></span></span></button></h3>
+                      <p class="mood-section-caption">一个表情，留住一天。</p>
+                    </div>
+                    <div class="mood-month-actions"><button id="mood-prev-month" class="mood-icon-button" type="button" aria-label="上一个月"><span data-dn-icon="chevron-left"></span></button><button id="mood-next-month" class="mood-icon-button" type="button" aria-label="下一个月"><span data-dn-icon="chevron-right"></span></button></div>
+                  </div>
                   <div class="mood-weekdays" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
                   <div id="mood-calendar" class="mood-calendar" aria-label="心情日历"></div>
                   <div class="mood-legend"><span><img class="mood-avatar" src="/static/mood-art/awful-wisp-v4.png" width="192" height="192" alt="" aria-hidden="true" draggable="false" loading="lazy" decoding="async"> 很糟</span><span><img class="mood-avatar" src="/static/mood-art/low-wisp-v4.png" width="192" height="192" alt="" aria-hidden="true" draggable="false" loading="lazy" decoding="async"> 低落</span><span><img class="mood-avatar" src="/static/mood-art/neutral-wisp-v4.png" width="192" height="192" alt="" aria-hidden="true" draggable="false" loading="lazy" decoding="async"> 平静</span><span><img class="mood-avatar" src="/static/mood-art/good-wisp-v4.png" width="192" height="192" alt="" aria-hidden="true" draggable="false" loading="lazy" decoding="async"> 不错</span><span><img class="mood-avatar" src="/static/mood-art/great-wisp-v4.png" width="192" height="192" alt="" aria-hidden="true" draggable="false" loading="lazy" decoding="async"> 很好</span></div>
@@ -824,7 +831,7 @@
 <!-- web-only -->    <script src="/static/todo-drafts.js?v=20261109-1" defer></script><!-- /web-only -->
 <!-- web-only -->    <script src="/static/todo-editor.js?v=20261108-1&save=20261105&search=20261130" defer></script><!-- /web-only -->
 <!-- web-only -->    <script src="/static/todo-ai.js?v=20261122" defer></script><!-- /web-only -->
-    <script src="/static/app.js?v=20261201-session&actions=20261103&offline=1&planning=2&outbox=3&todos=20261105&save=20261105&today=20261122&learn=20261124-retired&memories=retired&care=retired&retired=20261126&home=20261127&mood=20261128&stickers=4&search=20261130&focus=20261130&vocab=4&fitness=retired&daily-checkins=1" defer></script>
+    <script src="/static/app.js?v=20261201-session&actions=20261103&offline=1&planning=2&outbox=3&todos=20261105&save=20261105&today=20261122&learn=20261124-retired&memories=retired&care=retired&retired=20261126&home=20261127&mood=20261209&stickers=4&search=20261130&focus=20261130&vocab=4&fitness=retired&daily-checkins=1" defer></script>
     <script src="/static/gentle-reminders-core.js?v=20261206-periods" defer></script>
     <script src="/static/important-days-core.js?v=20261022-1" defer></script>
     <script src="/static/important-days.js?v=20261022-1" defer></script>

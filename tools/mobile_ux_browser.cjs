@@ -206,6 +206,16 @@ async function setCalendarView(view) {
   const agenda = await page.locator('.today-agenda').boundingBox();
   const tabbar = await page.locator('#mobile-tabs').boundingBox();
   assert(agenda && tabbar && agenda.y + 60 < tabbar.y, 'today agenda starts above the navigation');
+  assert(await page.evaluate(()=>{
+    const paper = getComputedStyle(document.documentElement).getPropertyValue('--dn-paper').trim();
+    const rgb = getComputedStyle(document.querySelector('#mobile-tabs')).backgroundColor;
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = paper;
+    document.body.append(probe);
+    const themed = rgb===getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return themed && getComputedStyle(document.querySelector('.today-heading')).backgroundImage.includes('sticker-woodland.webp');
+  }), 'navigation and Today use the shared woodland theme');
   await page.screenshot({ path: path.join(out, 'today-redesign.png'), animations: 'disabled' });
   await page.getByRole('tab', {name:'记录', exact:true}).click();
   assert(await page.locator('[data-home-target=ledger]').isVisible());
@@ -243,7 +253,17 @@ async function setCalendarView(view) {
   assert(moodDock && moodAdd && moodAdd.height >= 44 && Math.abs(moodAdd.x + moodAdd.width / 2 - 180) < 2, 'record button is centered and has a full touch target');
   assert(moodDock.y + moodDock.height <= moodTabs.y + 1, 'mood controls fit above the bottom tabs ' + JSON.stringify({ moodGrid, moodDock, moodTabs }));
   const moodSummary = await page.locator('.mobile-mood-summary').boundingBox();
+  const moodPage = await page.locator('#panel-moods').boundingBox();
   assert(moodSummary && moodSummary.y >= moodGrid.y + moodGrid.height - 1, 'the calendar is followed by the month summary');
+  assert(moodPage && moodPage.x < 1 && moodPage.width >= 359 && moodPage.y + moodPage.height >= moodTabs.y - 1, 'the artwork spans the full phone page above the navigation');
+  assert(await page.locator('#panel-moods').evaluate(async element=>{
+    const background = getComputedStyle(element).backgroundImage;
+    if (!background.includes('sticker-woodland.webp')) return false;
+    const image = new Image();
+    image.src = '/static/mood-art/sticker-woodland.webp';
+    await image.decode();
+    return image.naturalWidth > 0 && getComputedStyle(element.querySelector('.mood-calendar-card')).backgroundColor==='rgba(0, 0, 0, 0)';
+  }));
   assert(moodTabs.y - moodDock.y - moodDock.height <= 24, 'mood controls sit immediately above the bottom tabs');
   await page.screenshot({path:path.join(out,'mood-content-first.png')});
   const currentMoodDate = await page.locator('#mood-calendar [aria-current=date]').getAttribute('data-mood-date');
@@ -261,9 +281,22 @@ async function setCalendarView(view) {
   await page.click('#mood-month-open');
   const monthSheet = page.locator('#mood-month-dialog[open]');
   await monthSheet.waitFor();
+  assert.equal(await page.locator('#mood-month-open').getAttribute('aria-expanded'),'true');
   await monthSheet.evaluate(dialog => Promise.all(dialog.getAnimations().map(animation => animation.finished)));
   const monthBox = await monthSheet.boundingBox();
   assert(monthBox && Math.abs(monthBox.y + monthBox.height - 800) < 2, 'month picker opens at the bottom ' + JSON.stringify(monthBox));
+  await page.setViewportSize({width:320,height:700});
+  await page.fill('#mood-month-input','2025-03');
+  await page.click('#mood-month-form button[type=submit]');
+  await page.waitForFunction(()=>document.getElementById('mood-month-open').getAttribute('aria-expanded')==='false');
+  const compactMonth = await page.locator('#mood-calendar').evaluate(grid=>{
+    const days = [...grid.querySelectorAll('button[data-mood-date]')];
+    const rows = [...new Set(days.map(day=>Math.round(day.getBoundingClientRect().top)))];
+    return {rows:rows.length, spacing:Math.max(...rows.slice(1).map((top,index)=>top-rows[index])), right:grid.getBoundingClientRect().right};
+  });
+  assert(compactMonth.rows===6 && compactMonth.spacing<=70 && compactMonth.right<=320, JSON.stringify(compactMonth));
+  await page.setViewportSize({width:360,height:800});
+  await page.click('#mood-month-open');
   await page.fill('#mood-month-input', previousMonth);
   await page.click('#mood-month-form button[type=submit]');
   await page.waitForFunction(n=>document.querySelectorAll('#mood-calendar .has-entry').length===n,showcase.length);
@@ -301,7 +334,7 @@ async function setCalendarView(view) {
   });
   await page.waitForFunction(date=>document.querySelector('#mood-calendar [aria-current=date]')?.dataset.moodDate===date,currentMoodDate);
   assert(await page.locator('.mood-calendar-card').isVisible());
-  pass('mood_month_picker_swipe_and_month_summary');
+  pass('mood_compact_six_week_calendar_scenery_and_month_picker');
 
   await page.click('#mood-calendar button[aria-current=date]');
   const moodEntry = page.locator('#mobile-mood-entry');
