@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/mail"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/example/studyflow/internal/domain"
 	"github.com/example/studyflow/internal/platform"
@@ -21,6 +23,14 @@ type RegisterInput struct {
 type AuthResult struct {
 	User  domain.User `json:"user"`
 	Token string      `json:"token"`
+}
+
+func (s *Service) UpdateUserName(ctx context.Context, userID, name string) (domain.User, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || utf8.RuneCountInString(name) > 40 || strings.ContainsFunc(name, unicode.IsControl) {
+		return domain.User{}, fmt.Errorf("%w: 用户名须为 1–40 个字符，且不能包含控制字符", domain.ErrInvalidInput)
+	}
+	return s.repo.UpdateUserName(ctx, userID, name)
 }
 
 func (s *Service) Register(ctx context.Context, input RegisterInput) (AuthResult, error) {

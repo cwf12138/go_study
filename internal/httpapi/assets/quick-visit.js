@@ -9,12 +9,17 @@
   dialog.innerHTML = `
     <header><h2 id="quick-visit-title">当前位置打卡</h2><button type="button" class="icon-button" data-quick-close aria-label="关闭当前位置打卡">${icon('x')}</button></header>
     <form>
+      <div class="quick-kinds" hidden>
+        <button type="button" data-quick-kind="checkin">${icon('map-pin')}景点 / 地标</button>
+        <button type="button" data-quick-kind="mall">${icon('shopping-bag')}商场</button>
+      </div>
+      <p data-quick-storage hidden></p>
       <p data-quick-status role="status" aria-live="polite"></p>
       <div data-quick-place hidden><div class="quick-place-heading"><span class="trail-place-mark">${icon('map-pin')}</span><div><strong data-quick-name></strong><p data-quick-address></p></div></div>
         <div class="quick-place-actions"><a data-quick-map target="_blank" rel="noopener noreferrer">${icon('external-link')}在高德查看</a>
         <button type="button" class="trail-text-action" data-quick-address-lookup hidden>联网查询地址</button></div>
         <p data-quick-provider hidden>查询会将当前位置发送给 Photon（OpenStreetMap 地址服务）。</p>
-        <details><summary>地点名称</summary><input name="place" aria-label="地点名称" maxlength="100" autocomplete="off"></details></div>
+        <input name="place" aria-label="地点名称" maxlength="100" autocomplete="off"></div>
       <footer><button type="button" data-quick-manual class="trail-text-action">改为补记</button><button type="button" data-quick-retry class="quiet" hidden>重新定位</button><button type="submit" class="primary" hidden>保存打卡</button></footer>
     </form>`;
   document.body.append(dialog);
@@ -39,15 +44,14 @@
     const {lat,lng,coordinate} = position;
     const title = position.name?.trim() || position.address?.trim() || '';
     name.value = Array.from(title).slice(0,100).join('');
-    $('[data-quick-name]').textContent = name.value || '已获取位置';
-    $('[data-quick-address]').textContent = position.address && position.address !== title ? position.address : '';
+    $('[data-quick-name]').textContent = position.city || '当前位置';
+    $('[data-quick-address]').textContent = position.address || '';
     $('[data-quick-map]').href = 'https://uri.amap.com/marker?' + new URLSearchParams({
       position:`${lng},${lat}`,coordinate:coordinate==='gcj02'?'gaode':'wgs84',name:name.value || '打卡位置',src:'Daynest',callnative:'1'
     });
     lookup.hidden = provider.hidden = !!position.address || coordinate !== 'wgs84';
     lookup.disabled = false;
     message.textContent = title ? '' : '暂未查到地址。可以填写名称，或先保存这个位置。';
-    details.querySelector('details').open = !title;
     submit.textContent = title ? '保存打卡' : '仅保存位置';
     $('[data-quick-manual]').hidden = details.hidden = submit.hidden = false;
   }
@@ -72,15 +76,32 @@
     } finally { current.locating = false; }
   }
 
+  const kinds = $('.quick-kinds'), storage = $('[data-quick-storage]');
+  function paintKind(current) {
+    name.placeholder = current.mall ? '商场名称（可稍后填写）' : '地点名称（可稍后填写）';
+    kinds.hidden = storage.hidden = !document.getElementById('mall-open');
+    storage.textContent = current.mall ? '商场记录仅保存在这台手机上' : '地点记录将同步到当前账号';
+    for (const button of kinds.children) button.setAttribute('aria-pressed', String((button.dataset.quickKind==='mall')===current.mall));
+  }
+  kinds.addEventListener('click',event=>{
+    const kind = event.target.closest('[data-quick-kind]')?.dataset.quickKind;
+    if (!kind || !active || active.busy || active.mall===(kind==='mall')) return;
+    const accept = options => {
+      Object.assign(active,options);
+      paintKind(active);
+    };
+    document.dispatchEvent(new CustomEvent('daynest:footprint-action',{detail:{kind,accept}}));
+    if (active.mall!==(kind==='mall')) storage.textContent='暂时无法切换，请稍后重试。';
+  });
+
   window.DaynestQuickVisit = {
     displayTitle(title) { return title.replace(/^(待命名(?:地点|商场)) · -?\d+\.\d{4}, -?\d+\.\d{4}$/u,'$1'); },
     open(options) {
       if (dialog.open) return;
       const current = active = {...options};
       form.reset();
-      details.querySelector('details').open = false;
       for (const field of form.elements) field.disabled = false;
-      name.placeholder = current.mall ? '商场名称' : '地点名称';
+      paintKind(current);
       dialog.showModal();
       locate(current);
     }
@@ -88,7 +109,6 @@
 
   retry.addEventListener('click', () => { if (active) locate(active); });
   name.addEventListener('input',()=>{
-    $('[data-quick-name]').textContent=name.value.trim() || active?.position?.address || '已获取位置';
     submit.textContent = name.value.trim() ? '保存打卡' : '仅保存位置';
   });
   lookup.addEventListener('click', async () => {
@@ -153,7 +173,10 @@
     message.textContent = '正在保存…';
     try {
       await current.save(title,current.position);
-      if (active === current) dialog.close();
+      if (active === current) {
+        document.dispatchEvent(new Event('daynest:visit-saved'));
+        dialog.close();
+      }
     } catch (error) {
       if (active === current) message.textContent = error.message || '保存失败，请重试。';
     } finally {

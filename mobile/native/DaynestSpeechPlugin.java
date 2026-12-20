@@ -3,8 +3,10 @@ package app.daynest.personal;
 import android.os.Handler;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 import com.getcapacitor.Plugin;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
@@ -19,11 +21,30 @@ public class DaynestSpeechPlugin extends Plugin {
     private TextToSpeech engine;
     private boolean initialized;
     private PluginCall waiting;
+    private PluginCall queued;
+    private String utterance;
+    private boolean approximate;
+
+    private void finish(String id, boolean failed) {
+        if (queued == null || !id.equals(utterance)) return;
+        PluginCall call = queued;
+        queued = null;
+        if (failed) call.reject("手机语音播放失败。");
+        else call.resolve(new JSObject().put("approximate", Boolean.valueOf(approximate)));
+    }
+
+    private final UtteranceProgressListener playback = new UtteranceProgressListener() {
+        @Override public void onStart(String id) {}
+        @Override public void onDone(String id) { main.post(() -> finish(id, false)); }
+        @Override public void onError(String id) { main.post(() -> finish(id, true)); }
+    };
 
     @PluginMethod public void speak(PluginCall call) {
         String text = call.getString("text", "").trim();
         String tag = call.getString("locale", "");
-        if (text.isEmpty() || text.length() > 160 || !("en-US".equals(tag) || "en-GB".equals(tag))) {
+        boolean chinese = "zh-CN".equals(tag);
+        if (text.isEmpty() || text.length() > (chinese ? TextToSpeech.getMaxSpeechInputLength() : 160)
+                || !(chinese || "en-US".equals(tag) || "en-GB".equals(tag))) {
             call.reject("发音内容或口音选项无效。");
             return;
         }
@@ -40,6 +61,7 @@ public class DaynestSpeechPlugin extends Plugin {
                     PluginCall pending = waiting;
                     waiting = null;
                     if (initialized) {
+                        engine.setOnUtteranceProgressListener(playback);
                         if (pending != null) pronounce(pending);
                     } else {
                         if (engine != null) engine.shutdown();
@@ -55,13 +77,23 @@ public class DaynestSpeechPlugin extends Plugin {
         main.post(() -> {
             if (waiting != null) waiting.resolve();
             waiting = null;
+            if (queued != null) finish(utterance, false);
             if (initialized) engine.stop();
             call.resolve();
         });
     }
 
     private void pronounce(PluginCall call) {
+        if (queued != null) finish(utterance, false);
         String tag = call.getString("locale", "");
+        if ("zh-CN".equals(tag)) {
+            if (engine.setLanguage(Locale.CHINA) < TextToSpeech.LANG_AVAILABLE) {
+                call.reject("请先安装中文语音包。");
+                return;
+            }
+            play(call, false, .80f);
+            return;
+        }
         Locale locale = "en-GB".equals(tag) ? Locale.UK : Locale.US;
         Set<Voice> available = engine.getVoices();
         Voice voice = available == null ? null : available.stream()
@@ -76,16 +108,26 @@ public class DaynestSpeechPlugin extends Plugin {
                 && engine.setLanguage(locale) >= TextToSpeech.LANG_COUNTRY_AVAILABLE
                 && matches(engine.getVoice(), locale)
                 && isInstalled(engine.getVoice());
+        boolean approximate = false;
+        if (!ready && Boolean.TRUE.equals(call.getBoolean("allowEnglishFallback"))) {
+            // Some Android engines expose English without an installed regional voice.
+            ready = engine.setLanguage(Locale.ENGLISH) >= TextToSpeech.LANG_AVAILABLE;
+            approximate = ready;
+        }
         if (!ready) {
             call.reject("当前语音引擎未安装" + (locale.equals(Locale.UK) ? "英音" : "美音") + "，请在系统文字转语音设置中添加对应语音。");
             return;
         }
-        engine.setSpeechRate(.9f);
-        if (engine.speak(call.getString("text", "").trim(), TextToSpeech.QUEUE_FLUSH, null, UUID.randomUUID().toString()) == TextToSpeech.ERROR) {
-            call.reject("暂时无法播放发音，请检查系统语音设置。");
-        } else {
-            call.resolve();
-        }
+        play(call, approximate, .9f);
+    }
+
+    private void play(PluginCall call, boolean fallback, float rate) {
+        engine.setSpeechRate(rate);
+        approximate = fallback;
+        queued = call;
+        String id = utterance = UUID.randomUUID().toString();
+        if (engine.speak(call.getString("text", "").trim(), TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.ERROR)
+            finish(id, true);
     }
 
     private static boolean matches(Voice voice, Locale locale) {
@@ -104,6 +146,7 @@ public class DaynestSpeechPlugin extends Plugin {
         engine = null;
         initialized = false;
         waiting = null;
+        queued = null;
         super.handleOnDestroy();
     }
 }

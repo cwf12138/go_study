@@ -59,3 +59,19 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, envelope{"data": user})
 }
+
+func (s *Server) updateMe(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name string `json:"name"`
+	}
+	if err := decodeJSON(w, r, &body); err != nil {
+		writeError(w, invalidJSON(err))
+		return
+	}
+	user, err := s.service.UpdateUserName(r.Context(), claimsFromContext(r.Context()).Subject, body.Name)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, envelope{"data": user})
+}

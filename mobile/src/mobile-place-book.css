@@ -1,0 +1,159 @@
+.atlas-book .trail-atlas,.atlas-book .trail-place-tabs {display:none}
+#panel-timeline .atlas-book .trail-records {padding:0;background:none;border:none;margin:0;box-shadow:none}
+.atlas-book :is(#trail-visited,.book-back) button {
+  border:0;background:none;box-shadow:none;color:var(--dn-link);display:inline-flex;
+  align-items:center;justify-content:center;gap:6px;font-size:14px;min-height:44px;padding:0 6px;font-weight:600;
+}
+.atlas-book :is(.wander,.book-filter,#visited-list:not(:empty),.trail-record-pane:not([hidden]),.trail-chronology:not([hidden])) {
+  border-radius:var(--dn-card-radius);background:var(--paper);box-shadow:var(--dn-shadow);
+}
+.atlas-book :is(.trail-record-pane,.trail-chronology) {padding:12px 14px}
+.atlas-book .wander {
+  padding:4px 16px 6px;
+}
+.walk-top,.walk-summary,.walk-primary,.walk-links,.book-heading,.book-back,.book-filter,#walk-result,#walk-sheet header {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+#walk-day {color:var(--muted);font-size:13px;font-weight:550}
+.walk-summary {margin:0 0 13px}
+#book-stats {display:flex;gap:clamp(16px,7vw,52px);min-width:0}
+#book-stats small {display:block;margin-top:5px;font-size:13px;color:var(--muted)}
+.atlas-book #trail-visited #walk-here,#walk-sheet .walk-picker button[type=submit] {
+  background:var(--dn-accent);color:var(--dn-on-accent);min-height:49px;border-radius:var(--dn-control-radius);
+  font-size:17px;font-weight:650;gap:9px;flex:1;
+}
+#walk-here.locating svg {animation:locate-spin 1.5s linear infinite}
+@keyframes locate-spin {to{transform:rotate(360deg)}}
+.walk-links {gap:0}
+.walk-links button {flex:1;white-space:nowrap}
+.walk-links:before {content:"";width:1px;height:18px;background:var(--line);order:1}
+#walk-type {order:2}
+#walk-local small {font-size:11px;font-weight:450;color:var(--muted)}
+#walk-result {color:var(--dn-link);background:var(--dn-accent-soft);padding:0 9px 0 12px;border-radius:12px;margin-bottom:7px;font-size:14px;overflow-wrap:anywhere}
+#walk-result span {padding:10px 0}
+#walk-result button {flex:none}
+.book-heading {margin:16px 2px 10px}
+.walk-order {display:flex;background:var(--line);padding:3px;border-radius:13px}
+.atlas-book #trail-visited .walk-order button {min-height:34px;border-radius:10px;padding-inline:14px;font-size:13px;color:var(--muted)}
+.atlas-book #trail-visited .walk-order [aria-pressed=true] {background:var(--paper);color:var(--dn-link);box-shadow:var(--dn-shadow)}
+.atlas-book .book-filter {padding:0 14px;border-radius:var(--dn-control-radius);color:var(--muted)}
+.atlas-book #visited-search {padding:0;border:none;border-radius:0;min-width:0;margin:0;background:none;box-shadow:none;outline:none}
+.book-filter:focus-within {outline:2px solid var(--dn-accent)}
+#book-cities {display:flex;overflow:auto;gap:6px;scrollbar-width:none}
+#book-cities:not(:empty) {padding-top:10px}
+.atlas-book #trail-visited [data-city] {white-space:nowrap;min-height:37px;padding:0 14px;font-size:13px;border-radius:22px;background:var(--paper);color:var(--muted)}
+.atlas-book #trail-visited [data-city][aria-pressed=true] {background:var(--dn-accent-soft);color:var(--dn-link)}
+#visited-list {margin-top:11px;overflow:hidden}
+.book-entry {position:relative}
+.book-entry+.book-entry:before {content:"";position:absolute;inset:0 0 auto 64px;height:1px;background:var(--line)}
+.atlas-book #trail-visited .book-entry button {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;text-align:left;gap:10px;
+  padding:14px;width:100%;color:var(--ink);
+}
+.book-stamp {display:grid;place-items:center;width:40px;height:40px;border-radius:14px;background:var(--dn-accent-soft);color:var(--dn-link);font-size:17px}
+.book-entry[data-type=shopping-bag] .book-stamp {background:var(--dn-record-tint);color:var(--dn-ink)}
+.book-entry[data-type=compass] .book-stamp {background:var(--dn-study-tint);color:var(--dn-ink)}
+.book-entry strong {display:block;font-size:16px;overflow-wrap:anywhere}
+.book-entry small,.book-entry b,.book-entry button>.dn-icon,.book-entry details {font-weight:450;font-size:12px;color:var(--muted)}
+.book-entry small {display:block;margin-top:5px}
+.book-entry details {padding:0 16px 8px 64px}
+.book-entry summary {padding:9px 0;color:var(--dn-link)}
+.book-entry time {display:inline-block;margin:5px 10px 4px 0}
+#visited-list>p,.walk-empty {text-align:center;color:var(--muted);font-size:14px;margin:18px auto 0}
+#visited-list #walk-clear {display:flex;margin:0 auto 8px}
+.walk-empty {display:grid;justify-items:center;gap:8px;padding:10px 24px 30px}
+.walk-empty strong {font-size:16px;color:var(--ink)}
+.walk-empty svg {font-size:28px;color:var(--dn-accent)}
+#walk-sheet {
+  width:min(100%,540px);max-width:100%;max-height:calc(var(--mobile-viewport-height,100dvh) - 24px);
+  margin:auto auto 0;padding:0 18px max(18px,env(safe-area-inset-bottom));border:none;
+  color:var(--ink);background:var(--paper);overflow:auto;overscroll-behavior:contain;
+}
+#walk-sheet header {position:relative;padding:14px 0 0}
+#walk-caption,.walk-picker small {color:var(--muted);font-weight:450;font-size:13px;line-height:1.5}
+#walk-caption {margin:2px 0 14px}
+.walk-picker {display:grid;gap:10px}
+.walk-picker input {width:100%;min-width:0;min-height:46px;background:var(--dn-field);color:var(--ink);border:0;font-size:16px}
+.walk-picker small:empty,.walk-suggestions:empty {display:none}
+.walk-suggestions {max-height:34dvh;overflow:auto;background:var(--dn-accent-soft);border-radius:var(--dn-control-radius)}
+#walk-sheet .walk-suggestions button {width:100%;min-height:53px;padding:10px 12px;gap:10px;text-align:left}
+.walk-suggestions button+button {border-top:1px solid var(--line)!important}
+.walk-suggestions span {flex:1;overflow-wrap:anywhere;color:var(--ink);font-size:16px}
+.walk-suggestions small {font-size:12px}
+@media(max-width:355px){
+  .atlas-book .wander {padding-inline:12px}
+  .atlas-book #trail-visited .walk-links button {font-size:13px;padding:0;gap:4px}
+  #book-stats {gap:18px}
+}
+
+.atlas-book {padding-bottom:14px;letter-spacing:0}
+.atlas-book h2 {margin:0;font-size:18px;letter-spacing:0}
+.atlas-book :is(.wander,.book-filter,#visited-list:not(:empty),.trail-record-pane:not([hidden]),.trail-chronology:not([hidden])) {box-shadow:none;border-radius:8px}
+.atlas-book .wander {padding:0 0 8px;background:none}
+.atlas-book .walk-top {margin-bottom:4px}
+.atlas-book .walk-summary {margin:4px 0 18px}
+#book-stats {width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+#book-stats div {display:grid;justify-items:center;gap:4px}
+#book-stats div+div {border-left:1px solid var(--line)}
+#book-stats strong {font-size:26px;line-height:1.12;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#book-stats small {margin:0}
+.atlas-book #trail-visited #walk-here {border-radius:8px;font-size:16px}
+.walk-links {padding-top:4px}
+.atlas-book .book-heading {margin:8px 0 12px}
+.atlas-book .walk-order {border-radius:8px}
+.atlas-book #trail-visited .walk-order button {border-radius:6px;min-height:38px}
+.atlas-book #visited-search {flex:1;width:0}
+.atlas-book .book-filter {gap:10px}
+.atlas-book #trail-visited .book-entry button {justify-content:stretch;align-items:center;border-radius:0;min-height:74px}
+.book-entry button>span:nth-child(2),.book-entry small {min-width:0;overflow-wrap:anywhere;white-space:normal;line-height:1.45}
+.book-stamp {border-radius:8px}
+.book-entry b {white-space:nowrap}
+.atlas-book .book-back {margin-bottom:8px;flex-wrap:wrap}
+.atlas-book .book-back button {padding-inline:0}
+.atlas-book .book-back #book-return {color:var(--ink)}
+.atlas-book .trail-record-pane.single-place :is(#trail-places-list,.mall-list){border:none}
+.atlas-book .single-place :is(.trail-place-card,.mall-list-item)>summary {min-height:82px}
+.atlas-book .single-place summary strong {font-size:18px}
+.atlas-book .single-place .trail-place-actions {display:flex;flex-wrap:wrap;gap:8px;padding:0 0 12px}
+.atlas-book .single-place .trail-place-actions>* {flex:1 1 110px;justify-content:center;padding-inline:5px;border-radius:8px;font-size:14px}
+.atlas-book .trail-chronology {padding-block:8px}
+#panel-timeline .atlas-book .trail-day {border-radius:0;box-shadow:none}
+.atlas-book .trail-day summary {min-height:44px;flex-wrap:wrap}
+.atlas-book .trail-chronology-row {min-height:64px}
+.atlas-book .trail-chronology-row strong {overflow-wrap:anywhere}
+.atlas-book .walk-empty {padding:32px 14px}
+#walk-sheet header {gap:12px}
+#walk-sheet .walk-picker button[type=submit] {width:100%;border:0}
+#walk-result,#walk-sheet .walk-suggestions {border-radius:8px}
+#walk-sheet .walk-suggestions button {min-width:0;white-space:normal}
+#walk-caption {overflow-wrap:anywhere}
+#mall-dialog .mall-status:empty {display:none}
+#mall-dialog :is(input,select,textarea) {border-radius:8px;min-width:0;width:100%;font-size:16px;background:var(--dn-field)}
+#mall-dialog .mall-form fieldset {grid-template-columns:minmax(0,1fr);gap:12px}
+#mall-dialog .mall-form details {padding:0;border:none;border-top:1px solid var(--line);border-radius:0;background:none;min-width:0}
+#mall-dialog .mall-form summary {min-height:44px;line-height:26px;padding:10px 0;font-size:15px;color:var(--ink)}
+#mall-dialog .mall-form-actions {position:sticky;bottom:0;background:var(--paper);padding-block:10px}
+#mall-dialog .mall-body {scroll-padding-bottom:80px}
+#mall-dialog .mall-storage {margin:0;font-size:12px;overflow-wrap:anywhere}
+#mall-dialog .mall-form-actions button {min-height:46px;border-radius:8px}
+#mall-dialog .mall-form label {font-size:14px}
+@media(max-width:600px){
+  #mall-dialog,#trail-checkin-dialog,#walk-sheet {width:100%;max-width:100%;margin:auto auto 0;border-radius:16px 16px 0 0;max-height:calc(var(--mobile-viewport-height,100dvh) - 18px)}
+  #mall-dialog h2 {font-size:18px}
+  #mall-dialog .mall-body {padding-bottom:max(14px,env(safe-area-inset-bottom))}
+}
+
+#panel-timeline .atlas-book .wander {background:transparent;padding-inline:0}
+#panel-timeline .atlas-book .walk-top {padding-inline:2px}
+#panel-timeline .atlas-book .mall-list-address:empty {display:none}
+#panel-timeline .atlas-book .single-place .mall-list-address {border-top:0;padding-top:0}
+#panel-timeline .atlas-book .book-entry button:active {background:var(--dn-accent-soft)}
+#panel-timeline .atlas-book .single-place .trail-place-actions {margin-bottom:0}
+#panel-timeline .atlas-book .trail-visit-row {border-radius:0}
+#panel-timeline .atlas-book .book-back button {font-size:15px}
+#panel-timeline .book-entry button {scroll-margin-bottom:105px}
+#panel-timeline .atlas-book .walk-links {padding-block:5px}
+#panel-timeline .atlas-book .walk-links button {white-space:normal;min-width:0}
+#panel-timeline .atlas-book .book-entry .book-stamp {border-radius:8px}
+#panel-timeline .atlas-book .book-entry .book-stamp svg {width:22px;height:22px}
+#panel-timeline .atlas-book .book-entry button>span:nth-child(2) {text-align:left}

@@ -1,7 +1,7 @@
 {
   "data": {
     "schema_version": 1,
-    "contract_methods": 138,
+    "contract_methods": 136,
     "implemented": 7,
     "methods": [
       {
@@ -233,10 +233,6 @@
         "status": "pending"
       },
       {
-        "name": "ListImportantDays",
-        "status": "pending"
-      },
-      {
         "name": "ListInventory",
         "status": "pending"
       },
@@ -390,10 +386,6 @@
       },
       {
         "name": "SaveFitness",
-        "status": "pending"
-      },
-      {
-        "name": "SaveImportantDay",
         "status": "pending"
       },
       {

@@ -3,6 +3,7 @@
   const C=window.DaynestDataCenterCore,$=id=>document.getElementById('dc-'+id),dialog=document.getElementById('dg-dialog'),overview=document.getElementById('dg-overview'),trigger=document.getElementById('diagnostics-open'),app=document.getElementById('app-view');
   const tabs=[document.getElementById('dg-tab-overview'),document.getElementById('dg-tab-data')];
   if(!C||!$('panel')||!overview||tabs.some(t=>!t))return;
+  const advanced=dialog.querySelector?.('#dc-advanced');
   const token=()=>localStorage.getItem('studyflow.token')||'';
   function identity(){if(app.classList.contains('hidden')||!token())return '';let origin=location.origin;try{origin=window.DaynestMobile?.getConnectionInfo?.().server||origin;}catch(_){}return origin+'\n'+token()+'\n'+(window.DaynestHTTP?.capture().session??'');}
   let owner='',epoch=0,model=null,result=null,fresh=false,resultCurrent=false,loading=false,checking=false,exporting=false,guideBusy=false,checkController=null,tab=0;
@@ -11,7 +12,22 @@
   const status=text=>{$('status').textContent=text;};
   function cancel(){epoch++;for(const c of controllers)c.abort();controllers.clear();checkController=null;loading=checking=exporting=guideBusy=false;fresh=false;resultCurrent=false;}
   function sync(){const account=identity();if(account!==owner){cancel();owner=account;model=result=null;$('collections').innerHTML='';$('issues').innerHTML='';$('export-state').textContent='本次会话尚未导出。';renderLegacyLocal();render();}return !!owner;}
-  function activate(index,load=true){const changed=tab!==index;tab=index;dialog.dataset.section=index===1?'data':'overview';tabs.forEach((t,i)=>{t.setAttribute('aria-selected',String(i===index));t.tabIndex=i===index?0:-1;});overview.hidden=index!==0;$('panel').hidden=index!==1;if(changed)dialog.scrollTop=0;if(index===1&&load&&sync()){renderLegacyLocal();refresh();}}
+  function activate(index,load=true){
+    const changed=tab!==index;
+    tab=index;
+    dialog.dataset.section=index===1?'data':'overview';
+    tabs.forEach((t,i)=>{t.setAttribute('aria-selected',String(i===index));t.tabIndex=i===index?0:-1;});
+    overview.hidden=index!==0;
+    $('panel').hidden=index!==1;
+    if(advanced)document.getElementById('dg-title').textContent=index===1?'我的数据':'连接诊断';
+    if(changed)dialog.scrollTop=0;
+    if(index===1&&load&&sync()){
+      renderLegacyLocal();
+      if(!advanced||advanced.open)refresh();
+    }
+  }
+  window.DaynestDataCenter={openTab:()=>activate(1)};
+  advanced?.addEventListener('toggle',()=>{if(advanced.open&&dialog.open&&tab===1)refresh();});
   function render(){
     const r=model?.records,a=model?.attachments,hasR=r?.state==='available',hasA=a?.state==='available';
     $('objects').textContent=hasR?r.objects.toLocaleString('zh-CN'):'—';$('files').textContent=hasA?String(a.files):'—';$('usage').textContent=hasA?C.bytes(a.accounted_bytes):'—';

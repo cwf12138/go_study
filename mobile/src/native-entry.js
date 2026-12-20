@@ -10,7 +10,9 @@ import { installMobileToday } from './mobile-today.js';
 import { installMobileCommute } from './mobile-commute.js';
 import { installMobileMalls } from './mobile-malls.js';
 import { installMobileBrowsers } from './mobile-browsers.js';
+import { installPlaces } from './mobile-place-book.js';
 if (Capacitor.isNativePlatform()) {
+  window.DaynestInstallPlaces = installPlaces;
   boot({ Http: CapacitorHttp, App, Files: registerPlugin('DaynestFiles'), defaultServer: appConfig.defaultServer, appVersion });
   window.DaynestGentleNative = registerPlugin('DaynestGentle');
   const speech = registerPlugin('DaynestSpeech');

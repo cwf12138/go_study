@@ -1,5 +1,6 @@
 package com.getcapacitor;
 public class PluginCall {
+    public Boolean getBoolean(String key) { return null; }
     public String getString(String key) { return null; }
     public String getString(String key, String fallback) { return fallback; }
     public Integer getInt(String key, Integer fallback) { return fallback; }

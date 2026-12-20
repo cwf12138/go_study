@@ -22,7 +22,7 @@ assert.equal((pickerHTML.match(/loading="lazy"/g)||[]).length,5,'hidden panel mu
 assert.doesNotMatch(pickerHTML,/😣|🙁|😐|🙂|😄/,'do not fall back to platform emoji');
 for(const id of ['mood-today','mood-draft-status','mood-note-count'])assert.ok(html.includes(`id="${id}"`));
 const elements=new Map();
-function element(key){if(!elements.has(key))elements.set(key,{value:'',innerHTML:'',textContent:'',className:'',disabled:false,attributes:{},classList:{toggle(){}},querySelectorAll(){return []},querySelector(){return element('submit')},setAttribute(k,v){this.attributes[k]=v}});return elements.get(key)}
+function element(key){if(!elements.has(key))elements.set(key,{value:'',innerHTML:'',textContent:'',className:'',disabled:false,attributes:{},dataset:{},classList:{toggle(){}},querySelectorAll(){return []},querySelector(){return element('submit')},setAttribute(k,v){this.attributes[k]=v}});return elements.get(key)}
 const choices=moods.map(mood=>Object.assign(element(mood),{dataset:{moodChoice:mood}}));
 const context={console,Date,Intl,URLSearchParams,AbortController,Headers:class{set(){}has(){return false}},localStorage:{getItem(){return ''}},window:{setTimeout(){},clearTimeout(){},confirm(){return false}},document:{querySelector:element,querySelectorAll(selector){return selector==='[data-mood-choice]'?choices:[]}}};
 const testSource=source.replace('  bootstrap();','  window.moodTest={state,renderMoods,renderMoodTrend,markMoodDraft,canLeaveMoodDraft,saveMoodEntry,moodAvatar};');

@@ -146,7 +146,10 @@ public class DaynestMapsPlugin extends Plugin {
                     return;
                 }
                 result.put("name", firstName(address.getAoiName(), address.getPoiName()));
+                result.put("poi", address.getPoiName());
+                result.put("area", address.getAoiName());
                 result.put("address", address.getAddress());
+                result.put("district", address.getDistrict());
                 result.put("city", address.getCity());
                 finishLocation(result, null, null);
             }));
@@ -194,7 +197,7 @@ public class DaynestMapsPlugin extends Plugin {
         handler.postDelayed(() -> { if (locating == call) finishLocation(result, null, null); }, ADDRESS_TIMEOUT);
         if (Build.VERSION.SDK_INT >= 33) {
             try {
-                geocoder.getFromLocation(lat, lng, 1, new Geocoder.GeocodeListener() {
+                geocoder.getFromLocation(lat, lng, 6, new Geocoder.GeocodeListener() {
                     @Override public void onGeocode(List<Address> addresses) { deliverSystemAddress(call, result, addresses); }
                     @Override public void onError(String error) { deliverSystemAddress(call, result, null); }
                 });
@@ -202,7 +205,7 @@ public class DaynestMapsPlugin extends Plugin {
         } else {
             GEOCODING.execute(() -> {
                 List<Address> addresses = null;
-                try { addresses = geocoder.getFromLocation(lat, lng, 1); }
+                try { addresses = geocoder.getFromLocation(lat, lng, 6); }
                 catch (IOException | RuntimeException unavailable) { /* The point is still available. */ }
                 deliverSystemAddress(call, result, addresses);
             });
@@ -214,8 +217,20 @@ public class DaynestMapsPlugin extends Plugin {
             if (locating != call) return;
             if (addresses != null && !addresses.isEmpty()) {
                 Address address = addresses.get(0);
-                result.put("name", firstName(address.getPremises(), address.getThoroughfare()));
+                JSArray nearby = new JSArray();
+                for (Address a : addresses) {
+                    if (hasText(a.getPremises())) nearby.put(a.getPremises());
+                    if (hasText(a.getFeatureName()) && !a.getFeatureName().equals(a.getThoroughfare())) nearby.put(a.getFeatureName());
+                }
+                result.put("nearby", nearby);
+                result.put("street", address.getThoroughfare());
+                result.put("area", address.getPremises());
+                if (hasText(address.getFeatureName()) && !address.getFeatureName().equals(address.getThoroughfare())) {
+                    result.put("poi", address.getFeatureName());
+                }
+                result.put("name", address.getPremises());
                 result.put("address", address.getAddressLine(0));
+                result.put("district", address.getSubLocality());
                 result.put("city", firstName(address.getLocality(), address.getSubAdminArea()));
             }
             finishLocation(result, null, null);

@@ -1,62 +1,222 @@
 (() => {
- 'use strict';
- const $=s=>document.querySelector(s),panel=$('#panel-ledger'),dialog=$('#ledger-dialog');
- const localDate=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
- const state={token:'',epoch:0,items:[],loaded:false,busy:false,page:1,day:'',editing:null,pending:null,dirty:false},controllers=new Set();
- const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const money=n=>'¥'+(n/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
- const status=t=>$('#ledger-status').textContent=t,editorStatus=t=>$('#ledger-editor-status').textContent=t;
- function cents(raw){if(!/^\d{1,9}(\.\d{1,2})?$/.test(raw.trim()))throw Error('金额最多保留两位小数，不接受负数或科学计数法。');const [a,b='']=raw.trim().split('.'),n=Number(a)*100+Number(b.padEnd(2,'0'));if(n<1||n>10000000000)throw Error('金额须大于零且不超过一亿元。');return n;}
- function month(){return $('#ledger-month').value;}
- function entries(){return state.items.filter(e=>e.kind!=='budget'&&e.date.startsWith(month()));}
- function totals(items){return items.reduce((s,e)=>{if(!e.archived&&e.kind==='income')s.income+=e.amount;if(!e.archived&&e.kind==='expense')s.expense+=e.amount;return s;},{income:0,expense:0});}
- function filtered(){const q=$('#ledger-search').value.trim().toLowerCase();return entries().filter(e=>e.archived===($('#ledger-archive').value==='archived')&&(!$('#ledger-kind').value||e.kind===$('#ledger-kind').value)&&(!$('#ledger-category').value||e.category===$('#ledger-category').value)&&(!$('#ledger-account').value||e.account===$('#ledger-account').value)&&(!state.day||e.date===state.day)&&(!q||[e.note,e.category,e.account].some(v=>v.toLowerCase().includes(q)))).sort((a,b)=>$('#ledger-sort').value==='amount'?b.amount-a.amount||a.id.localeCompare(b.id):($('#ledger-sort').value==='oldest'?a.date.localeCompare(b.date):b.date.localeCompare(a.date))||a.id.localeCompare(b.id));}
- function sync(){const token=localStorage.getItem('studyflow.token')||'';if(token===state.token)return;controllers.forEach(c=>c.abort());state.epoch++;Object.assign(state,{token,items:[],loaded:false,busy:false,page:1,day:'',editing:null,pending:null,dirty:false});if(dialog.open)dialog.close();$('#ledger-form').reset();$('#ledger-month').value=localDate().slice(0,7);resetFilters();editorStatus('');status('正在准备当前账号的账本。');render();}
- async function request(path='',body){const token=state.token,epoch=state.epoch;if(!token)throw Error('请先登录');if(token!==localStorage.getItem('studyflow.token')){sync();throw Error('账号已切换');}const c=new AbortController();controllers.add(c);const timer=setTimeout(()=>c.abort(),20000);try{const r=await fetch('/api/v1/ledger'+path,{method:body?'PUT':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal:c.signal});const data=await r.json();if(epoch!==state.epoch||token!==localStorage.getItem('studyflow.token')){sync();throw Error('账号已切换');}if(!r.ok){const e=Error(data.error?.message||(r.status===404?'请重启更新后的 Go 服务。':'请求失败'));e.httpStatus=r.status;throw e;}return data.data;}finally{clearTimeout(timer);controllers.delete(c);}}
- async function load(){sync();if(state.busy)return;const epoch=state.epoch;state.busy=true;render();status('正在加载账本…');try{const items=await request();if(!Array.isArray(items))throw Error('账本格式不正确');state.items=items;state.loaded=true;status('已同步。金额按人民币记账，点击图表可筛选流水。');}catch(e){if(epoch===state.epoch)status('加载失败：'+e.message);}finally{if(epoch===state.epoch){state.busy=false;render();}}}
- function fillOptions(id,values,label){const node=$('#ledger-'+id),value=node.value;node.innerHTML='<option value="">'+label+'</option>'+[...new Set(values)].sort().map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');node.value=values.includes(value)?value:'';}
- function render(){
-  const list=entries(),active=list.filter(e=>!e.archived),sum=totals(active);
-  $('#ledger-income').textContent=money(sum.income);$('#ledger-expense').textContent=money(sum.expense);$('#ledger-net').textContent=money(sum.income-sum.expense);
-  const budget=state.items.find(e=>e.kind==='budget'&&e.date===month()+'-01'&&!e.archived),ratio=budget?sum.expense/budget.amount*100:0;
-  $('#ledger-budget-label').textContent=budget?money(sum.expense)+' / '+money(budget.amount):'尚未设置月度预算';
-  $('#ledger-budget-hint').textContent=budget?(sum.expense>budget.amount?'已超出 '+money(sum.expense-budget.amount):'还可支出 '+money(budget.amount-sum.expense)):'设置一个适合自己的金额，随时可以调整。';
-  $('#ledger-meter-fill').style.width=Math.min(100,ratio)+'%';$('#ledger-meter').dataset.over=String(ratio>100);$('#ledger-meter').setAttribute('aria-valuenow',String(Math.round(Math.min(100,ratio))));$('#ledger-meter').setAttribute('aria-valuetext',budget?'已使用 '+ratio.toFixed(1)+'%':'未设置预算');
-  const categories=new Map();active.filter(e=>e.kind==='expense').forEach(e=>categories.set(e.category,(categories.get(e.category)||0)+e.amount));
-  $('#ledger-categories').innerHTML=[...categories].sort((a,b)=>b[1]-a[1]).map(([name,n])=>'<button type="button" data-ledger-category="'+esc(name)+'"><span>'+esc(name)+'</span><strong>'+money(n)+'</strong><i style="width:'+Math.max(1,n/sum.expense*100)+'%"></i></button>').join('')||'<p class="ledger-empty">还没有支出，记下今天的第一笔吧。</p>';
-  const [year,mo]=month().split('-').map(Number),days=new Date(year,mo,0).getDate(),values=Array.from({length:days},(_,i)=>{const date=month()+'-'+String(i+1).padStart(2,'0');return {date,amount:active.filter(e=>e.kind==='expense'&&e.date===date).reduce((a,e)=>a+e.amount,0)};}),max=Math.max(1,...values.map(v=>v.amount));
-  $('#ledger-trend').innerHTML=values.map((v,i)=>'<button type="button" data-ledger-day="'+v.date+'" aria-pressed="'+(state.day===v.date)+'" aria-label="'+v.date+' 支出 '+money(v.amount)+'" title="'+v.date+' · '+money(v.amount)+'"><i style="height:'+Math.max(3,v.amount/max*100)+'%"></i><span>'+(i+1)+'</span></button>').join('');
-  fillOptions('category',list.map(e=>e.category),'全部分类');fillOptions('account',list.map(e=>e.account),'全部账户');
-  const rows=filtered(),pages=Math.max(1,Math.ceil(rows.length/10));state.page=Math.max(1,Math.min(state.page,pages));
-  const shown=rows.slice((state.page-1)*10,state.page*10),subtotal=rows.reduce((a,e)=>a+(e.kind==='income'?e.amount:-e.amount),0);
-  $('#ledger-summary').textContent=(state.day?state.day+' · ':'')+rows.length+' 笔 · 筛选收支净额 '+money(subtotal);
-  $('#ledger-list').innerHTML=shown.map(e=>'<div class="ledger-row"><span class="ledger-row-symbol '+e.kind+'" aria-hidden="true">'+(e.kind==='income'?'↙':'↗')+'</span><div><strong>'+esc(e.category)+'</strong><p>'+esc(e.note||'没有备注')+'</p><small>'+esc(e.date)+' · '+esc(e.account)+'</small></div><b class="'+e.kind+'">'+(e.kind==='income'?'+':'−')+money(e.amount)+'</b><div class="ledger-row-actions">'+(!e.archived?'<button type="button" class="quiet" data-ledger-edit="'+esc(e.id)+'">编辑</button>':'')+'<button type="button" class="quiet" data-ledger-archive="'+esc(e.id)+'">'+(e.archived?'恢复':'移入回收站')+'</button></div></div>').join('')||'<p class="ledger-empty">'+(state.loaded?'没有符合条件的流水。':'账本尚未载入，请点击刷新账本。')+'</p>';
-  $('#ledger-page').textContent=state.page+' / '+pages;$('#ledger-page-prev').disabled=state.page===1;$('#ledger-page-next').disabled=state.page===pages;
-  ['new','budget-edit','export'].forEach(id=>$('#ledger-'+id).disabled=state.busy||!state.loaded);$('#ledger-refresh').disabled=state.busy;
-  $('#ledger-fields').disabled=state.busy||!!state.pending;$('#ledger-save').disabled=state.busy;$('#ledger-save').textContent=state.pending?'重试同一笔保存':'保存账目';
-  $('#ledger-close').disabled=state.busy;
- }
- function resetFilters(){['search','kind','category','account'].forEach(id=>$('#ledger-'+id).value='');$('#ledger-archive').value='active';$('#ledger-sort').value='newest';state.day='';state.page=1;}
- function details(){const budget=$('#ledger-entry-kind').value==='budget';$('#ledger-entry-details').classList.toggle('hidden',budget);$('#ledger-date').readOnly=budget;$('#ledger-entry-category').required=!budget;$('#ledger-entry-account').required=!budget;if(budget)$('#ledger-date').value=month()+'-01';}
- function openEditor(item,budget=false){sync();if(state.busy||!state.loaded)return;state.editing=item||null;state.pending=null;state.dirty=false;$('#ledger-form').reset();$('#ledger-entry-kind').value=budget?'budget':item?.kind||'expense';$('#ledger-entry-kind').disabled=!!item||budget;$('#ledger-amount').value=item?(item.amount/100).toFixed(2):'';$('#ledger-date').value=item?.date||(localDate().startsWith(month())?localDate():month()+'-01');$('#ledger-entry-category').value=item?.category||'餐饮';$('#ledger-entry-account').value=item?.account||'微信';$('#ledger-note').value=item?.note||'';$('#ledger-editor-title').textContent=budget?'设置 '+month()+' 的预算':item?'编辑账目':'记下生活的一笔';editorStatus('');details();render();dialog.showModal();$('#ledger-amount').focus();}
- function closeEditor(){if(state.busy)return;if((state.dirty||state.pending)&&!window.confirm(state.pending?'保存结果尚未确认。关闭后请刷新账本核对，确定关闭？':'放弃尚未保存的修改？'))return;const pending=!!state.pending;dialog.close();state.pending=null;state.dirty=false;if(pending)load();}
- function inputBody(){const kind=$('#ledger-entry-kind').value;return {kind,amount:cents($('#ledger-amount').value),date:$('#ledger-date').value,category:$('#ledger-entry-category').value.trim(),account:$('#ledger-entry-account').value.trim(),note:$('#ledger-note').value.trim(),revision:state.editing?.revision||0,archived:false};}
- async function save(e){e.preventDefault();sync();if(state.busy||!dialog.open)return;let pending=state.pending;try{if(!pending){const body=inputBody();pending={id:state.editing?.id||(body.kind==='budget'?'budget-'+body.date.slice(0,7):crypto.randomUUID()),body};}}catch(err){editorStatus(err.message);return;}const epoch=state.epoch;state.pending=pending;state.busy=true;render();editorStatus('正在保存…');try{const item=await request('/'+encodeURIComponent(pending.id),pending.body);state.items=state.items.filter(v=>v.id!==item.id);state.items.push(item);state.pending=null;state.dirty=false;dialog.close();status('已保存到当前账号。');}catch(err){if(epoch===state.epoch){if(err.httpStatus&&err.httpStatus<500){state.pending=null;editorStatus(err.httpStatus===409?'记录已被其他页面修改。请保留备注后关闭窗口，刷新账本再编辑。':err.message);}else editorStatus('保存结果尚未确认，输入已锁定。请点击“重试同一笔保存”，不会重复记账。');}}finally{if(epoch===state.epoch){state.busy=false;render();}}}
- async function archive(id){sync();if(state.busy||!state.loaded)return;const item=state.items.find(v=>v.id===id);if(!item||!window.confirm(item.archived?'恢复这笔记录？':'移入回收站？此操作可恢复，该笔记录不再计入统计。'))return;const epoch=state.epoch;state.busy=true;render();try{const updated=await request('/'+encodeURIComponent(id),{kind:item.kind,amount:item.amount,date:item.date,category:item.category,account:item.account,note:item.note,revision:item.revision,archived:!item.archived});state.items=state.items.map(v=>v.id===id?updated:v);status(updated.archived?'已移入回收站，可在记录状态中恢复。':'已恢复账目。');}catch(e){if(epoch===state.epoch){state.loaded=false;status('操作未确认：'+e.message+'。请刷新账本核对后重试。');}}finally{if(epoch===state.epoch){state.busy=false;render();}}}
- function csvCell(v){let s=String(v);if(/^[\s]*[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}
- function exportCSV(){if(!state.loaded||state.busy)return;const rows=filtered(),text=[['日期','类型','金额（人民币元）','分类','账户','备注','状态'],...rows.map(e=>[e.date,e.kind==='income'?'收入':'支出',(e.amount/100).toFixed(2),e.category,e.account,e.note,e.archived?'回收站':'正常'])].map(row=>row.map(csvCell).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob(['\uFEFF'+text],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='StudyFlow-账本-'+month()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);status('已导出 '+rows.length+' 笔筛选结果，文件包含备注，请妥善保存。');}
- function setMonth(value){if(!/^(20\d{2}|2100)-(0[1-9]|1[0-2])$/.test(value)){status('请选择 2000–2100 年的月份。');$('#ledger-month').value=localDate().slice(0,7);}else $('#ledger-month').value=value;resetFilters();render();}
- $('#ledger-month').value=localDate().slice(0,7);
- $('#ledger-month').addEventListener('change',()=>setMonth(month()));$('#ledger-now').addEventListener('click',()=>setMonth(localDate().slice(0,7)));
- ['prev','next'].forEach((id,i)=>$('#ledger-'+id).addEventListener('click',()=>{const [y,m]=month().split('-').map(Number),d=new Date(y,m-1+(i?1:-1),1);if(d.getFullYear()<2000||d.getFullYear()>2100)return;setMonth(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));}));
- $('#ledger-new').addEventListener('click',()=>openEditor(null));$('#ledger-budget-edit').addEventListener('click',()=>openEditor(state.items.find(v=>v.kind==='budget'&&v.date===month()+'-01'),true));
- $('#ledger-refresh').addEventListener('click',load);$('#ledger-close').addEventListener('click',closeEditor);dialog.addEventListener('cancel',e=>{e.preventDefault();closeEditor();});$('#ledger-form').addEventListener('submit',save);$('#ledger-form').addEventListener('input',()=>state.dirty=true);$('#ledger-entry-kind').addEventListener('change',details);
- ['kind','category','account','archive','sort'].forEach(id=>$('#ledger-'+id).addEventListener('change',()=>{state.page=1;render();}));$('#ledger-search').addEventListener('input',()=>{state.page=1;render();});$('#ledger-clear').addEventListener('click',()=>{resetFilters();render();});
- $('#ledger-page-prev').addEventListener('click',()=>{state.page--;render();});$('#ledger-page-next').addEventListener('click',()=>{state.page++;render();});
- $('#ledger-categories').addEventListener('click',e=>{const b=e.target.closest('[data-ledger-category]');if(!b)return;resetFilters();$('#ledger-kind').value='expense';$('#ledger-category').value=b.dataset.ledgerCategory;render();$('#ledger-list').scrollIntoView({block:'nearest'});});
- $('#ledger-trend').addEventListener('click',e=>{const b=e.target.closest('[data-ledger-day]');if(!b)return;const day=b.dataset.ledgerDay===state.day?'':b.dataset.ledgerDay;resetFilters();state.day=day;$('#ledger-kind').value='expense';render();});
- $('#ledger-list').addEventListener('click',e=>{const edit=e.target.closest('[data-ledger-edit]'),remove=e.target.closest('[data-ledger-archive]');if(edit)openEditor(state.items.find(v=>v.id===edit.dataset.ledgerEdit));if(remove)archive(remove.dataset.ledgerArchive);});$('#ledger-export').addEventListener('click',exportCSV);
- function enter(){sync();if(panel.classList.contains('active')&&state.token&&!state.loaded)load();}
- new MutationObserver(enter).observe(panel,{attributes:true,attributeFilter:['class']});new MutationObserver(sync).observe($('#app-view'),{attributes:true,attributeFilter:['class']});window.addEventListener('storage',e=>{if(e.key==='studyflow.token')enter();});window.DaynestUI?.registerGuard?.('ledger', () => state.dirty||state.pending);window.addEventListener('beforeunload',e=>{if(state.dirty||state.pending){e.preventDefault();e.returnValue='';}});
- sync();render();enter();
+  'use strict';
+  const $ = id => document.getElementById('balance-' + id);
+  const panel = document.getElementById('panel-ledger'), http = window.DaynestHTTP;
+  const historyButton = document.getElementById('ledger-history');
+  const today = () => {
+    const d = new Date();
+    return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  };
+  function cents(text) {
+    if (!/^-?\d{1,9}(?:\.\d{1,2})?$/.test(text.trim())) throw Error('请填写金额，最多保留两位小数');
+    const n = Math.round(Number(text)*100);
+    if (Math.abs(n)>10000000000) throw Error('单个账户余额不能超过一亿元');
+    return n;
+  }
+  const money = n => (n<0?'−':'')+'¥'+(Math.abs(n)/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const csv = s => '"'+String(s).replace(/^([\s]*[=+@-])/,"'$1").replaceAll('"','""')+'"';
+  const change = n => (n>0?'+':'')+money(n);
+  let ctx, key, cloud, busy=false, dirty=false, loaded=false, day, days=[], old=[], local=[];
+  const status = value => $('status').textContent = value;
+  const current = () => days.find(d=>d.date===day);
+  const prior = () => days.find(d=>d.date<day);
+  const sort = () => days.sort((a,b)=>b.date.localeCompare(a.date));
+  const locked = value => {
+    busy=value;
+    $('fields').disabled=value||!loaded;
+    historyButton.disabled=value||!loaded;
+    $('all').disabled=value||!loaded;
+    $('reload').disabled=value;
+  };
+  function add(name='', amount=null) {
+    const row=document.createElement('div');
+    row.className='balance-row';
+    row.innerHTML='<input aria-label="账户名称" placeholder="账户名称" maxlength="24" required>'+
+      '<label>¥<input aria-label="余额" inputmode="decimal" placeholder="0.00" autocomplete="off"></label>'+
+      '<button type="button" title="移除账户" aria-label="移除账户"></button>';
+    const [title,input]=row.querySelectorAll('input');
+    title.value=name;
+    input.value=amount===null?'':(amount/100).toFixed(2);
+    input.onfocus=()=>input.select();
+    const remove=row.querySelector('button');
+    remove.append(window.DaynestIcons.create('x'));
+    remove.onclick=()=>{
+      if (input.value && !confirm('从当天记录中移除“'+title.value+'”？其他日期保持不变。')) return;
+      row.remove(); edited();
+    };
+    $('rows').append(row);
+    return title;
+  }
+  function values() {
+    const balances=[], names=new Set();
+    for(const row of $('rows').children){
+      const [title,input]=row.querySelectorAll('input');
+      const name=title.value.trim();
+      if(!name) throw Error('请填写账户名称');
+      if(names.has(name.toLowerCase())) throw Error('账户名称重复，请区分不同账户');
+      names.add(name.toLowerCase());
+      if(!input.value.trim()) {
+        if(input.dataset.required) throw Error('请填入余额，空账户可填 0');
+        continue;
+      }
+      balances.push({name,amount:cents(input.value)});
+    }
+    return balances;
+  }
+  function update(){
+    const prev=prior(), record=current();
+    $('add').disabled=$('rows').childElementCount>=50;
+    for(const button of $('rows').querySelectorAll('button')) button.disabled=$('rows').childElementCount===1;
+    $('state').textContent=dirty?'未保存':record?(record.local?'仅存本机':'已保存'):prev?'沿用上次':'待记录';
+    $('save').textContent=record&&!dirty?record.local&&cloud?'同步当天余额':'已保存':record?'更新余额':'保存余额';
+    $('save').disabled=!!record&&!dirty&&!(record.local&&cloud);
+    let total=null;
+    try{
+      const rows=values();
+      if(rows.length) total=rows.reduce((n,r)=>n+r.amount,0);
+    }catch{}
+    $('total').textContent=total===null?'—':money(total);
+    $('delta').textContent=prev?'较 '+prev.date.slice(5).replace('-','月')+'日  '+(total===null?'—':change(total-prev.amount)):'首次记录';
+  }
+  function edited(){dirty=true;status('');update();}
+  function dayRows(items){
+    return items.map(item=>{
+      const prev=days[days.indexOf(item)+1];
+      return '<button type="button" class="balance-day" data-date="'+esc(item.date)+'"><span>'+esc(item.date)+'<small>'+item.balances.length+' 个账户'+(item.local?' · 本机':'')+'</small></span><b>'+money(item.amount)+'<small>'+(prev?change(item.amount-prev.amount):'首次记录')+'</small></b></button>';
+    }).join('');
+  }
+  function show(date){
+    day=date; dirty=false;
+    $('date').value=day;
+    $('date').max=today();
+    $('next').disabled=day>=today();
+    $('prev').disabled=day<='2000-01-01';
+    $('today').disabled=day===today();
+    $('rows').replaceChildren();
+    const source=current()||prior()||days.at(-1);
+    if(source) for(const b of source.balances) {
+      add(b.name,source.date>day?null:b.amount);
+      if(source.date<=day) $('rows').lastChild.querySelector('label input').dataset.required='true';
+    }
+    else for(const name of ['微信','支付宝','银行卡']) add(name);
+    $('days').innerHTML=dayRows(days.slice(0,3));
+    $('recent').hidden=!days.length;
+    $('reload').hidden=true;
+    status(cloud?'':'当前服务器尚未升级，余额仅保存在本机');
+    update();
+  }
+  const discard=()=>!dirty||confirm('放弃当前未保存的余额修改？');
+  function choose(date){
+    if(busy||!date||date>today()||date<'2000-01-01'||!discard()){$('date').value=day;return;}
+    $('history').close(); show(date);
+    panel.scrollIntoView({block:'start'});
+  }
+  function shift(n){
+    const d=new Date(day+'T12:00:00Z');
+    d.setUTCDate(d.getUTCDate()+n);
+    choose(d.toISOString().slice(0,10));
+  }
+  $('date').onchange=e=>choose(e.target.value);
+  $('prev').onclick=()=>shift(-1);
+  $('next').onclick=()=>shift(1);
+  $('today').onclick=()=>choose(today());
+  $('rows').oninput=e=>{
+    if(!e.target.closest('label')) e.target.parentElement.querySelector('label input').dataset.required='true';
+    edited();
+  };
+  $('add').onclick=()=>{
+    add().focus();
+    $('rows').lastChild.querySelector('label input').dataset.required='true';
+    edited();
+  };
+  function reset(){
+    ctx=null; days=[];old=[];local=[];dirty=loaded=false;
+    $('history').close();
+    for(const id of ['rows','days','list','old','total','delta','state','status']) $(id).replaceChildren();
+    locked(false);
+  }
+  async function load(){
+    const owner=http.capture();
+    if(!owner.userID||busy) return;
+    ctx=owner; key='daynest.balances.v1.'+JSON.stringify([owner.server,owner.userID]);
+    locked(true);status('正在读取余额…');
+    try{
+      const response=await http.json('/api/v1/ledger',{context:owner,envelope:true});
+      if(owner!==ctx||!http.current(owner))return;
+      cloud=response.daily_balances===true;
+      days=response.data.filter(x=>x.kind==='balance');
+      old=response.data.filter(x=>x.kind!=='balance'&&!x.archived);
+      local=JSON.parse(localStorage.getItem(key)||'[]');
+      for(const item of local) if(!days.some(x=>x.date===item.date)) days.push(item);
+      sort();loaded=true;show(day||today());
+    }catch(e){
+      if(ctx===owner){status('读取失败，'+e.message);$('reload').hidden=false;}
+    }finally{if(ctx===owner)locked(false);}
+  }
+  $('form').onsubmit=async e=>{
+    e.preventDefault();
+    const owner=ctx;
+    if(busy||!loaded||!http.current(owner))return;
+    try{
+      const balances=values();
+      if(!balances.length)throw Error('请至少填写一个账户余额');
+      const item={date:day,kind:'balance',balances,revision:current()?.revision||0};
+      locked(true);status('正在保存…');
+      let saved;
+      if(cloud){
+        saved=await http.json('/api/v1/ledger/balance-'+day,{method:'PUT',context:owner,body:item});
+        if(ctx!==owner||!http.current(owner))return;
+        if(saved?.date!==day||saved.kind!=='balance'||!saved.balances?.length)throw Error('请重新加载核对保存结果');
+      }else{
+        saved={...item,local:true,amount:balances.reduce((n,b)=>n+b.amount,0)};
+      }
+      if(!cloud||current()?.local){
+        const next=local.filter(x=>x.date!==day);
+        if(!cloud) next.push(saved);
+        localStorage.setItem(key,JSON.stringify(next));local=next;
+      }
+      days=days.filter(x=>x.date!==day);days.push(saved);sort();show(day);
+    }catch(err){
+      if(ctx===owner){status(err.message);$('reload').hidden=false;}
+    }finally{if(ctx===owner)locked(false);}
+  };
+  $('reload').onclick=()=>{if(discard())load();};
+  function history(){
+    const month=$('month').value;
+    $('list').innerHTML=dayRows(days.filter(d=>d.date.startsWith(month)))||'<p>本月暂无余额记录</p>';
+    const rows=old.filter(d=>d.date.startsWith(month));
+    $('legacy').hidden=!rows.length;
+    $('old').innerHTML=rows.map(d=>'<p>'+esc(d.date)+' · '+esc(d.account)+' '+esc(d.category)+' · '+({budget:'预算',income:'收入',expense:'支出'}[d.kind]||'')+money(d.amount)+' '+esc(d.note)+'</p>').join('');
+    $('export').disabled=!days.length;
+  }
+  historyButton.onclick=$('all').onclick=()=>{
+    if(!loaded||busy)return;
+    $('month').value=day.slice(0,7);history();$('history').showModal();
+  };
+  $('month').onchange=history;
+  $('close').onclick=()=>$('history').close();
+  for(const id of ['days','list']) $(id).onclick=e=>{
+    const target=e.target.closest('[data-date]');
+    if(target)choose(target.dataset.date);
+  };
+  $('export').onclick=()=>{
+    const rows=days.flatMap(d=>d.balances.map(b=>[d.date,csv(b.name),(b.amount/100).toFixed(2)].join(',')));
+    const url=URL.createObjectURL(new Blob(['\uFEFF日期,账户,余额（元）\r\n'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+    const link=document.createElement('a');link.href=url;link.download='每日余额.csv';link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),10000);
+  };
+  function enter(){
+    if(ctx&&!http.current(ctx)){reset();day=null;}
+    if(!panel.classList.contains('active'))return;
+    if(!loaded&&!busy)load();
+    else if(!dirty&&!busy&&day&&$('date').max!==today())show(today());
+  }
+  document.addEventListener('daynest:account-leaving',()=>{reset();day=null;});
+  document.addEventListener('daynest:account-ready',enter);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)enter();});
+  new MutationObserver(enter).observe(panel,{attributes:true,attributeFilter:['class']});
+  window.DaynestUI?.registerGuard?.('ledger',()=>dirty||busy);
+  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+  enter();
 })();

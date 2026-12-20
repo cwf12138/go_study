@@ -13,13 +13,19 @@ async function contained(locator, label) {
   assert(box && box.x >= -1 && box.x + box.width <= viewport.width + 1 && box.y >= -1 && box.y + box.height <= viewport.height + 1, label + ': ' + JSON.stringify(box));
 }
 async function go(view) {
-  await page.evaluate(view => document.querySelector('.nav-link[data-view="' + view + '"]').click(), view);
+  await page.evaluate(view => document.querySelector(view === 'all' ? '#mobile-functions-route' : '.nav-link[data-view="' + view + '"]').click(), view);
   await page.waitForFunction(view => document.body.dataset.mobileView === view, view);
 }
 async function setCalendarView(view) {
-  await page.click('#calendar-filter-open');
+  await page.locator('#calendar-view-options').waitFor();
   await page.click(`#calendar-view-options [data-calendar-view=${view}]`);
   await page.locator('#calendar-tools-dialog').waitFor({state:'hidden'});
+}
+async function openRecordSearch() {
+  await go('dashboard');
+  await page.locator('#mobile-profile-open').click();
+  await page.locator('[data-profile-action=search]').click();
+  await page.locator('#content-search-dialog[open]').waitFor();
 }
 (async () => {
   const reservation = net.createServer(), port = await listen(reservation); await new Promise(resolve => reservation.close(resolve));
@@ -32,9 +38,10 @@ async function setCalendarView(view) {
   const fixturePassword = crypto.randomBytes(24).toString('hex');
   const account = (await (await fetch(origin + '/api/v1/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Mobile UX', email: 'mobile-ux@example.test', password: fixturePassword }) })).json()).data;
   const mallBridge = require('../mobile/node_modules/esbuild').buildSync({bundle:true,write:false,stdin:{
-    resolveDir:path.join(root,'mobile/src'),contents:"import {installMobileMalls} from './mobile-malls.js'; installMobileMalls(window.DaynestCheckinMap);"
+    resolveDir:path.join(root,'mobile/src'),contents:"import {installMobileMalls} from './mobile-malls.js'; installMobileMalls(window.DaynestCheckinMap); import {installMobileCommute} from './mobile-commute.js'; installMobileCommute();"
   }}).outputFiles[0].text;
   const bridge = fs.readFileSync(path.join(root, 'mobile/src/core.js'), 'utf8') + '\n' + fs.readFileSync(path.join(root, 'mobile/src/mobile-client.js'), 'utf8').replace('export function boot', 'function boot') + '\n' + fs.readFileSync(path.join(root, 'mobile/src/mobile-ux.js'), 'utf8').replace('export function installMobileUX', 'function installMobileUX') + '\n' +
+    fs.readFileSync(path.join(root, 'mobile/src/mobile-place-book.js'), 'utf8').replace('export function ', 'window.DaynestInstallPlaces = function ') + ';\n' +
     fs.readFileSync(path.join(root, 'mobile/src/mobile-today.js'), 'utf8').replaceAll('export function ', 'function ') + '\n' +
     fs.readFileSync(path.join(root, 'mobile/src/mobile-reminders.js'), 'utf8').replaceAll('export function ', 'function ') + '\n' +
     fs.readFileSync(path.join(root, 'mobile/src/mobile-browsers.js'), 'utf8').replace('export function ', 'function ') + `
@@ -43,6 +50,7 @@ async function setCalendarView(view) {
     window.__browserOpens = [];
     window.__checkinMaps = [];
     window.DaynestCheckinMap = {
+      cancelLocate: async () => {},
       locate: async () => ({lat:30.58,lng:114.40,coordinate:'gcj02',name:'定位测试地点',city:'武汉',address:'测试地址'}),
       pick: async () => ({lng:114.38,lat:30.57}),
       openPlace: async (point,name) => window.__checkinMaps.push({point,name}),
@@ -73,12 +81,30 @@ async function setCalendarView(view) {
   page = await browser.newPage({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, timezoneId: 'Asia/Shanghai' });
   page.on('pageerror', error => report.errors.push(error.message)); page.on('dialog', dialog => dialog.dismiss());
   const translationRequests = [], destinationRequests = [];
+  const onlineStars = new Set();
   let destinationStatus = 200;
   let milestoneFixture;
   let delayedTranslation, serviceAvailable = true, canVerifyAccount = true;
+  let diagnosticsRequests = 0, dataOverviewRequests = 0, dashboardRequests = 0;
+  let rejectNameUpdate = false;
+  let heldMoodMonth, heldMoodEntries, heldMoodInsights;
   await page.exposeFunction('__nativeHTTP', async options => {
     const url = new URL(options.url); assert.equal(url.origin, chosen);
+    if (url.pathname === '/api/v1/weather') return {status:200, url:options.url, data:JSON.stringify({data:{
+      current:{temperature_2m:19,relative_humidity_2m:73,wind_speed_10m:15,weather_code:0,is_day:1,time:Math.floor(Date.now()/1000)},
+      daily:{temperature_2m_min:[17],temperature_2m_max:[21]}
+    }})};
+    if (rejectNameUpdate && url.pathname === '/api/v1/me' && options.method === 'PATCH') {
+      return {status:503, data:'{}', url:options.url};
+    }
+    if (url.pathname === '/api/v1/system/diagnostics') diagnosticsRequests++;
+    if (url.pathname === '/api/v1/dashboard') dashboardRequests++;
+    if (url.pathname === '/api/v1/data-center') dataOverviewRequests++;
     if (!serviceAvailable) throw Error('测试服务暂不可达');
+    if (heldMoodMonth && url.searchParams.get('month') === heldMoodMonth) {
+      if (url.pathname === '/api/v1/moods') await heldMoodEntries;
+      if (url.pathname === '/api/v1/moods/insights') await heldMoodInsights;
+    }
     if (milestoneFixture && url.pathname === `/api/v1/habits/${milestoneFixture.id}/checkins/${milestoneFixture.today}`) {
       const {checked}=JSON.parse(options.data);
       const dates=milestoneFixture.checkins.filter(day=>day!==milestoneFixture.today);
@@ -90,11 +116,15 @@ async function setCalendarView(view) {
     if (url.pathname === '/api/v1/literature/classics/discover') {
       const second = url.searchParams.get('offset') === '12';
       const item = {id: second ? 'online-second' : 'online-first', title: second ? '第二批在线篇目' : '第一批在线篇目', author: '李白', dynasty: '唐', genre: '诗', text: ['白发三千丈'], collection: '唐诗三百首', source_url: 'https://github.com/chinese-poetry/chinese-poetry'};
-      const data = {items: [item], total: 13, next_offset: second ? 0 : 12};
+      const data = url.searchParams.get('favorites')==='1'
+        ? {items:onlineStars.has(item.id)?[item]:[],total:onlineStars.size,next_offset:0}
+        : {items: [item], total: 13, next_offset: second ? 0 : 12};
       return {status: 200, data: JSON.stringify({data}), url: options.url};
     }
-    if (url.pathname === '/api/v1/literature/classic-studies/online-second') {
-      return {status: 200, data: JSON.stringify({data: {work_id: 'online-second', status: 'reading'}}), url: options.url};
+    if (/^\/api\/v1\/literature\/classic-studies\/online-(first|second)$/.test(url.pathname)) {
+      const id=url.pathname.split('/').at(-1), update=JSON.parse(options.data);
+      if ('favorite' in update) update.favorite ? onlineStars.add(id) : onlineStars.delete(id);
+      return {status: 200, data: JSON.stringify({data: {work_id:id,status:'learning',favorite:onlineStars.has(id)}}), url: options.url};
     }
     if (url.pathname === '/api/v1/destinations/recommend') {
       assert.equal(options.method, 'POST');
@@ -129,31 +159,401 @@ async function setCalendarView(view) {
     if (sessionStorage.getItem('fixture-seeded')) return;
     localStorage.setItem('daynest.mobile.connection.v1', JSON.stringify({ server, httpAcknowledged: false }));
     localStorage.setItem('studyflow.token', token);
+    localStorage.setItem('studyflow.weather.location', JSON.stringify({name:'光明区', latitude:22.76,longitude:113.91}));
     sessionStorage.setItem('fixture-seeded', '1');
   }, { server: chosen, token: account.token });
-  await page.goto('http://127.0.0.1:' + webPort); await page.waitForFunction(() => !!window.DaynestAccount?.current?.() && !document.getElementById('mobile-tabs').hidden);
+  await page.addInitScript(()=>document.addEventListener('daynest:mobile-ready',()=>{window.__mobileReady=true;}));
+  await page.goto('http://127.0.0.1:' + webPort); await page.waitForFunction(() => window.__mobileReady && !!window.DaynestAccount?.current?.() && !document.getElementById('mobile-tabs').hidden);
   const views = await page.locator('.nav-link[data-view]').evaluateAll(nodes => [...new Set(nodes.map(node => node.dataset.view))]);
+  if (process.env.DAYNEST_CALENDAR_CHECK) {
+    page.setDefaultTimeout(6000);
+    await go('calendar');
+    await page.click('#calendar-create');
+    await page.locator('#calendar-event-form').waitFor();
+    assert(!await page.evaluate(()=>document.activeElement.matches('input,textarea')));
+    assert(await page.isHidden('#calendar-event-export'));
+    assert.equal(await page.locator('.calendar-dialog-actions button:visible').count(),1);
+    await page.screenshot({path:path.join(out,'calendar-new.png')});
+    await page.selectOption('#calendar-event-reminder','10');
+    assert(await page.isVisible('#calendar-phone-settings'));
+    await page.selectOption('#calendar-event-reminder','0');
+    assert(await page.isHidden('#calendar-phone-settings'));
+    await page.selectOption('#calendar-event-repeat','weekly');
+    assert(await page.isVisible('#calendar-event-repeat-until'));
+    await page.click('#calendar-event-more summary');
+    assert(await page.isVisible('#calendar-event-location'));
+    await page.selectOption('#calendar-event-repeat','none');
+    await page.fill('#calendar-event-title','日历测试');
+    await page.click('#calendar-event-save');
+    await page.waitForFunction(()=>document.getElementById('calendar-editor-status').textContent.includes('日程已创建'));
+    await page.click('#calendar-dialog-close');
+    await page.click('#calendar-filter-open');
+    assert.equal(await page.locator('#calendar-tools-dialog :is(#calendar-offline-open,#calendar-drafts-open)').count(),0);
+    assert.equal(await page.locator('#dc-panel #calendar-local-data button').count(),3);
+    await page.selectOption('#calendar-source','event');
+    await page.click('#calendar-reset-filters');
+    assert(await page.isDisabled('#calendar-reset-filters'));
+    await page.screenshot({path:path.join(out,'calendar-options.png')});
+    await page.click('#calendar-tools-done'); await setCalendarView('month');
+    await page.locator('.calendar-month-grid').waitFor();
+    const swipe = async (target,x,y) => {
+      const node=page.locator(target);
+      await node.dispatchEvent('pointerdown',{clientX:180,clientY:300,pointerId:2,isPrimary:true,button:0});
+      await node.dispatchEvent('pointerup',{clientX:180+x,clientY:300+y,pointerId:2,isPrimary:true,button:0});
+    };
+    const title=()=>page.textContent('#calendar-title'), start=await title();
+    await swipe('.calendar-agenda-card',12,110);
+    assert.equal(await title(),start);
+    await swipe('#calendar-day-agenda',-110,5);
+    assert.notEqual(await title(),start);
+    const agenda=await page.textContent('#calendar-agenda-title');
+    await swipe('.calendar-history-card',100,5);
+    assert.equal(await title(),start);
+    assert.notEqual(await page.textContent('#calendar-agenda-title'),agenda);
+    await swipe('#calendar-canvas',-110,5);
+    assert.equal(await page.textContent('#calendar-agenda-title'),agenda);
+    await page.setViewportSize({width:320,height:680});
+    await page.click('#calendar-create');
+    assert(await page.locator('.calendar-editor-body').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await page.click('#calendar-dialog-close');
+    assert.deepEqual(report.errors,[]);
+    pass('calendar_mobile_editor_filters_and_shared_navigation');report.passed=true;return;
+  }
+  if (process.env.DAYNEST_TRAIL_CHECK) {
+    page.setDefaultTimeout(5500);
+    await page.setViewportSize({width:320,height:680});
+    await page.screenshot({path:path.join(out,'visit-home.png')});
+    const rows=page.locator('#visited-list article>button');
+    await page.evaluate(()=>{
+      let i=0;
+      window.DaynestCheckinMap.locate=async()=>({lat:30.58,lng:114.4,coordinate:'gcj02',name:['黄鹤楼','武汉万象城','西湖风景区'][i++],city:i===3?'杭州市':'武汉市'});
+    });
+    await page.click('#today-visit');
+    await rows.filter({hasText:'黄鹤楼'}).waitFor();
+    await page.click('#walk-local');
+    await rows.filter({hasText:'万象城'}).waitFor();
+    await page.click('#walk-here');
+    await rows.filter({hasText:'西湖'}).waitFor();
+    await page.screenshot({path:path.join(out,'book-small.png'),animations:'disabled'});
+    await page.setViewportSize({width:390,height:844});
+    await page.screenshot({path:path.join(out,'book.png'),animations:'disabled'});
+    await page.click('#book-order');
+    assert.equal(await page.getAttribute('#book-order','aria-pressed'),'true');
+    await page.click('#book-recent');
+    await page.evaluate(()=>document.documentElement.dataset.theme='dark');
+    await page.screenshot({path:path.join(out,'book-dark.png'),animations:'disabled'});
+    await page.evaluate(()=>document.documentElement.dataset.theme='light');
+    await page.click('#walk-result button');
+    assert.equal(await page.inputValue('#trail-checkin-name'),'西湖风景区');
+    await page.click('#trail-checkin-close');
+    await page.click('[data-city=武汉]');
+    assert.equal(await rows.count(),2);
+    await page.fill('#visited-search','万象');
+    assert.equal(await rows.count(),1);
+    await rows.first().click();
+    await page.locator('.mall-list-item[open]').waitFor();
+    await page.screenshot({path:path.join(out,'point-mall.png')});
+    await page.click('#trail-mall-slot .trail-place-actions button');
+    assert.equal(await page.inputValue('#mall-dialog [name=mallName]'),'武汉万象城');
+    await page.click('[data-mall-close]');
+    await page.click('#trail-mall-slot .visit-tools button:first-child');
+    await page.locator('#mall-dialog[open]').waitFor();
+    await page.screenshot({path:path.join(out,'point-mall-edit.png')});
+    await page.click('[data-mall-close]');
+    await page.click('#book-return');
+    await page.fill('#visited-search','');
+    await rows.filter({hasText:'黄鹤楼'}).click();
+    await page.locator('.trail-place-card[open]').waitFor();
+    assert.equal(await page.locator('.trail-place-card').count(),1);
+    for(const width of [320,390]){
+      await page.setViewportSize({width,height:width===320?660:844});
+      const header=await page.locator('.book-back').boundingBox();
+      const place=await page.locator('.trail-place-card').boundingBox();
+      assert(header.y+header.height<=place.y+1);
+      await page.screenshot({path:path.join(out,'point-'+width+'.png')});
+      await page.click('[data-visit-edit]');
+      await contained(page.locator('#trail-checkin-dialog'),'edit visit');
+      await page.screenshot({path:path.join(out,'point-edit-'+width+'.png')});
+      await page.click('#trail-checkin-close');
+    }
+    await page.click('[data-visit-edit]');
+    await page.setViewportSize({width:320,height:410});
+    await page.fill('#trail-checkin-notes','沿江散步，记录一次到访');
+    await page.click('#trail-checkin-close');
+    assert.equal(await page.inputValue('#trail-checkin-notes'),'沿江散步，记录一次到访');
+    assert(await page.locator('#trail-checkin-form').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await page.click('#trail-checkin-pin > summary');
+    await page.click('#trail-clear-point');
+    assert.equal(await page.inputValue('#trail-checkin-coordinates'),'');
+    await page.click('#trail-checkin-save');
+    await page.locator('.single-place .trail-visit-row').filter({hasText:'沿江散步'}).waitFor();
+    await page.setViewportSize({width:390,height:844});
+    await page.click('#book-return');
+    await page.click('#walk-history');
+    await page.locator('#trail-list [data-trail-mall-visit]').waitFor();
+    await page.screenshot({path:path.join(out,'point-history.png')});
+    await page.locator('#trail-list [data-trail-mall-visit]').first().click();
+    await page.locator('.mall-list-item[open]').waitFor();
+    await page.evaluate(()=>window.__nativeEvents.backButton({canGoBack:true}));
+    await page.locator('#trail-history').waitFor();
+    await page.click('#book-return');
+    await page.evaluate(()=>{
+      window.__calls=0;
+      window.DaynestCheckinMap.locate=async()=>{window.__calls++;return {lat:30.58,lng:114.4,coordinate:'gcj02',name:'武汉万象城',city:'武汉市'};};
+      const b=document.querySelector('#walk-local'); b.click();b.click();
+    });
+    await page.locator('#walk-result').filter({hasText:'今天已记过'}).waitFor();
+    assert.equal(await page.evaluate(()=>window.__calls),1);
+    assert.equal(await rows.count(),3);
+    await page.evaluate(()=>{window.DaynestCheckinMap.locate=()=>new Promise(resolve=>window.__finish=resolve)});
+    await page.click('#walk-here');
+    await page.click('#walk-history');
+    await page.evaluate(()=>window.__finish({lat:30.58,lng:114.4,coordinate:'gcj02',name:'不应保存'}));
+    await page.click('#book-return');
+    assert.equal(await rows.count(),3);
+    await page.evaluate(()=>{window.DaynestCheckinMap.locate=async()=>({lat:30.58,lng:114.40,coordinate:'gcj02',name:'中山路',poi:'武汉博物馆',area:'中山路88号',city:'武汉'})});
+    await page.click('#walk-here');
+    await rows.filter({hasText:'武汉博物馆'}).waitFor();
+    await page.evaluate(()=>{window.DaynestCheckinMap.locate=async()=>({lat:30.58,lng:114.40,coordinate:'wgs84',name:'中山路',address:'武汉市中山路88号',nearby:['中山路','人民大道','88号','江汉关博物馆'],city:'武汉'})});
+    let requests=0;
+    await page.route('https://photon.komoot.io/reverse?**',route=>{
+      requests++;
+      return route.fulfill({json:{features:['中山路','武汉国际广场'].map(name=>({properties:{name},geometry:{coordinates:[114.4,30.5801]}}))},headers:{'access-control-allow-origin':'*'}});
+    });
+    await page.click('#walk-here');
+    await page.locator('.walk-picker').waitFor();
+    assert.equal(requests,0);
+    assert.equal(await rows.count(),4);
+    assert.equal(await page.locator('.walk-suggestions button').count(),1);
+    await page.getByText('查找附近地标',{exact:true}).click();
+    await page.locator('.walk-suggestions button').filter({hasText:'武汉国际广场'}).waitFor();
+    assert.equal(await page.locator('.walk-suggestions button').count(),2);
+    await page.screenshot({path:path.join(out,'choose-landmark.png'),animations:'disabled'});
+    await page.locator('.walk-suggestions button').filter({hasText:'武汉国际广场'}).click();
+    await rows.filter({hasText:'武汉国际广场'}).waitFor();
+    assert.equal(await rows.filter({hasText:'中山路'}).count(),0);
+    await page.unroute('https://photon.komoot.io/reverse?**');
+    await page.setViewportSize({width:320,height:640});
+    await page.evaluate(()=>{
+      document.documentElement.dataset.theme='dark';
+      window.DaynestCheckinMap.locate=async()=>({lat:30.58,lng:114.40,coordinate:'gcj02',area:'武汉国际广场',poi:'湖北省武汉市国际艺术文化交流中心二号展览馆',city:'武汉'});
+    });
+    await page.click('#walk-here');
+    await page.locator('#walk-sheet[open]').waitFor();
+    assert(await page.locator('#walk-sheet').evaluate(d=>d.scrollWidth<=d.clientWidth));
+    await page.screenshot({path:path.join(out,'choose-dark.png'),animations:'disabled'});
+    await page.click('#walk-sheet [data-stop]');
+    await page.locator('#walk-sheet').waitFor({state:'hidden'});
+    assert.equal(await rows.count(),5);
+    await page.evaluate(()=>{window.DaynestCheckinMap.locate=()=>new Promise(resolve=>window.__finish=resolve)});
+    await page.click('#walk-here');
+    await page.click('#walk-stop');
+    await page.evaluate(()=>window.__finish({lat:30.58,lng:114.4,coordinate:'gcj02',name:'已取消'}));
+    assert.equal(await rows.count(),5);
+    await page.evaluate(()=>{window.DaynestCheckinMap.locate=async()=>{throw Error('未允许定位')}});
+    await page.click('#walk-here');
+    await page.getByText('未允许定位',{exact:true}).waitFor();
+    await page.click('#walk-type');
+    await page.locator('#trail-checkin-dialog').waitFor();
+    await page.click('#trail-checkin-close');
+    await page.evaluate(()=>document.dispatchEvent(new Event('daynest:account-leaving')));
+    assert.equal(await rows.count(),0);
+    assert.equal(await page.locator('#walk-result').textContent(),'');
+    pass('visit_home_save_filter_details');report.passed=true;return;
+  }
+  if (process.env.DAYNEST_READING_CHECK) {
+    page.setDefaultTimeout(5500);
+    assert.equal(await page.locator('#panel-subscriptions,#sub-dialog,[data-view="subscriptions"],[data-mobile-target="subscriptions"]').count(),0);
+    await page.setViewportSize({width:320,height:680});
+    await go('calendar');
+    await page.click('#calendar-filter-open');
+    await contained(page.locator('#calendar-tools-done'),'calendar footer');
+    const shortcuts=await page.locator('.calendar-extra-actions button:visible').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
+    assert.equal(shortcuts.length,2);
+    assert(Math.max(...shortcuts)-Math.min(...shortcuts)<1);
+    await page.screenshot({path:path.join(out,'tools-new.png')});
+    await page.click('#calendar-tools-done');
+    await go('literature');
+    await page.click('[data-literature-mode=classics]');
+    await page.locator('#classics-featured [data-classic-open]').waitFor();
+    await page.screenshot({path:path.join(out,'classics-new.png')});
+    await page.click('#classics-featured [data-classic-open]');
+    await page.click('#classic-font-size');
+    await page.click('#classic-speak');
+    assert.equal(await page.evaluate(()=>window.__spokenWords.at(-1).locale),'zh-CN');
+    assert.equal(await page.locator('#classic-reader-dialog').getAttribute('data-font-size'),'1');
+    await page.screenshot({path:path.join(out,'poem-new.png')});
+    await page.click('#classic-toggle-translation');
+    assert(await page.locator('.classic-translation').first().isHidden());
+    assert.equal(await page.locator('#classic-notes,#classic-save-notes').count(),0);
+    await page.click('#classic-recite');
+    await page.locator('#classic-recite:disabled').getByText(/本次已读/).waitFor();
+    await page.click('#classic-master');
+    await page.locator('#classic-master[aria-pressed=true]').waitFor();
+    await page.click('#classic-master');
+    await page.locator('#classic-master[aria-pressed=false]').waitFor();
+    await page.click('#classic-favorite');
+    await page.locator('#classic-favorite[aria-pressed=true]').waitFor();
+    await page.click('#classic-reader-close');
+    await page.click('.classic-sources [data-source=favorites]');
+    await page.locator('#classics-grid [data-classic-open]').first().waitFor();
+    await page.screenshot({path:path.join(out,'classic-favorites.png')});
+    await page.click('#classics-grid [data-classic-open]');
+    await page.click('#classic-favorite');
+    await page.locator('#classic-favorite[aria-pressed=false]').waitFor();
+    await page.click('#classic-reader-close');
+    assert.equal(await page.locator('#classics-grid [data-classic-open]').count(),0);
+    await page.evaluate(()=>document.getElementById('theme-toggle').click());
+    await page.click('.classic-sources [data-source="remote"]');
+    await page.locator('#classics-online-grid [data-classic-open]').first().waitFor();
+    await page.click('#classics-online-grid [data-classic-open]');
+    await page.screenshot({path:path.join(out,'poem-dark.png')});
+    assert(await page.locator('#classic-toggle-translation').isHidden());
+    await page.click('#classic-favorite');
+    await page.locator('#classic-favorite[aria-pressed=true]').waitFor();
+    await page.click('#classic-reader-close');
+    await page.click('.classic-sources [data-source=favorites]');
+    await page.locator('#classics-online-grid [data-classic-open="online-first"]').waitFor();
+    await page.evaluate(()=>document.getElementById('theme-toggle').click());
+    const book=await vocabFixture('/api/v1/word-books',{name:'例句测试',language:'en',daily_new_limit:20});
+    await vocabFixture('/api/v1/word-books/'+book.id+'/words',{term:'harbor',definition:'港口'});
+    for(const [term,definition] of [['house','房子'],['book','书'],['time','时间']])await vocabFixture('/api/v1/word-books/'+book.id+'/words',{term,definition});
+    await go('vocabulary');
+    await page.click('#mobile-page-action');
+    await page.locator('#mobile-vocab-books').getByRole('button',{name:/例句测试/}).click();
+    assert.equal(await page.locator('#vocab-spelling-mode,[data-vocab-mode=spelling]').count(),0);
+    await page.locator('.vocab-choice').first().waitFor();
+    await page.screenshot({path:path.join(out,'word-quiz.png')});
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await contained(page.locator('#vocab-reveal'),'reveal');
+    const dock=await page.locator('#mobile-tabs').boundingBox();
+    const lastOption=await page.locator('.vocab-choice').last().boundingBox();
+    assert(lastOption.y+lastOption.height<=dock.y);
+    await page.click('#vocab-hint');
+    assert(await page.locator('#vocab-hint-text').isVisible());
+    await page.locator('.vocab-choice').filter({hasText:'港口'}).click();
+    assert.match(await page.innerText('#vocab-example'),/harbor/);
+    assert.match(await page.innerText('#vocab-example-translation'),/港口/);
+    await page.screenshot({path:path.join(out,'vocab-new.png')});
+    await page.evaluate(()=>{
+      window.DaynestSpeech.speak=async options=>{
+        if (!options.allowEnglishFallback) throw Error('no regional voice');
+        window.__spokenWords.push(options); return {approximate:true};
+      };
+    });
+    await page.click('#vocab-speak-uk');
+    await page.waitForFunction(()=>window.__spokenWords.some(w=>w.allowEnglishFallback));
+    await page.click('#vocab-open-library');
+    await page.fill('#vocab-search','港口');
+    await page.locator('#mobile-vocab-library .vocab-word-row').filter({hasText:'harbor'}).locator('summary').click();
+    assert.match(await page.locator('#mobile-vocab-library .vocab-example').first().innerText(),/harbor/);
+    await page.keyboard.press('Escape');
+    await page.click('[data-vocab-rating="3"]');
+    await page.waitForFunction(()=>document.querySelector('#vocab-progress').value===1);
+    await page.locator('.vocab-choice').filter({hasNotText:'房子'}).first().click();
+    await page.locator('#vocab-study[data-feedback=wrong]').waitFor();
+    await page.click('[data-vocab-mode=flashcard]');
+    await page.click('#vocab-reveal');
+    assert(await page.locator('#vocab-answer').isVisible());
+    assert.deepEqual(report.errors,[]);
+    pass('calendar_classics_examples_speech_fallback'); report.passed=true; return;
+  }
+  if (process.env.DAYNEST_THEME_CHECK) {
+    const screens = ['dashboard','calendar','moods','all','timeline','ledger','vocabulary','daily-checkins','destinations','english','literature'];
+    for (const width of [320,390]) {
+      await page.setViewportSize({width,height:width === 320 ? 720 : 844});
+      for (const theme of ['light','dark']) {
+        if (await page.evaluate(()=>document.documentElement.dataset.theme==='dark') !== (theme==='dark'))
+          await page.evaluate(()=>document.getElementById('theme-toggle').click());
+        for (const view of screens) {
+          await go(view);
+          await page.waitForTimeout(265);
+          await contained(page.locator('#mobile-tabs'),view);
+          assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--dn-paper').trim()),theme==='dark'?'#1c1c22':'#fff');
+          assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),view+' overflow '+width);
+          await page.screenshot({path:path.join(out,`theme-${width}-${theme}-${view}.png`)});
+        }
+      }
+    }
+    await go('dashboard');
+    await page.click('#mobile-profile-open');
+    await page.waitForTimeout(300);
+    await page.screenshot({path:path.join(out,'theme-profile.png')});
+    const head = await page.locator('#mobile-profile > header').boundingBox();
+    await page.mouse.move(180,head.y+8);
+    await page.mouse.down();
+    await page.mouse.move(180,head.y+98,{steps:6});
+    await page.mouse.up();
+    await page.locator('#mobile-profile').waitFor({state:'hidden',timeout:2000});
+    assert.deepEqual(report.errors, []);
+    pass('mobile_visual_themes'); report.passed=true; return;
+  }
+  if (process.env.DAYNEST_MOTION_CHECK) {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const transitions = () => page.evaluate(() => document.getAnimations()
+      .filter(a => a.id === 'daynest-page').map(a => a.effect.target.id));
+    const tab = page.locator('#mobile-tabs [data-mobile-view="all"]');
+    const box = await tab.boundingBox();
+    await page.mouse.move(box.x + box.width/2,box.y + box.height/2);
+    await page.mouse.down();
+    await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('#mobile-tabs button:active')).scale) < 1);
+    await page.mouse.up();
+    await page.waitForFunction(() => document.body.dataset.mobileView === 'all');
+    await go('timeline');
+    assert.deepEqual(await transitions(), ['panel-timeline']);
+    await go('calendar');
+    assert.deepEqual(await transitions(), []);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.match(await page.locator('#calendar-phone-search').evaluate(button => getComputedStyle(button).transitionProperty), /scale/);
+    await go('moods');
+    assert.deepEqual(await transitions(), []);
+    assert.match(await tab.evaluate(button => getComputedStyle(button).transitionProperty), /scale/);
+    await go('dashboard');
+    await page.waitForTimeout(350);
+    const beforeBurst = dashboardRequests;
+    await page.evaluate(() => {
+      for (const view of ['calendar','moods','dashboard','calendar']) {
+        document.querySelector('#mobile-tabs [data-mobile-view="' + view + '"]').click();
+      }
+    });
+    await page.waitForFunction(() => document.body.dataset.mobileView === 'calendar');
+    await page.waitForTimeout(400);
+    assert.equal(dashboardRequests - beforeBurst, 1, 'rapid navigation syncs only the final view');
+    assert.equal(await page.locator('.panel.active').count(),1);
+    assert.deepEqual(report.errors, []);
+    pass('mobile_press_navigation_motion_with_both_system_preferences');
+    report.passed = true;
+    return;
+  }
   for (const width of [320, 360, 390]) {
     await page.setViewportSize({ width, height: 800 });
-    for (const view of views) {
+    for (const view of [...views, 'all']) {
       await go(view); await page.waitForTimeout(150);
       const contentWidth = await page.evaluate(() => document.documentElement.scrollWidth);
       assert(contentWidth <= width + 1, `${view} page is ${contentWidth}px wide in a ${width}px viewport`);
       await contained(page.locator('#mobile-tabs'), 'bottom tabs');
-      assert.equal(await page.locator('#content-search-trigger').isVisible(), view === 'dashboard');
+      assert.equal(await page.locator('#content-search-trigger').isVisible(), false);
       assert.equal(await page.locator('#mobile-menu').isVisible(), false, 'portrait navigation stays in the bottom tabs');
-      assert.equal(await page.locator('.workspace > .topbar').isVisible(), !['calendar', 'moods'].includes(view));
+      assert.equal(await page.locator('.workspace > .topbar').isVisible(), !['calendar', 'moods', 'all'].includes(view));
       if (view === 'calendar') {
-        for (const selector of ['#calendar-date-open', '#calendar-today', '#calendar-filter-open', '#calendar-create']) {
+        for (const selector of ['#calendar-date-open', '#calendar-phone-search', '#calendar-filter-open', '#calendar-create']) {
           const control = page.locator('#panel-calendar ' + selector);
           await contained(control, selector);
           assert((await control.boundingBox()).height >= 44, selector + ' should have a 44px touch target');
         }
       }
       const action = await page.locator('#mobile-page-action').boundingBox();
-      const leadingControl = await page.locator(view === 'dashboard' ? '#content-search-trigger' : '#page-title').boundingBox();
+      const leadingControl = await page.locator('#page-title').boundingBox();
+      if (view === 'dashboard') {
+        const date = await page.locator('.topbar #today-date').boundingBox();
+        const profile = await page.locator('#mobile-profile-open').boundingBox();
+        assert(date && profile && date.x < profile.x && profile.height >= 44, 'home date and profile share one row');
+        for (const selector of ['.weather-widget', '#holiday-trigger', '#gr-trigger']) {
+          await contained(page.locator('#topbar-glance ' + selector), 'home glance ' + selector);
+        }
+      }
       if (view === "moods") assert(await page.locator("#mood-month-open").isVisible());
-      if (['calendar', 'moods', 'literature', 'destinations', 'timeline'].includes(view)) assert.equal(action, null);
+      if (['dashboard', 'calendar', 'moods', 'literature', 'destinations', 'timeline', 'all'].includes(view)) assert.equal(action, null);
       else assert(action && leadingControl && leadingControl.x + leadingControl.width <= action.x + 1, `${view} primary action should be reachable beside its leading control`);
       pass('layout_' + view + '_' + width);
     }
@@ -169,34 +569,28 @@ async function setCalendarView(view) {
   await page.setViewportSize({ width: 360, height: 800 });
   await go('dashboard');
   assert.equal(await page.locator('#panel-habits,#parcel-dialog,#parcel-open').count(), 0);
-  await page.click('#id-open');
-  await page.locator('#id-dialog[open]').waitFor();
-  await page.evaluate(() => window.__nativeEvents.backButton({ canGoBack: true }));
-  await page.locator('#id-dialog[open]').waitFor({ state: 'detached' });
-  await page.evaluate(() => window.scrollTo(0, 0));
-  pass('today_removes_habits_and_parcels_and_keeps_important_dates');
+  assert.equal(await page.locator('#mobile-tabs [data-mobile-view=dashboard]').innerText(),'首页');
+  assert.equal(await page.locator('#panel-dashboard .today-grid > article').count(),1);
+  pass('home_tab_and_agenda');
   await page.setViewportSize({width:320,height:700});
   await page.locator('#gr-trigger').click();
   await page.locator('#gr-dialog[open]').waitFor();
   await contained(page.locator('#gr-dialog'), 'light reminder sheet');
-  await page.locator('#gr-settings > summary').click();
   await page.locator('#gr-window-enabled').check();
   await page.locator('#gr-window-start').fill('22:00');
   await page.locator('#gr-window-end').fill('07:00');
-  await page.locator('#gr-water-minutes').fill('180');
+  await page.locator('#gr-minutes').fill('180');
   await page.locator('#gr-save').click();
-  await page.waitForFunction(()=>document.getElementById('gr-schedule-summary').textContent==='22:00–07:00');
-  assert.equal(await page.locator('#gr-water-interval').textContent(),'每 180 分钟');
+  await page.locator('#gr-toggle').waitFor({state:'visible'});
+  assert.equal(await page.locator('#gr-minutes').inputValue(),'180');
   await page.locator('#gr-work-preset').click();
   await page.locator('#gr-add-period').click();
   await page.locator('[data-gr-period="1"][data-gr-limit="start"]').fill('19:30');
   await page.locator('[data-gr-period="1"][data-gr-limit="end"]').fill('21:30');
   await page.locator('#gr-save').click();
-  await page.waitForFunction(()=>document.getElementById('gr-schedule-summary').textContent.includes('3 个时段'));
+  await page.locator('#gr-save').waitFor({state:'hidden'});
   await page.locator('[data-gr-remove-period="1"]').click();
-  await page.locator('#gr-water-enabled').uncheck();
   await page.locator('#gr-save').click();
-  await page.locator('#gr-water-card').waitFor({state:'hidden'});
   assert(await page.locator('#gr-dialog').evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth+1));
   await page.locator('#gr-close').click();
   await page.locator('#gr-dialog[open]').waitFor({state:'detached'});
@@ -204,40 +598,80 @@ async function setCalendarView(view) {
   pass('gentle_reminders_fit_narrow_phone_and_save_cross_midnight_window');
   assert.equal(await page.locator('.today-grid > article').first().getAttribute('class'), 'surface today-agenda');
   const agenda = await page.locator('.today-agenda').boundingBox();
+  const homeActions = await page.locator('.today-shortcuts').boundingBox();
+  assert.equal(await page.locator('.today-shortcuts button').count(),4);
+  assert(homeActions.y >= 400,'frequent actions sit in the lower half of the home screen');
   const tabbar = await page.locator('#mobile-tabs').boundingBox();
   assert(agenda && tabbar && agenda.y + 60 < tabbar.y, 'today agenda starts above the navigation');
+  assert(homeActions.y + homeActions.height < tabbar.y, 'home actions clear bottom navigation');
+  await contained(page.locator('#mobile-profile-open'), 'home profile');
+  await contained(page.getByRole('button', { name: '新建日程', exact: true }), 'home calendar capture');
+  assert((await page.locator('.today-shortcuts button').first().boundingBox()).height <= 54, 'home shortcuts use one compact row');
   assert(await page.evaluate(()=>{
-    const paper = getComputedStyle(document.documentElement).getPropertyValue('--dn-paper').trim();
-    const rgb = getComputedStyle(document.querySelector('#mobile-tabs')).backgroundColor;
+    const tokens = getComputedStyle(document.documentElement);
+    const tabs = document.querySelector('#mobile-tabs');
     const probe = document.createElement('div');
-    probe.style.backgroundColor = paper;
     document.body.append(probe);
-    const themed = rgb===getComputedStyle(probe).backgroundColor;
+    const matches = (node, name) => {
+      probe.style.backgroundColor = tokens.getPropertyValue(name);
+      return getComputedStyle(node).backgroundColor===getComputedStyle(probe).backgroundColor;
+    };
+    const themed = matches(tabs,CSS.supports('backdrop-filter','blur(1px)')?'--dn-glass':'--dn-paper')
+      && matches(document.querySelector('.topbar'),'--dn-background');
     probe.remove();
-    return themed && getComputedStyle(document.querySelector('.today-heading')).backgroundImage.includes('sticker-woodland.webp');
-  }), 'navigation and Today use the shared woodland theme');
+    return themed;
+  }), 'floating navigation and Today use the Android theme');
   await page.screenshot({ path: path.join(out, 'today-redesign.png'), animations: 'disabled' });
-  await page.getByRole('tab', {name:'记录', exact:true}).click();
-  assert(await page.locator('[data-home-target=ledger]').isVisible());
-  assert.equal(await page.locator('.today-agenda').isVisible(), false);
-  await page.getByRole('tab', {name:'记录', exact:true}).press('ArrowRight');
-  assert(await page.locator('[data-home-target=english]').isVisible());
+  assert.equal(await page.locator('#panel-dashboard [role=tablist],#panel-dashboard [data-home-target],#mobile-capture').count(), 0);
+  assert.equal(await page.locator('.home-week').count(),0);
+
+  await page.click('#commute-open');
+  await page.locator('#commute-dialog[open]').waitFor();
   await page.evaluate(() => window.__nativeEvents.backButton({canGoBack:true}));
-  assert(await page.locator('.today-agenda').isVisible());
-  await page.getByRole('tab', {name:'学习', exact:true}).click();
-  await page.locator('[data-home-target=english]').click();
-  await page.waitForFunction(() => document.body.dataset.mobileView === 'english');
+  await page.locator('#commute-dialog').waitFor({state:'hidden'});
+  await page.getByRole('button', { name:'新建日程', exact:true }).click();
+  await page.locator('#calendar-event-dialog[open]').waitFor();
+  await page.evaluate(() => window.__nativeEvents.backButton({canGoBack:true}));
+  await page.locator('#calendar-event-dialog').waitFor({state:'hidden'});
   await go('dashboard');
-  await page.getByRole('tab', {name:'今日', exact:true}).click();
-  pass('home_sections_support_touch_keyboard_navigation_and_android_back');
+  pass('home_week_commute_and_direct_event_creation');
   await page.click('#mobile-profile-open');
   assert.equal(await page.locator('[data-profile-name]').textContent(), 'Mobile UX');
+  await page.locator('[data-profile-connection][data-state=online]').waitFor();
   await page.screenshot({ path: path.join(out, 'profile-redesign.png'), animations: 'disabled' });
+  const beforeData = { diagnosticsRequests, dataOverviewRequests };
   await page.click('[data-profile-action=data]');
   await page.locator('#dc-panel:not([hidden])').waitFor();
+  assert(await page.locator('#dc-export').isVisible());
+  assert(!(await page.locator('#dc-check').isVisible()));
+  assert.deepEqual({ diagnosticsRequests, dataOverviewRequests }, beforeData);
+  await page.screenshot({ path: path.join(out, 'profile-data.png'), animations: 'disabled' });
+  await page.click('#dc-advanced > summary');
+  await page.waitForFunction(()=>document.querySelector('#dc-updated').textContent.includes('本次读取'));
+  assert(await page.locator('#dc-check').isVisible());
   await page.evaluate(() => window.__nativeEvents.backButton({canGoBack:true}));
   await page.locator('#dg-dialog[open]').waitFor({state:'detached'});
-  pass('profile_opens_scoped_data_center_and_back_returns_to_home');
+  assert(await page.locator('#mobile-profile').isVisible());
+  await page.evaluate(() => window.__nativeEvents.backButton({canGoBack:true}));
+  await page.locator('#mobile-profile').waitFor({state:'hidden'});
+  pass('profile_opens_export_without_diagnostics_and_expands_data_details_on_demand');
+  await page.click('#mobile-profile-open');
+  await page.getByRole('button', {name:'修改用户名'}).click();
+  await page.locator('#mobile-profile-name').fill('  云上日记  ');
+  rejectNameUpdate = true;
+  await page.locator('#mobile-profile-name-form [type=submit]').click();
+  await page.getByText('保存失败，请稍后重试。', {exact:true}).waitFor();
+  assert.equal(await page.inputValue('#mobile-profile-name'), '  云上日记  ');
+  rejectNameUpdate = false;
+  await page.locator('#mobile-profile-name-form [type=submit]').click();
+  await page.locator('#mobile-profile').getByText('云上日记', {exact:true}).waitFor();
+  assert.equal(await page.locator('.mobile-profile-trigger-initial').textContent(), '云');
+  await page.click('[data-profile-close]');
+  await page.reload();
+  await page.locator('#mobile-profile-open').click();
+  assert.equal(await page.locator('[data-profile-name]').textContent(), '云上日记');
+  await page.click('[data-profile-close]');
+  pass('profile_name_is_saved_by_server_and_restored_after_reload');
   await page.click('#mobile-tabs [data-mobile-view=moods]');
   await page.waitForFunction(() => document.body.dataset.mobileView === 'moods' && !document.querySelector('#mood-form button[type=submit]').disabled);
   assert.equal(await page.locator('#mobile-tabs [aria-current=page]').getAttribute('aria-label'), '心情日历');
@@ -300,6 +734,7 @@ async function setCalendarView(view) {
   await page.fill('#mood-month-input', previousMonth);
   await page.click('#mood-month-form button[type=submit]');
   await page.waitForFunction(n=>document.querySelectorAll('#mood-calendar .has-entry').length===n,showcase.length);
+  await page.locator('#mood-calendar').evaluate(grid => Promise.all(grid.getAnimations().map(animation => animation.finished)));
   await page.locator('#mood-calendar .mood-avatar').evaluateAll(images => Promise.all(images.map(img => img.decode())));
   for (const width of [320,360,390]) {
     await page.setViewportSize({width,height:800});
@@ -310,12 +745,19 @@ async function setCalendarView(view) {
         .find(day=>Math.abs(day.getBoundingClientRect().top-rowTop)<1);
       const image = recorded.querySelector('.mood-avatar').getBoundingClientRect();
       const circle = unrecorded.querySelector('.mood-date').getBoundingClientRect();
+      const grid = calendar.getBoundingClientRect();
+      const aligned = ['.mood-calendar-head','.mood-weekdays','.mobile-mood-summary','.mobile-mood-footer'].every(selector=>{
+        const row = calendar.closest('.mood-calendar-card').querySelector(selector).getBoundingClientRect();
+        return Math.abs(row.left-grid.left)<1 && Math.abs(row.right-grid.right)<1;
+      });
       return {width:image.width,height:image.height,circleWidth:circle.width,circleHeight:circle.height,
-        topOffset:image.top-circle.top};
+        topOffset:image.top-circle.top,gutterLeft:grid.left,gutterRight:innerWidth-grid.right,aligned};
     });
     assert(sizes.width>=36 && Math.abs(sizes.topOffset)<1, JSON.stringify({viewport:width,...sizes}));
     assert.equal(sizes.width,sizes.circleWidth);
     assert.equal(sizes.height,sizes.circleHeight);
+    assert(sizes.aligned && sizes.gutterLeft>=7 && sizes.gutterLeft<=11 && sizes.gutterRight>=7 && sizes.gutterRight<=11,
+      JSON.stringify({viewport:width,...sizes}));
   }
   await page.setViewportSize({width:360,height:800});
   assert.equal(await page.locator('#mood-calendar img[src$="-wisp-v4.png"]').count(),showcase.length);
@@ -325,16 +767,43 @@ async function setCalendarView(view) {
   await page.evaluate(()=>document.getElementById('theme-toggle').click());
   await page.screenshot({ path:path.join(out,'mood-calendar-dark.png'),animations:'disabled' });
   await page.evaluate(()=>document.getElementById('theme-toggle').click());
-  await page.evaluate(()=>{
-    const calendar=document.getElementById('mood-calendar');
-    const start=new Touch({identifier:1,target:calendar,clientX:264,clientY:308});
-    const end=new Touch({identifier:1,target:calendar,clientX:82,clientY:316});
-    calendar.dispatchEvent(new TouchEvent('touchstart',{touches:[start],bubbles:true}));
-    calendar.dispatchEvent(new TouchEvent('touchend',{changedTouches:[end],bubbles:true,cancelable:true}));
-  });
+  const cdp = await page.context().newCDPSession(page);
+  const swipeGrid = async (start, end, checkDrag = false) => {
+    const grid = await page.locator('#mood-calendar').boundingBox();
+    const x = Math.round(grid.x + grid.width * start);
+    const y = Math.round(grid.y + 100);
+    const destination = Math.round(grid.x + grid.width * end);
+    await cdp.send('Input.dispatchTouchEvent', {type:'touchStart', touchPoints:[{x, y}]});
+    await cdp.send('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:[{x:Math.round((x + destination) / 2), y}]});
+    if (checkDrag) await page.waitForFunction(() => !!document.getElementById('mood-calendar').style.transform);
+    await cdp.send('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:[{x:destination, y}]});
+    await cdp.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]});
+  };
+  await swipeGrid(.77, .23, true);
   await page.waitForFunction(date=>document.querySelector('#mood-calendar [aria-current=date]')?.dataset.moodDate===date,currentMoodDate);
+  assert.equal(await page.locator('#mobile-mood-entry').isVisible(), false, 'swiping never opens a date');
   assert(await page.locator('.mood-calendar-card').isVisible());
   pass('mood_compact_six_week_calendar_scenery_and_month_picker');
+  await page.locator('#mood-calendar').evaluate(grid => Promise.all(grid.getAnimations().map(animation => animation.finished)));
+  heldMoodMonth = previousMonth;
+  let releaseEntries, releaseInsights;
+  heldMoodEntries = new Promise(resolve => { releaseEntries = resolve; });
+  heldMoodInsights = new Promise(resolve => { releaseInsights = resolve; });
+  await swipeGrid(.23, .77);
+  await page.waitForFunction(({month, count}) => {
+    const grid = document.getElementById('mood-calendar');
+    return grid.dataset.month === month && grid.dataset.load === 'loading' && grid.querySelectorAll('.has-entry').length === count;
+  }, {month:previousMonth, count:showcase.length});
+  await page.locator('#mood-calendar').evaluate(grid => { window.cachedMoodDay = grid.querySelector('.has-entry'); });
+  releaseEntries();
+  await page.waitForFunction(() => document.getElementById('mood-calendar').dataset.load === 'ready');
+  assert(await page.locator('#mood-calendar').evaluate(grid => window.cachedMoodDay === grid.querySelector('.has-entry')));
+  releaseInsights();
+  heldMoodMonth = null;
+  await page.click('#mood-next-month');
+  await page.waitForFunction(date=>document.querySelector('#mood-calendar [aria-current=date]')?.dataset.moodDate===date,currentMoodDate);
+  await page.waitForFunction(() => document.getElementById('mood-calendar').dataset.load === 'ready');
+  pass('mood_swipes_both_ways_renders_cached_entries_and_loads_before_insights');
 
   await page.click('#mood-calendar button[aria-current=date]');
   const moodEntry = page.locator('#mobile-mood-entry');
@@ -386,54 +855,56 @@ async function setCalendarView(view) {
   await moodEntry.waitFor({state:'hidden'});
   pass('mood_editor_sheet_restores_focus_retains_drafts_and_closes_after_save');
 
-  await page.click('[data-mobile-view=all]'); await page.waitForFunction(() => document.getElementById('mobile-functions').open);
-  assert.equal(await page.locator('[data-mobile-target]').count(), views.length);
+  await page.click('#mobile-tabs [data-mobile-view=all]');
+  await page.locator('#panel-all.active').waitFor();
+  await page.locator('#mobile-tabs [data-mobile-view=all][aria-current=page]').waitFor();
+  assert.equal(await page.locator('#panel-all header, #panel-all input, #panel-all [data-mobile-category], dialog[open]').count(), 0);
+  await contained(page.locator('[data-mobile-target=daily-checkins]'), 'first function');
+  await contained(page.locator('#mobile-tabs'), 'bottom tabs on function page');
+  await page.locator('#mobile-tabs [data-mobile-view=calendar]').click();
+  await page.locator('#panel-calendar.active').waitFor();
+  await page.locator('#mobile-tabs [data-mobile-view=moods]').click();
+  await page.locator('#panel-moods.active').waitFor();
+  await page.locator('#mobile-tabs [data-mobile-view=all]').click();
+  await page.locator('#panel-all.active').waitFor();
+  const lastFunction = page.locator('#mobile-functions-list button').last();
+  await lastFunction.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const [lastBox, navBox] = await Promise.all([lastFunction.boundingBox(), page.locator('#mobile-tabs').boundingBox()]);
+  assert(lastBox.y + lastBox.height <= navBox.y, 'the last feature scrolls clear of the bottom navigation');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  pass('functions_page_keeps_bottom_navigation_and_opens_other_tabs');
+  assert.deepEqual(await page.locator('[data-mobile-target]').evaluateAll(items=>items.map(item=>item.dataset.mobileTarget).sort()),
+    views.filter(view=>!['dashboard','calendar','moods'].includes(view)).sort());
+  assert.deepEqual(await page.locator('#mobile-functions-list h2').allTextContents(), ['日常', '记录', '学习']);
   assert(await page.locator('.mobile-functions-recent').isVisible());
   assert(await page.locator('[data-mobile-recent]').count() <= 4);
   await page.screenshot({ path: path.join(out, 'mobile-channels.png'), animations: 'disabled' });
-  await page.click('[data-mobile-category="学习"]');
-  assert.equal(await page.locator('[data-mobile-target=ledger]').count(), 0);
-  assert(await page.locator('[data-mobile-target=vocabulary]').isVisible());
-  assert(!(await page.locator('.mobile-functions-recent').isVisible()));
-  await page.fill('#mobile-functions-query', '账本');
-  assert.equal(await page.locator('[data-mobile-target=ledger]').count(), 1, 'search crosses category boundaries');
-  assert(!(await page.locator('.mobile-categories').isVisible()));
-  await page.click('#mobile-functions-clear');
-  assert(await page.locator('[data-mobile-category="学习"][aria-pressed=true]').isVisible());
-  assert.equal(await page.locator('[data-mobile-target=ledger]').count(), 0, 'clearing search restores the category');
-  await page.fill('#mobile-functions-query','不存在的功能');
-  await page.getByRole('button', { name: '清除筛选' }).click();
-  assert.equal(await page.locator('[data-mobile-target]').count(), views.length);
-  await page.fill('#mobile-functions-query', '账本'); assert.equal(await page.locator('[data-mobile-target]').count(), 1);
-  await page.press('#mobile-functions-query', 'Enter'); await page.waitForFunction(() => document.body.dataset.mobileView === 'ledger');
-  assert.equal(await page.locator('dialog[open]').count(), 0); pass('all_functions_search_and_actual_page_navigation');
+  await page.click('[data-mobile-target=ledger]');
+  await page.locator('#panel-ledger.active').waitFor();
+  assert.equal(await page.locator('dialog[open]').count(), 0);
   await page.locator('#mobile-channel-back').click();
-  assert.equal(await page.inputValue('#mobile-functions-query'), '账本');
-  assert(await page.locator('[data-mobile-target=ledger]').isVisible());
-  await page.click('#mobile-functions-clear');
+  await page.locator('#panel-all.active').waitFor();
+  await page.locator('#mobile-tabs [aria-current=page][data-mobile-view=all]').waitFor();
   assert.equal(await page.locator('[data-mobile-recent]').first().getAttribute('data-mobile-recent'), 'ledger');
   await page.click('[data-mobile-recent=ledger]');
-  await page.waitForFunction(() => !document.getElementById('mobile-functions').open);
+  await page.locator('#panel-ledger.active').waitFor();
   await page.evaluate(() => window.__nativeEvents.backButton({ canGoBack: true }));
-  await page.locator('#mobile-functions[open]').waitFor();
-  await page.click('#mobile-functions-close');
+  await page.locator('#panel-all.active').waitFor();
+  await page.click('#mobile-tabs [data-mobile-view=dashboard]');
   assert(!(await page.locator('#mobile-channel-back').isVisible()));
-  pass('channels_recent_order_cross_category_search_and_contextual_back');
-  await page.click('#mobile-tabs [data-mobile-view=all]'); await page.fill('#mobile-functions-query', '不存在的功能');
-  assert.equal(await page.locator('[data-mobile-target]').count(), 0);
+  pass('grouped_functions_open_directly_and_recent_entries_keep_contextual_back');
+  await page.click('#mobile-tabs [data-mobile-view=all]');
   await page.evaluate(() => window.__nativeEvents.backButton({ canGoBack: true }));
-  assert.equal(await page.locator('dialog[open]').count(), 0); pass('all_functions_empty_state_and_android_back');
+  await page.locator('#panel-dashboard.active').waitFor();
+  pass('functions_android_back_returns_to_previous_tab');
   await page.click('#mobile-tabs [data-mobile-view=all]');
   assert.equal(await page.locator('[data-mobile-target=memos],[data-mobile-target=inventory]').count(), 0);
-  await page.locator('#mobile-functions-close').click();
+  await page.click('#mobile-tabs [data-mobile-view=dashboard]');
   for (const view of ['memos','inventory','lab','knowledge']) {
     await page.evaluate(view => { location.hash = '#'+view; }, view);
     await page.waitForFunction(() => location.hash === '#dashboard' && document.body.dataset.mobileView === 'dashboard');
   }
-  await page.click('#mobile-page-action');
-  assert.equal(await page.locator('#mobile-capture [data-capture=memos]').count(), 0);
-  assert(await page.locator('#mobile-capture [data-capture=calendar]').isVisible());
-  await page.locator('#mobile-capture header button').click();
+  assert.equal(await page.locator('.today-shortcuts [data-goto=memos]').count(), 0);
   pass('retired_memos_and_inventory_are_absent_and_old_links_return_home');
   const retired = ['todo', 'toolkit', 'focus'];
   assert.deepEqual(await page.locator('#mobile-tabs button').evaluateAll(nodes => nodes.map(node => node.dataset.mobileView)), ['dashboard', 'calendar', 'moods', 'all']);
@@ -443,49 +914,110 @@ async function setCalendarView(view) {
     await page.waitForFunction(() => location.hash === '#dashboard');
   }
   assert.equal(await page.locator('#today-todos,#metric-focus,#toolkit-running,#sound-mini').count(), 0);
-  await page.click('#mobile-page-action');
-  assert.deepEqual(await page.locator('#mobile-capture [data-capture]').evaluateAll(nodes => nodes.map(node => node.dataset.capture)), ['calendar', 'moods']);
-  await page.click('#mobile-capture header button');
-  await page.click('#content-search-trigger');
+  assert.deepEqual(await page.locator('.today-shortcuts [data-goto]').evaluateAll(nodes => nodes.map(node => node.dataset.goto)), ['calendar', 'moods']);
+  await openRecordSearch();
   assert.equal(await page.locator('[data-search-source=todos]').count(), 0);
   await page.click('#content-search-close');
   await page.click('#mobile-tabs [data-mobile-view=all]');
-  for (const name of ['待办', '随身工具', '专注']) {
-    await page.fill('#mobile-functions-query', name);
-    assert.equal(await page.locator('[data-mobile-target]').count(), 0);
-  }
-  await page.click('#mobile-functions-close');
+  assert.equal(await page.locator('[data-mobile-target=todo],[data-mobile-target=toolkit],[data-mobile-target=focus]').count(), 0);
+  await page.click('#mobile-tabs [data-mobile-view=dashboard]');
   pass('retired_mobile_features_are_absent_from_navigation_capture_search_and_old_links');
 
-  for (const view of ['ledger','subscriptions']) {
-    await go(view); await page.click('#mobile-page-action'); const dialog = page.locator('dialog[open]').last(); await dialog.waitFor();
-    await contained(dialog, view + ' dialog');
-    await page.evaluate(() => window.__nativeEvents.backButton({ canGoBack: true }));
-    await page.waitForFunction(() => document.querySelectorAll('dialog[open]').length === 0);
-    pass('dialog_' + view + '_fits_and_back_closes');
-  }
-  await go('calendar');
-  await page.click('#calendar-filter-open');
-  assert(await page.locator('#calendar-tools-dialog #daily-trigger').isVisible());
+  assert.equal(await page.locator('#panel-subscriptions,[data-view="subscriptions"],[data-mobile-target="subscriptions"]').count(),0);
+  await go('ledger');
+  await page.locator('#balance-rows input').first().waitFor();
+  const amounts=page.locator('#balance-rows label input');
+  const localBalance=process.env.DAYNEST_LOCAL_BALANCE==='1';
+  const savedBalance=()=>page.waitForFunction(local=>document.querySelector('#balance-state').textContent===(local?'仅存本机':'已保存'),localBalance,{timeout:5000});
+  await page.screenshot({path:path.join(out,'balance-empty.png')});
+  await page.click('#balance-prev');
+  await amounts.first().fill('1200.30');
+  await amounts.nth(1).fill('0');
+  await page.click('#balance-save');
+  await savedBalance();
+  await page.click('#balance-today');
+  assert.equal(await amounts.first().inputValue(),'1200.30');
+  await amounts.nth(1).fill('99.70');
+  assert.match(await page.innerText('#balance-total'),/1,300.00/);
+  await page.click('#balance-save');
+  await savedBalance();
+  await page.screenshot({path:path.join(out,'balance-saved.png')});
+  await page.click('#mobile-page-action');
+  await contained(page.locator('#balance-history'),'balance history');
+  await page.evaluate(() => window.__nativeEvents.backButton({ canGoBack: true }));
+  await page.locator('#balance-history').waitFor({state:'hidden'});
+  await amounts.first().fill('1200.31');
+  await page.click('#balance-save'); await savedBalance();
+  assert.equal(await page.locator('#balance-days button').count(),2);
+  assert.match(await page.innerText('#balance-total'),/1,300.01/);
+  if(localBalance)assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('daynest.balances.v1.')).length),1);
+  pass('daily_balance_carry_total_history_back');
+  await go('dashboard');
+  assert(await page.locator('#panel-dashboard #daily-trigger').isVisible());
   assert.equal(await page.locator('.topbar #daily-trigger').count(),0);
   await page.click('#daily-trigger'); await page.locator('#daily-dialog[open]').waitFor();
   await page.evaluate(() => window.__nativeEvents.backButton({canGoBack:true}));
-  assert(await page.locator('#calendar-tools-dialog[open]').isVisible());
-  await page.evaluate(() => window.__nativeEvents.backButton({canGoBack:true}));
-  pass('daily_card_is_accessible_from_calendar_tools');
+  assert(!await page.locator('#daily-dialog').isVisible());
+  await go('calendar');
+  assert.equal(await page.locator('#panel-calendar #daily-trigger').count(),0);
+  pass('daily_card_is_accessible_from_home');
   await page.evaluate(() => window.scrollTo(0, 0));
   await setCalendarView('month');
   const monthGrid = await page.locator('.calendar-month-grid').boundingBox();
   const tabs = await page.locator('#mobile-tabs').boundingBox();
   assert(monthGrid.height <= 360 && monthGrid.y + monthGrid.height <= tabs.y, 'complete month should fit above the mobile tabs');
   assert.equal(await page.locator('.calendar-main-card > .calendar-toolbar').count(), 1);
-  assert(await page.locator('#calendar-view-options [data-calendar-view=agenda]').isHidden());
+  assert(Math.abs(tabs.width-tabbar.width)<1 && Math.abs(tabs.x-tabbar.x)<1,'calendar uses the standard bottom bar');
+  assert((await page.locator('#calendar-create').boundingBox()).y < monthGrid.y,'create belongs in the header');
+  assert(await page.locator('#calendar-view-options [data-calendar-view=agenda]').isVisible());
+  await page.click('#calendar-fold');
+  await page.waitForFunction(()=>document.querySelector('#panel-calendar').classList.contains('week-strip'));
+  assert.equal(await page.locator('.calendar-day-cell:visible').count(),7);
+  await page.locator('#calendar-weather').waitFor({timeout:3000});
+  assert.match(await page.innerText('#calendar-weather'), /19°/);
+  await page.screenshot({path:path.join(out,'calendar-folded.png')});
+  await page.click('#calendar-weather');
+  assert.match(await page.innerText('#weather-title'), /光明区/);
+  await page.click('.weather-dialog [data-close]');
+  await page.click('#calendar-fold');
+  await page.waitForFunction(()=>!document.querySelector('#panel-calendar').classList.contains('week-strip'));
+  assert(await page.locator('.calendar-day-cell:visible').count() >= 28);
+  const box = await page.locator('#calendar-canvas').boundingBox();
+  const x = box.x + box.width/2, y = box.y + box.height - 22;
+  await page.mouse.move(x,y); await page.mouse.down();
+  await page.mouse.move(x,y-90,{steps:6});
+  await page.waitForFunction(h => document.querySelector('#calendar-canvas').clientHeight < h-40,box.height);
+  assert((await page.locator('#calendar-canvas').boundingBox()).height > 85);
+  await page.mouse.move(x,box.y+20,{steps:6}); await page.mouse.up();
+  await page.waitForFunction(()=>document.querySelector('#panel-calendar').classList.contains('week-strip'));
+  assert.equal(await page.locator('.calendar-day-cell:visible').count(),7);
+  assert(await page.locator('.calendar-day-cell.selected').isVisible());
+  await page.mouse.move(x,box.y+22); await page.mouse.down();
+  await page.mouse.move(x,y,{steps:12}); await page.mouse.up();
+  await page.waitForFunction(()=>!document.querySelector('#panel-calendar').classList.contains('week-strip'));
+  const touch = await page.context().newCDPSession(page);
+  const sendTouch = (type, y) => touch.send('Input.dispatchTouchEvent',{type,touchPoints:y ? [{x,y}] : []});
+  await sendTouch('touchStart',y);
+  for (let i=1;i<=10;i++) await sendTouch('touchMove',y-20*i);
+  await sendTouch('touchEnd');
+  await page.waitForFunction(()=>document.querySelector('#panel-calendar').classList.contains('week-strip'),null,{timeout:2500});
+  await sendTouch('touchStart',box.y+25);
+  for (let i=1;i<=10;i++) await sendTouch('touchMove',box.y+25+20*i);
+  await sendTouch('touchEnd');
+  await page.waitForFunction(()=>!document.querySelector('#panel-calendar').classList.contains('week-strip'),null,{timeout:2500});
+  await touch.detach();
+  pass('calendar_drag_tracks_mouse_and_touch_and_snaps_in_both_directions');
+  await page.click('#calendar-phone-search');
+  assert(await page.locator('#calendar-find-input').evaluate(input=>input === document.activeElement));
+  assert(await page.isHidden('#calendar-tools-dialog'));
+  await page.click('#calendar-find-close');
   const weekday = await page.locator('#calendar-weekdays span').first().boundingBox();
   const cell = await page.locator('.calendar-month-grid button').first().boundingBox();
   assert(Math.abs(weekday.x - cell.x) < 1 && Math.abs(weekday.width - cell.width) < 1, 'weekday headings align with the date columns');
   await page.screenshot({path:path.join(out,'calendar-integrated-month.png')}); pass('calendar_complete_month_fits_first_screen');
   await page.evaluate(() => document.getElementById('theme-toggle').click());
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+  await page.waitForTimeout(300);
   await page.screenshot({path:path.join(out,'calendar-integrated-dark.png')});
   await page.evaluate(() => document.getElementById('theme-toggle').click());
   const previousTitle = await page.textContent('#calendar-title');
@@ -507,8 +1039,11 @@ async function setCalendarView(view) {
   await page.click('#calendar-date-open');
   await page.click('#calendar-prev');
   assert.equal(await page.textContent('#calendar-title'), dayTitle);
-  await page.click('#calendar-today');
+  assert(await page.isHidden('#calendar-today'));
   const today = await page.evaluate(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date()));
+  await page.click('#calendar-date-open');
+  await page.fill('#calendar-jump', today);
+  await page.locator('#calendar-date-form button[type=submit]').click();
   await page.click('#calendar-date-open');
   assert.equal(await page.inputValue('#calendar-jump'), today);
   await page.click('#calendar-date-close');
@@ -574,20 +1109,26 @@ async function setCalendarView(view) {
   assert.equal(await page.locator('#calendar-search-open').count(), 0);
   await page.click('#calendar-filter-open');
   await page.selectOption('#calendar-source', 'event');
-  await page.fill('#calendar-search', 'fixture');
-  await page.locator('#calendar-search-status').getByText('当前范围内有 1 项符合条件').waitFor();
-  await page.click('#calendar-clear-search');
-  assert.equal(await page.inputValue('#calendar-source'), 'event');
-  await page.fill('#calendar-search', '没有这个安排');
-  await page.locator('#calendar-search-status').getByText('当前范围内有 0 项符合条件').waitFor();
+  assert(await page.isHidden('#calendar-search'));
   await page.click('#calendar-tools-done');
+  await page.click('#calendar-phone-search');
+  await page.fill('#calendar-find-input','没有这个安排');
+  assert.equal(await page.innerText('#calendar-find-count'),'没有匹配的日程');
+  await page.fill('#calendar-find-input','fixture');
+  assert.equal(await page.locator('#calendar-find-results button').count(),1);
+  await page.screenshot({path:path.join(out,'calendar-find.png')});
+  await page.click('#calendar-find-results button');
+  await page.locator('#calendar-event-dialog[open]').waitFor();
+  assert.equal(await page.inputValue('#calendar-event-title'),'Calendar timeline fixture');
+  await page.click('#calendar-dialog-close');
+  assert.equal(await page.inputValue('#calendar-source'),'event');
   await go('dashboard');
-  await page.click('#content-search-trigger');
+  await openRecordSearch();
   await page.fill('#content-search-input', 'Calendar timeline fixture');
   await page.locator('#content-search-results').getByRole('button', { name: /Calendar timeline fixture/ }).tap();
   await page.getByRole('button',{name:/Calendar timeline fixture/}).first().waitFor();
   assert.equal(await page.locator('#calendar-filter-open').getAttribute('data-filtered'), 'false');
-  pass('calendar_search_and_source_share_one_entry_and_record_search_reveals_result');
+  pass('calendar_search_opens_event_separately_from_filters_and_record_search_reveals_result');
   await setCalendarView('day');
   const timeline = await page.locator('.calendar-time-scroll').boundingBox();
   assert(timeline.width <= 360);
@@ -640,11 +1181,7 @@ async function setCalendarView(view) {
   await contained(page.locator('#vocab-rating-actions'), 'vocabulary ratings');
   await page.click('[data-vocab-rating="3"]');
   await page.waitForFunction(word => document.getElementById('vocab-term').textContent !== word, firstWord);
-  await page.click('[data-vocab-mode="spelling"]');
-  assert(!(await page.locator('#vocab-spelling-input').evaluate(node => node === document.activeElement)), 'changing mode leaves the keyboard closed');
-  await page.fill('#vocab-spelling-input', await page.locator('#vocab-term').textContent());
-  await page.click('#vocab-spelling-mode button[type=submit]');
-  await page.locator('#vocab-spelling-result').getByText(/拼写正确/).waitFor();
+  assert.equal(await page.locator('#vocab-spelling-mode').count(),0);
   await page.click('#vocab-open-library');
   const lookupSheet = page.locator('#mobile-vocab-library[open]');
   await lookupSheet.evaluate(dialog => Promise.all(dialog.getAnimations().map(animation => animation.finished)));
@@ -660,8 +1197,8 @@ async function setCalendarView(view) {
   await page.screenshot({path:path.join(out,'vocab-lookup.png')});
   await page.evaluate(() => window.__nativeEvents.backButton({ canGoBack: true }));
   await page.locator('#mobile-vocab-library[open]').waitFor({state:'detached'});
-  assert(await page.locator('#vocab-spelling-result').isVisible(), 'looking up a word keeps the current exercise');
-  pass('vocabulary_book_sheet_flashcard_spelling_and_lookup_preserve_progress');
+  assert(await page.locator('#vocab-term').isVisible());
+  pass('vocabulary_book_sheet_flashcard_choice_and_lookup_preserve_progress');
   await go('english');
   await page.click('#mobile-page-action');
   await page.locator('#english-library').waitFor();
@@ -781,20 +1318,13 @@ async function setCalendarView(view) {
   await page.screenshot({path:path.join(out,'literature-classics-redesign.png')});
   await recommended.click();
   await page.locator('#classic-reader-dialog[open]').waitFor();
-  const classicDraft='这是收藏过程中仍要保留的古诗文笔记。';
-  await page.fill('#classic-notes',classicDraft);
+  assert.equal(await page.locator('#classic-notes,#classic-save-notes').count(),0);
   await page.click('#classic-favorite');
-  await page.locator('#classic-favorite').getByText(/已收藏/).waitFor();
-  assert.equal(await page.locator('#classic-notes').inputValue(),classicDraft);
+  await page.locator('#classic-favorite[aria-pressed=true]').waitFor();
   await page.click('#classic-reader-close');
-  await page.locator('#classic-reader-dialog[open]').waitFor({state:'detached'});
-  await page.locator(`#classics-grid [data-classic-open="${recommendedId}"]`).click();
-  assert.equal(await page.locator('#classic-notes').inputValue(),classicDraft);
-  await page.locator('#classic-note-status').getByText('已恢复本机草稿').waitFor();
-  await page.click('#classic-save-notes');
-  await page.locator('#classic-note-status').getByText('笔记已同步').waitFor();
-  await page.click('#classic-reader-close');
-  await page.locator('#classic-reader-dialog[open]').waitFor({state:'detached'});
+  await page.click('.classic-sources [data-source=favorites]');
+  await page.locator('#classics-grid [data-classic-open]').first().waitFor();
+  await page.click('.classic-sources [data-source="remote"]');
   await page.locator('#classics-online-grid [data-classic-open="online-first"]').waitFor();
   await page.click('#classics-online-more');
   await page.click('#classics-online-grid [data-classic-open="online-second"]');
@@ -841,9 +1371,8 @@ async function setCalendarView(view) {
   await page.waitForFunction(()=>location.hash==='#dashboard'&&document.body.dataset.mobileView==='dashboard');
   assert.equal(await page.locator('#panel-fitness,#fit-running,[data-view=fitness]').count(),0);
   await page.click('[data-mobile-view=all]');
-  await page.fill('#mobile-functions-query','运动日常');
-  assert.equal(await page.locator('[data-mobile-target]').count(),0);
-  await page.click('#mobile-functions-close');
+  assert.equal(await page.locator('[data-mobile-target=fitness]').count(),0);
+  await page.click('#mobile-tabs [data-mobile-view=dashboard]');
   await go('calendar');
   await page.evaluate(date=>window.dispatchEvent(new CustomEvent('daynest:calendar-date',{detail:{date,reveal:true}})),fitnessDay);
   await page.locator('#calendar-day-agenda').getByText('手动打卡 · 未填写运动时长').waitFor();
@@ -903,10 +1432,14 @@ async function setCalendarView(view) {
   await page.evaluate(() => { location.hash = 'explore'; });
   await page.waitForFunction(() => location.hash === '#timeline' && document.body.dataset.mobileView === 'timeline');
   await page.click('[data-mobile-view=all]');
-  assert.equal(await page.locator('#mobile-functions [data-mobile-target=explore]').count(),0);
-  await page.click('#mobile-functions-close');
+  assert.equal(await page.locator('#panel-all [data-mobile-target=explore]').count(),0);
+  await page.evaluate(() => window.__nativeEvents.backButton({canGoBack:true}));
+  await page.locator('#panel-timeline.active').waitFor();
   pass('retired_keepsakes_link_redirects_to_life_timeline');
-  assert(await page.locator('#trail-history').isVisible());
+  assert(await page.locator('#trail-visited').isVisible());
+  await contained(page.locator('#walk-here'),'main footprint action');
+  // Exercise the shared web record editors separately from the native journal.
+  await page.locator('.atlas-book').evaluate(node=>node.classList.remove('atlas-book'));
   await page.locator('#trail-open-checkins').click();
   assert(await page.locator('#trail-checkins-pane').isVisible());
   assert(!(await page.locator('#trail-place-search').isVisible()));
@@ -951,12 +1484,17 @@ async function setCalendarView(view) {
   await page.click('#trail-checkins-pane .trail-place-filter > summary');
   await page.fill('#trail-place-search','没有匹配');
   assert.equal(await page.locator('.trail-place-card').count(),0);
+  await page.click('#trail-checkins-pane .trail-place-filter > summary');
+  await page.click('#trail-checkins-pane .trail-reset');
+  assert.equal(await page.locator('.trail-place-card').count(),1);
+  await page.click('#trail-checkins-pane .trail-place-filter > summary');
   await page.fill('#trail-place-search','武汉');
   if (!await place.evaluate(node=>node.open)) await place.locator('summary').click();
   const visit=place.locator('li').filter({hasText:'2026-02-03'});
   await visit.locator('[data-visit-more]').click();
   await page.locator('#trail-visit-actions [data-record-edit]').click();
   await page.fill('#trail-checkin-notes','沿湖散步');
+  await page.click('#trail-checkin-pin > summary');
   await page.fill('#trail-checkin-coordinates','https://uri.amap.com/marker?position=114.4%2C30.6&coordinate=wgs84');
   await page.click('#trail-checkin-save');
   await visit.getByText('沿湖散步').waitFor();
@@ -985,6 +1523,10 @@ async function setCalendarView(view) {
   await page.screenshot({path:path.join(out,'timeline-checkin-places.png')});
   await page.click('#trail-open-history');
   await page.fill('#trail-month','2026-01');
+  await page.click('#trail-prev-month');
+  assert.equal(await page.inputValue('#trail-month'),'2025-12');
+  await page.click('#trail-next-month');
+  assert.equal(await page.inputValue('#trail-month'),'2026-01');
   await page.selectOption('#trail-kind','checkin');
   await page.locator('#trail-list [data-trail-visit]').filter({hasText:'东湖绿道'}).click();
   await place.getByText('沿湖骑车').waitFor();
@@ -1017,7 +1559,6 @@ async function setCalendarView(view) {
   await page.unroute(reverseURL);
   pass('footprint_address_lookup_requires_a_tap_and_prefills_name');
   await page.locator('#trail-quick-checkin').click();
-  await quickVisit.locator('details > summary').click();
   await quickVisit.locator('input[name=place]').fill('');
   await quickVisit.locator('button[type=submit]').click();
   const mall=page.locator('.mall-list-item').filter({hasText:'待命名商场'});
@@ -1056,16 +1597,28 @@ async function setCalendarView(view) {
   await page.waitForFunction(() => location.hash === '#dashboard' && document.body.dataset.mobileView === 'dashboard');
   assert.equal(await page.locator('#panel-care,[data-view=care],#calendar-source option[value=care]').count(),0);
   await page.click('[data-mobile-view=all]');
-  assert.equal(await page.locator('#mobile-functions [data-mobile-target=care]').count(),0);
-  await page.click('#mobile-functions-close');
+  assert.equal(await page.locator('#panel-all [data-mobile-target=care]').count(),0);
+  await page.click('#mobile-tabs [data-mobile-view=dashboard]');
   pass('retired_care_entry_and_calendar_source_removed');
 
-  await page.click('[data-mobile-view=all]'); await page.click('[data-mobile-action=settings]');
+  await go('dashboard'); await page.click('#mobile-profile-open');
+  await page.click('[data-profile-action=connection]');
+  await page.locator('#mobile-connection[open]').waitFor();
+  assert(!(await page.locator('#mobile-compat-app').isVisible()));
+  await page.click('#mobile-connection-details > summary');
+  assert(await page.locator('#mobile-compat-app').isVisible());
+  await page.click('#mobile-open-diagnostics');
   await page.locator('#dg-dialog[open]').waitFor();
   await page.evaluate(() => window.__nativeEvents.backButton({ canGoBack: true }));
   await page.locator('#dg-dialog[open]').waitFor({ state: 'detached' });
-  pass('settings_accessible_from_function_header');
-  await go('dashboard'); await page.click('#mobile-profile-open'); await page.click('[data-profile-action=theme]');
+  assert(await page.locator('#mobile-connection').isVisible());
+  await page.evaluate(() => window.__nativeEvents.backButton({ canGoBack: true }));
+  await page.locator('#mobile-connection').waitFor({state:'hidden'});
+  assert(await page.locator('#mobile-profile').isVisible());
+  pass('connection_diagnostics_are_available_on_demand_and_back_restores_profile');
+  await page.click('[data-profile-action=theme]');
+  assert.equal(await page.locator('[data-profile-action=theme]').getAttribute('aria-checked'),'true');
+  await page.screenshot({ path: path.join(out, 'profile-dark.png'), animations: 'disabled' });
   await page.click('[data-profile-close]');
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
   await go('timeline');
@@ -1074,17 +1627,20 @@ async function setCalendarView(view) {
   await page.locator('.trail-day').first().waitFor();
   await page.screenshot({path:path.join(out,'timeline-atlas-dark.png')});
   await go('dashboard');
-  await page.click('[data-mobile-view=all]'); await contained(page.locator('#mobile-functions'), 'dark function list');
+  await page.click('[data-mobile-view=all]');
+  await contained(page.locator('[data-mobile-target=daily-checkins]'), 'first function in dark mode');
   await page.screenshot({ path: path.join(out, 'functions-dark.png') }); pass('dark_mode_function_list');
-  assert.equal(await page.locator('#mobile-functions [data-mobile-action=save],#mobile-functions [data-mobile-action=refresh],#mobile-functions [data-mobile-action=connection]').count(), 0);
-  await page.click('[data-mobile-action=settings]');
-  await page.click('#dg-connection'); await page.waitForFunction(() => document.getElementById('mobile-connection').open);
-  await page.evaluate(() => window.__nativeEvents.backButton({ canGoBack: true })); pass('connection_settings_remain_reachable');
+  assert.equal(await page.locator('#panel-all [data-mobile-action]').count(), 0);
+  await page.click('#mobile-tabs [data-mobile-view=dashboard]');
   await page.setViewportSize({ width: 800, height: 390 }); await go('dashboard');
-  assert(await page.locator('#mobile-menu').isVisible()); await page.click('#mobile-menu'); await contained(page.locator('#mobile-functions'), 'landscape function list');
-  await page.evaluate(() => window.__nativeEvents.backButton({ canGoBack: true })); pass('landscape_keeps_function_navigation_reachable');
+  assert(await page.locator('#mobile-menu').isVisible()); await page.click('#mobile-menu');
+  await contained(page.locator('[data-mobile-target=daily-checkins]'), 'first landscape function');
+  await contained(page.locator('#mobile-tabs'), 'landscape bottom navigation');
+  await page.evaluate(() => window.__nativeEvents.backButton({ canGoBack: true }));
+  await page.locator('#panel-dashboard.active').waitFor();
+  pass('landscape_keeps_function_navigation_reachable');
   await page.setViewportSize({ width: 360, height: 800 }); await page.click('#mobile-profile-open'); await page.click('[data-profile-action=logout]');
-  await page.waitForFunction(() => document.getElementById('mobile-tabs').hidden && !document.getElementById('mobile-functions').open);
+  await page.waitForFunction(() => document.getElementById('mobile-tabs').hidden && !document.getElementById('panel-all').getClientRects().length);
   pass('logout_hides_authenticated_navigation_and_function_list');
   await page.locator('#login-form').waitFor();
   assert.equal(await page.locator('#mobile-auth-settings').isVisible(), false);

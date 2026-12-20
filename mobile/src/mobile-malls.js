@@ -17,7 +17,7 @@ export function installMobileMalls(maps) {
     const icon = name => window.DaynestIcons?.create(name) || document.createTextNode('');
     const iconMarkup = name => window.DaynestIcons?.markup(name) || '';
     const store = createMallStore(window.indexedDB);
-    slot.innerHTML = `<h3 class="trail-record-title">到访记录</h3><details class="trail-place-filter" hidden><summary>${iconMarkup('list-filter')}筛选记录</summary>
+    slot.innerHTML = `<h3 class="trail-record-title">到访记录</h3><button type="button" class="trail-reset" hidden>重置</button><details class="trail-place-filter" hidden><summary>${iconMarkup('list-filter')}<span class="trail-filter-caption">筛选记录</span></summary>
       <div class="trail-places-controls">
         <input type="search" data-mall-search aria-label="搜索商场" placeholder="搜索商场" maxlength="140">
         <select data-mall-sort aria-label="商场排序"><option value="recent">最近到访</option><option value="visits">到访次数</option><option value="rating">平均评分</option></select>
@@ -61,7 +61,7 @@ export function installMobileMalls(maps) {
                 <button type="button" class="quiet" data-mall-photo-add>从手机选照片</button>
                 <button type="button" class="quiet" data-mall-photo-find>联网找图</button>
               </div>
-              <p class="mall-photo-hint">匹配商场后会尝试查找公开照片。照片保存在本机。</p>
+
               <p class="mall-status" data-mall-photo-status role="status"></p>
               <div data-mall-photo-gallery></div>
             </details>
@@ -71,7 +71,7 @@ export function installMobileMalls(maps) {
             </div>
           </fieldset>
         </form>
-        <p class="mall-storage">同一商场每天记一次。记录保存在当前手机。联网搜索会发送商场名和所填城市。地点数据来自 <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">© OpenStreetMap</a>。</p>
+        <p class="mall-storage">仅存本机 · 联网查询使用名称和城市 ·  <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">© OpenStreetMap</a>。</p>
       </div>`;
     document.body.append(dialog);
 
@@ -80,6 +80,7 @@ export function installMobileMalls(maps) {
     const { mallName, city, day, rating, notes } = form.elements;
     const search = $('[data-mall-search]'), sort = $('[data-mall-sort]');
     const photoFilter = $('[data-mall-photo-filter]'), filter = slot.querySelector('.trail-place-filter');
+    const reset = slot.querySelector('.trail-reset');
     const list = $('[data-mall-list]'), suggestions = $('[data-mall-suggestions]'), status = $('[data-mall-status]');
     const viewer = createMallPhotoViewer(dialog);
     const listPhotos = mallPhotoURLs();
@@ -136,7 +137,14 @@ export function installMobileMalls(maps) {
     function paintList() {
       const open = new Set([...list.querySelectorAll('details[open]')].map(node => node.dataset.key));
       const visibleGroups = photosOnly ? groups.filter(group => group.visits.some(visit => visitPhotos(visit).length)) : groups;
-      const matches = filterMalls(visibleGroups, search.value, sort.value);
+      const hub=slot.closest('.atlas-book[data-page="mall"]');
+      const detail=hub?.dataset.visit && groups.find(group=>group.visits.some(v=>v.id===hub.dataset.visit));
+      slot.classList.toggle('single-place',!!detail);
+      if(detail)open.add(detail.key);
+      const matches = detail?[detail]:filterMalls(visibleGroups, search.value, sort.value);
+      const active = ready && groups.length && (photosOnly || search.value.trim() || sort.value!=='recent');
+      reset.hidden = !active;
+      filter.querySelector('.trail-filter-caption').textContent = active ? `已筛选 ${matches.length}` : '筛选记录';
       listPhotos.release();
       list.replaceChildren();
       if (!ready) return;
@@ -146,7 +154,7 @@ export function installMobileMalls(maps) {
         else {
           const empty = element('div', '', 'trail-empty mall-empty'), mark = element('span', '', 'trail-empty-mark');
           mark.append(icon('shopping-bag'));
-          empty.append(mark, element('strong','还没有商场足迹'), element('p','记录到访后，可以补上照片和评分。'));
+          empty.append(mark, element('strong','还没有商场足迹'));
           list.append(empty);
         }
         return;
@@ -175,13 +183,24 @@ export function installMobileMalls(maps) {
         const link = mallMapURL(group.place);
         if (link) {
           const address = element('div', '', 'mall-list-address'), anchor = element('a', '在高德查看', 'trail-action');
-          address.append(element('span', group.place.address || '位置已保存'));
+          if(group.place.address)address.append(element('span', group.place.address));
           anchor.prepend(icon('external-link'));
           anchor.href = link;
           anchor.rel = 'noreferrer';
           bindMallMapLink(anchor, maps, () => group.place, message => say(message, true));
           address.append(anchor);
           card.append(address);
+        }
+        if(detail){
+          const repeat=element('button','再记一次','trail-action');
+          repeat.type='button';
+          repeat.prepend(icon('plus'));
+          repeat.onclick=()=>startManual(group);
+          const bar=element('div','','trail-place-actions');
+          const map=card.querySelector('.mall-list-address a');
+          if(map)bar.append(map);
+          bar.append(repeat);
+          card.append(bar);
         }
         const dates = element('ul', '', 'mall-list-dates');
         for (const visit of group.visits) {
@@ -205,7 +224,11 @@ export function installMobileMalls(maps) {
           actions.addEventListener('click',()=>window.DaynestVisitActions.open(displayName, {
             edit:()=>startEdit(visit), delete:()=>removeVisit(visit)
           }));
-          row.append(copy, actions);
+          const tools=element('div','','visit-tools'), edit=element('button','');
+          edit.type='button';edit.title='编辑记录';edit.setAttribute('aria-label','编辑记录');
+          edit.append(icon('pencil'));edit.disabled=busy;edit.onclick=()=>startEdit(visit);
+          tools.append(edit,actions);
+          row.append(copy,tools);
           if (attachments.length) row.append(mallPhotoTiles(attachments, listPhotos, viewer.show));
           dates.append(row);
         }
@@ -217,7 +240,7 @@ export function installMobileMalls(maps) {
     function publishVisits(failed = false) {
       if (!failed && publishedRows === rows) return;
       publishedRows = rows;
-      const visits = rows.map(({id,name,city,day})=>({id,name,city,day}));
+      const visits = rows.map(({id,name,city,day,mallKey,place})=>({id,name,city,day,mallKey,place}));
       document.dispatchEvent(new CustomEvent('daynest:footprint-local',{detail:{visits,failed}}));
     }
     function update() {
@@ -268,10 +291,12 @@ export function installMobileMalls(maps) {
       day.value = visit.day;
       rating.value = visit.rating ? String(visit.rating) : '';
       notes.value = visit.notes || '';
-      $('[data-mall-form-title]').textContent = '编辑到访';
-      $('[data-mall-save]').textContent = '保存本次到访';
+      $('[data-mall-form-title]').textContent = '编辑商场到访';
+      $('[data-mall-save]').textContent = '保存修改';
       location.reset(visit.place || null);
       photos.reset(visitPhotos(visit));
+      $('[data-mall-extra]').open=true;
+      initial=signature();
       dialog.showModal();
       $('.mall-body').scrollTop = 0;
     }
@@ -303,17 +328,24 @@ export function installMobileMalls(maps) {
         if (isCurrent(snapshot)) { busy = false; update(); }
       }
     }
-    function startManual() {
+    function startManual(group) {
       if (dialog.open || !ready || busy) return;
       resetForm();
+      if(group){
+        mallName.value=group.name;
+        city.value=group.city||'';
+        location.reset(group.place||null);
+      }
+      initial=signature();
       dialog.showModal();
       $('.mall-body').scrollTop = 0;
     }
     $('[data-mall-retry]').addEventListener('click',loadMalls);
     document.addEventListener('daynest:footprint-tab',event=>{if(event.detail!=='checkin')loadMalls();});
-    document.getElementById('trail-list').addEventListener('click',event=>{
+    document.getElementById('panel-timeline').addEventListener('click',event=>{
       const button = event.target.closest('[data-trail-mall-visit]');
       if (!button) return;
+      say('');
       document.getElementById('mall-open').click();
       search.value = '';
       photosOnly = false;
@@ -322,15 +354,18 @@ export function installMobileMalls(maps) {
       const visit = list.querySelector(`[data-mall-visit="${CSS.escape(button.dataset.trailMallVisit)}"]`);
       if (!visit) return;
       visit.closest('details').open = true;
-      visit.scrollIntoView({block:'nearest'});
+      if(!slot.classList.contains('single-place')||visit.previousElementSibling)visit.scrollIntoView({block:'nearest'});
       visit.focus({preventScroll:true});
     });
     document.addEventListener('daynest:footprint-action', event => {
       if (event.detail.kind!=='mall') return;
       const snapshot = owner;
-      if (!snapshot || busy || !ready) return;
+      if (!snapshot || busy || !ready) {
+        if (!event.detail.accept) window.DaynestUI?.notify('商场记录暂不可用，请稍后重试。');
+        return;
+      }
       if (event.detail.action==='manual') { startManual(); return; }
-      window.DaynestQuickVisit.open({
+      (event.detail.accept || window.DaynestQuickVisit.open)({
         mall:true,
         manual:()=>{if(isCurrent(snapshot))startManual();},
         async save(name, position) {
@@ -345,9 +380,11 @@ export function installMobileMalls(maps) {
             const result = await store.add(snapshot.key, visit, visitDetails({place}));
             if (!isCurrent(snapshot)) return;
             rows = [...rows.filter(row=>row.id!==result.visit.id),result.visit];
-            say(result.added ? `已打卡 ${visit.name}。可在记录里补照片、评分或备注。` : '这家商场今天已经打过卡，可编辑已有记录。');
+            if (!event.detail.instant) window.DaynestUI?.notify(result.added ? '商场足迹已保存到本机。' : '今天已经记过这家商场了。');
+            say('');
             update();
             for (const card of list.querySelectorAll('[data-key]')) if (card.dataset.key===result.visit.mallKey) card.open=true;
+            return {id:result.visit.id,title:result.visit.name,duplicate:!result.added,edit:()=>{if(isCurrent(snapshot)) startEdit(result.visit);}};
           } finally {
             if(isCurrent(snapshot)){busy=false;update();}
           }
@@ -374,16 +411,26 @@ export function installMobileMalls(maps) {
           : await store.add(snapshot.key, visit, details);
         if (!isCurrent(snapshot)) return;
         rows = [...rows.filter(row => row.id !== result.visit.id), result.visit];
-        if (result.added || result.edited) dialog.close();
-        say(result.edited ? '已更新这次到访。' : result.added ? `已记录 ${visit.name}。` : '这家商场当天已经记过，可在记录里编辑评分和备注。');
+        if (result.added || result.edited) {
+          const hub=slot.closest('.atlas-book[data-page="mall"]');
+          if(hub)hub.dataset.visit=result.visit.id;
+          dialog.close();
+        }
+        if(result.added || result.edited) {
+          say('');
+          window.DaynestUI?.notify(result.edited?'已保存修改':'已保存到本机');
+        } else say('该商场当天已有记录。',true);
       } catch (error) {
         if (isCurrent(snapshot)) say(error.message || '写入本机失败，请重试。', true);
       } finally {
         if (isCurrent(snapshot)) { busy = false; update(); }
       }
     });
-    $('[data-mall-close]').addEventListener('click', () => { if (!busy) dialog.close(); });
-    dialog.addEventListener('cancel', event=>{if(busy)event.preventDefault();});
+    let initial;
+    const signature=()=>JSON.stringify([mallName.value,city.value,day.value,rating.value,notes.value,location.place,photos.photos.map(p=>p.id)]);
+    const canClose=()=>!busy&&(initial===signature()||window.confirm('放弃未保存的修改？'));
+    $('[data-mall-close]').addEventListener('click', () => { if (canClose()) dialog.close(); });
+    dialog.addEventListener('cancel', event=>{if(!canClose())event.preventDefault();});
     dialog.addEventListener('close', () => {
       if (dialog.open) return;
       viewer.close();
@@ -406,6 +453,14 @@ export function installMobileMalls(maps) {
       paintList();
     });
     search.addEventListener('input', paintList);
+    reset.addEventListener('click', () => {
+      search.value = '';
+      sort.value = 'recent';
+      photosOnly = false;
+      photoFilter.setAttribute('aria-pressed','false');
+      paintList();
+      filter.querySelector('summary').focus();
+    });
     sort.addEventListener('change', paintList);
   }, { once: true });
 }

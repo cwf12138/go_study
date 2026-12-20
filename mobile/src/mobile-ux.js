@@ -1,23 +1,19 @@
 const mobileTabs = [
-  ['dashboard', '今天'], ['calendar', '日历'], ['moods', '心情'], ['all', '频道'],
+  ['dashboard', '首页'], ['calendar', '日历'], ['moods', '心情'], ['all', '功能'],
 ];
 const mobileTabViews = new Set(mobileTabs.map(([view]) => view));
 
 const mobileGroups = [
   ['日常', [
-    ['dashboard', '今天', 'house', '查看今天的安排'],
-    ['calendar', '智能日历', 'calendar-days', '查看日程和今日签'],
-    ['daily-checkins', '每日打卡', 'clipboard-check', '记录每天完成的任务', '习惯 连续 月度'],
-    ['destinations', '目的地推荐', 'compass', '联网查找适合出游的地方', '周末 旅行 景点 周边'],
+    ['daily-checkins', '每日打卡', 'clipboard-check', '记录每天完成的任务'],
+    ['destinations', '目的地推荐', 'compass', '联网查找适合出游的地方'],
   ]],
   ['记录', [
-    ['moods', '心情日历', 'smile', '记心情日记和月度回顾'],
-    ['ledger', '生活账本', 'wallet', '查看收支和账单', '记账 流水 消费'],
-    ['subscriptions', '订阅管家', 'repeat', '费用与续费日期', '会员 扣费'],
-    ['timeline', '生活足迹', 'map-pin', '查看日常记录、商场足迹和打卡点'],
+    ['ledger', '生活账本', 'wallet', '每日账户余额与变化'],
+    ['timeline', '生活足迹', 'map-pin', '日常记录、商场与打卡点'],
   ]],
   ['学习', [
-    ['vocabulary', '单词学习', 'languages', '安装词书和背单词', '词汇 词典'],
+    ['vocabulary', '单词学习', 'languages', '安装词书和背单词'],
     ['english', '英语精读', 'newspaper', '读外刊和回看收藏'],
     ['literature', '阅读书房', 'book-open', '世界名著和古诗文'],
   ]],
@@ -29,7 +25,8 @@ export function installMobileUX() {
   const mount = () => {
     if (document.getElementById('mobile-tabs')) return;
     const app = document.getElementById('app-view');
-    if (!app) return;
+    const functions = document.getElementById('panel-all');
+    if (!app || !functions) return;
     const iconNames = {dashboard:'house',calendar:'calendar-days',moods:'smile',all:'layout-grid',settings:'sliders-horizontal',
       today:'calendar-check',add:'plus',review:'chart-no-axes-column',back:'chevron-left'};
     const icon = name => window.DaynestIcons.create(iconNames[name] || name);
@@ -37,20 +34,48 @@ export function installMobileUX() {
     for (const node of document.querySelectorAll('.nav-link[data-view]')) {
       if (!routes.has(node.dataset.view)) routes.set(node.dataset.view, node);
     }
-    const groups = mobileGroups.map(([title, entries]) => ({ title, pages: entries.flatMap(([view, label, iconName, description, aliases = '']) => {
-      const node = routes.get(view);
-      if (!node) return [];
-      return [{ view, label, iconName, description, searchText: `${label} ${description} ${title} ${view} ${aliases}`.normalize('NFKC').toLocaleLowerCase() }];
-    }) }));
+    routes.set('all', document.getElementById('mobile-functions-route'));
+    const groups = mobileGroups.map(([title, entries]) => ({
+      title,
+      pages: entries
+        .filter(([view]) => routes.has(view))
+        .map(([view, label, iconName, description]) => ({ view, label, iconName, description })),
+    }));
     document.body.classList.add('mobile-product');
     const narrow = window.matchMedia('(max-width:920px)');
+    setupClassicReading();
+    // Only the sheet header owns this gesture. Content retains normal scrolling.
+    document.addEventListener('pointerdown', event => {
+      if (!narrow.matches || !event.isPrimary || event.button !== 0 || event.target.closest('button,a,input')) return;
+      const header = event.target.closest('dialog.mobile-product-sheet[open] > header');
+      if (!header) return;
+      const sheet = header.parentElement;
+      const {pointerId, clientY} = event;
+      const events = new AbortController();
+      const options = {signal: events.signal};
+      header.setPointerCapture(pointerId);
+      function finish(end) {
+        if (end.pointerId !== undefined && end.pointerId !== pointerId) return;
+        events.abort();
+        sheet.style.removeProperty('translate');
+        if (end.type === 'pointerup' && end.clientY - clientY >= 72 && sheet.open) {
+          if (sheet.requestClose) sheet.requestClose();
+          else if (sheet.dispatchEvent(new Event('cancel',{cancelable:true}))) sheet.close();
+        }
+      }
+      header.addEventListener('pointermove', move => {
+        if (move.pointerId === pointerId) sheet.style.translate = `0 ${Math.max(0,move.clientY-clientY)}px`;
+      }, options);
+      for (const type of ['pointerup','pointercancel','lostpointercapture']) header.addEventListener(type,finish,options);
+      sheet.addEventListener('close',finish,options);
+    });
     const byID = id => document.getElementById(id);
     const topbar = app.querySelector('.topbar');
     const channelBack = document.createElement('button');
     channelBack.id = 'mobile-channel-back';
     channelBack.type = 'button';
     channelBack.hidden = true;
-    channelBack.setAttribute('aria-label', '返回频道');
+    channelBack.setAttribute('aria-label', '返回功能');
     channelBack.append(icon('back'));
     byID('page-title')?.before(channelBack);
     const profileButton = document.createElement('button');
@@ -67,18 +92,26 @@ export function installMobileUX() {
     const vocabulary = installMobileVocabulary(narrow);
     const englishLibrary = byID('english-library');
     const actions = {
-      dashboard: ['随手记', '+'],
-      ledger: ['记一笔', '记一笔', 'ledger-new'],
-      subscriptions: ['添加订阅', '添加', 'sub-new'],
+      ledger: ['查看余额历史', '历史', 'ledger-history'],
       'daily-checkins': ['新建打卡任务', '新建', 'dci-create'],
       vocabulary: ['选择或安装词书', '词书', 'vocab-open-catalog'],
       english: ['打开我的阅读', '我的阅读', 'english-library-toggle'],
     };
     const dashboard = byID('panel-dashboard');
     const dashboardGrid = dashboard?.querySelector('.today-grid');
-    const home = dashboard ? installHomeSections(dashboard, groups, narrow, view => go(view)) : null;
     const profile = installProfile(profileButton, byID);
-    byID('content-search-trigger')?.querySelector('span:last-child')?.replaceChildren('搜索我的记录');
+    const shortcuts = dashboard.querySelector('.today-shortcuts');
+    const visitMark = document.createElement('span');
+    visitMark.setAttribute('aria-hidden','true');
+    visitMark.append(icon('map-pin'));
+    byID('today-visit').firstElementChild.replaceWith(visitMark);
+    dashboard.append(shortcuts);
+    const agendaLink = dashboard.querySelector('.today-agenda [data-goto="calendar"]');
+    agendaLink.replaceChildren('日历', icon('chevron-right'));
+    dashboard.querySelector('.today-agenda h3').prepend(icon('calendar-check'));
+    const homeSchedule = dashboard?.querySelector('.today-shortcuts [data-goto="calendar"]');
+    const homeScheduleTitle = homeSchedule?.querySelector('b');
+    homeSchedule?.querySelector('span')?.replaceChildren(icon('calendar'));
     const restoreLayout = new Map();
     function moveForPhone(node, parent, before = null) {
       if (!node || !parent) return;
@@ -88,8 +121,34 @@ export function installMobileUX() {
       }
       parent.insertBefore(node, before);
     }
+    const calendarPanel = byID('panel-calendar');
+    const fold = byID('calendar-fold');
+    installMonthDrag(calendarPanel, fold, narrow);
+    const search = document.createElement('button');
+    search.id = 'calendar-phone-search'; search.type = 'button';
+    search.setAttribute('aria-label','搜索日程'); search.append(icon('search'));
+    search.setAttribute('aria-haspopup','dialog');
+    search.setAttribute('aria-controls','calendar-find');
+    search.onclick = () => {
+      byID('calendar-find').showModal();
+      byID('calendar-find-input').focus();
+      byID('calendar-find-input').dispatchEvent(new Event('input'));
+    };
+    byID('calendar-today').after(search);
+    const more = icon('ellipsis'); more.classList.add('calendar-more-icon');
+    byID('calendar-filter-open').append(more);
+    byID('calendar-create').firstElementChild.replaceChildren(icon('plus'));
+    byID('calendar-phone-info').onclick = () => {
+      const card = calendarPanel.querySelector('.calendar-day-card');
+      card.open = true; card.scrollIntoView({block:'nearest'});
+    };
+    byID('calendar-weather').onclick = () => document.querySelector('.weather-widget')?.click();
     function arrangePages() {
+      byID('calendar-tools-title').textContent = narrow.matches ? '日历选项' : '视图与筛选';
+      if (homeScheduleTitle) homeScheduleTitle.textContent = narrow.matches ? '新建日程' : '看看日程';
       if (narrow.matches) {
+        moveForPhone(byID('topbar-glance'), dashboard, shortcuts);
+        moveForPhone(byID('today-date'), byID('page-title')?.parentElement);
         moveForPhone(dashboardGrid?.querySelector('.today-agenda'), dashboardGrid, dashboardGrid?.firstElementChild);
         const calendar = byID('panel-calendar');
         const dateNavigation = byID('calendar-date-navigation');
@@ -97,8 +156,10 @@ export function installMobileUX() {
         moveForPhone(byID('calendar-prev'), dateNavigation);
         moveForPhone(byID('calendar-next'), dateNavigation);
         moveForPhone(calendar?.querySelector('.calendar-view-switch'), viewOptions);
+        moveForPhone(viewOptions, calendar.querySelector('.calendar-toolbar'));
         moveForPhone(calendar?.querySelector('.calendar-tool-icons'), calendar?.querySelector('.calendar-nav-actions'), byID('calendar-create'));
-        moveForPhone(calendar?.querySelector('.calendar-daily-entry'), calendar?.querySelector('.calendar-extra-actions'));
+        moveForPhone(byID('calendar-create'), calendar.querySelector('.calendar-nav-actions'), search);
+        moveForPhone(byID('daily-trigger'), byID('topbar-glance'));
         const calendarSurface = calendar?.querySelector('.calendar-main-card');
         moveForPhone(calendar?.querySelector('.calendar-toolbar'), calendarSurface, calendarSurface?.firstChild);
         if (dateNavigation) dateNavigation.hidden = false;
@@ -116,16 +177,12 @@ export function installMobileUX() {
     }
     narrow.addEventListener('change', () => { arrangePages(); schedule(); });
     arrangePages();
-    const capture = document.createElement('dialog');
-    capture.id = 'mobile-capture'; capture.className = 'mobile-product-sheet'; capture.setAttribute('aria-labelledby', 'mobile-capture-title');
-    capture.innerHTML = `<header><h2 id="mobile-capture-title">随手记</h2><button type="button" aria-label="关闭随手记">×</button></header>
-      <div class="mobile-capture-options"><button type="button" data-capture="calendar">新建日程 <span>›</span></button>
-      <button type="button" data-capture="moods">记录心情 <span>›</span></button></div>`;
-    capture.querySelector('header button').addEventListener('click', () => capture.close());
-    document.body.append(capture);
     function launchAction(view) {
-      if (view === 'dashboard') { if (!capture.open) capture.showModal(); return; }
-      if (view === 'calendar') { byID('calendar-create')?.click(); return; }
+      if (view === 'calendar') {
+        byID('calendar-today')?.click();
+        byID('calendar-create')?.click();
+        return;
+      }
       if (view === 'moods') { mood?.today(); return; }
       if (view === 'english' && !englishLibrary?.classList.contains('hidden')) { byID('english-library-close')?.click(); return; }
       const action = actions[view], target = byID(action?.[2]);
@@ -135,18 +192,21 @@ export function installMobileUX() {
       target.focus({ preventScroll: true });
     }
     pageAction.addEventListener('click', () => launchAction(document.body.dataset.mobileView));
-    capture.addEventListener('click', event => {
-      const view = event.target.closest('[data-capture]')?.dataset.capture;
-      if (!view) return;
-      capture.close();
-      if (go(view)) requestAnimationFrame(() => launchAction(view));
+    byID('today-visit')?.addEventListener('click', () => {
+      if (!go('timeline')) return;
+      byID('trail-open-visited').click();
+      byID('walk-here').click();
     });
     // Home shortcuts open the same composers as the destination page actions.
     dashboard?.addEventListener('click', event => {
-      const button = event.target.closest('.today-shortcuts [data-goto="moods"]');
+      const button = event.target.closest('.today-shortcuts [data-goto]');
       if (!narrow.matches || !button) return;
       event.preventDefault(); event.stopPropagation();
       const view = button.dataset.goto;
+      if (view === 'calendar' && window.DaynestCalendarEvents?.open) {
+        window.DaynestCalendarEvents.open();
+        return;
+      }
       if (go(view)) requestAnimationFrame(() => launchAction(view));
     });
     const nav = document.createElement('nav'); nav.id = 'mobile-tabs'; nav.className = 'mobile-tabs'; nav.setAttribute('aria-label', '主要功能'); nav.hidden = true;
@@ -158,29 +218,31 @@ export function installMobileUX() {
       if (view === 'moods') button.setAttribute('aria-label', '心情日历');
     }
     const all = nav.querySelector('[data-mobile-view=all]');
-    const dialog = document.createElement('dialog'); dialog.id = 'mobile-functions'; dialog.className = 'mobile-functions'; dialog.setAttribute('aria-labelledby','mobile-functions-title');
-    dialog.innerHTML = `<div class="mobile-functions-toolbar"><header><h2 id="mobile-functions-title">频道</h2><div class="mobile-functions-actions"><button type="button" data-mobile-action="settings" aria-label="设置与数据"></button><button type="button" id="mobile-functions-close" aria-label="关闭频道">${window.DaynestIcons.markup('x')}</button></div></header>
-      <div class="mobile-functions-search"><label for="mobile-functions-query" class="product-sr-only">查找功能</label><input id="mobile-functions-query" type="search" placeholder="查找功能，如记账、足迹" autocomplete="off" enterkeyhint="search" autocapitalize="none" spellcheck="false"><button id="mobile-functions-clear" type="button" aria-label="清空关键词" hidden>${window.DaynestIcons.markup('x')}</button></div>
-      <div class="mobile-categories" role="group" aria-label="功能分类"></div></div>
-      <section class="mobile-functions-recent" aria-labelledby="mobile-functions-recent-title" hidden><h3 id="mobile-functions-recent-title">最近打开</h3><div></div></section>
-      <p id="mobile-functions-count" role="status" aria-live="polite"></p><div id="mobile-functions-list"></div>
-`;
-    dialog.querySelector('[data-mobile-action="settings"]').append(icon('settings'));
-    document.body.append(nav, dialog);
-    all.setAttribute('aria-haspopup','dialog'); all.setAttribute('aria-controls',dialog.id); all.setAttribute('aria-expanded','false');
-    const query = dialog.querySelector('input'), list = dialog.querySelector('#mobile-functions-list');
-    const categories = dialog.querySelector('.mobile-categories');
-    const clearQuery = dialog.querySelector('#mobile-functions-clear');
-    const recentSection = dialog.querySelector('.mobile-functions-recent');
+    document.body.append(nav);
+    all.setAttribute('aria-controls', functions.id);
+    const list = byID('mobile-functions-list');
+    const recentSection = functions.querySelector('.mobile-functions-recent');
     const recentList = recentSection.querySelector('div');
-    const secondaryPages = new Map(groups.flatMap(group => group.pages
-      .filter(page => !mobileTabViews.has(page.view))
-      .map(page => [page.view, { ...page, group: group.title }])));
-    for (const title of ['全部', ...groups.map(group => group.title)]) {
-      const button = document.createElement('button'); button.type = 'button'; button.dataset.mobileCategory = title;
-      button.textContent = title; categories.append(button);
+    const secondaryPages = new Map(groups.flatMap(group => group.pages.map(page => [page.view, { ...page, group: group.title }])));
+    for (const { title, pages } of groups) {
+      if (!pages.length) continue;
+      const section = document.createElement('section');
+      section.dataset.mobileGroup = title;
+      const heading = document.createElement('h2');
+      heading.textContent = title;
+      const grid = document.createElement('div');
+      grid.className = 'mobile-functions-grid';
+      for (const page of pages) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.mobileTarget = page.view;
+        fillChannelCard(button, page, title);
+        grid.append(button);
+      }
+      section.append(heading, grid);
+      list.append(section);
     }
-    let source = null, scheduled = false, category = '全部', channelOrigin = null;
+    let scheduled = false, functionTarget = '';
     let recentKey = '', recent = [];
     const authenticated = () => !app.classList.contains('hidden');
     function syncRecent(view) {
@@ -197,138 +259,102 @@ export function installMobileUX() {
       recent = [view, ...recent.filter(item => item !== view)].slice(0, 4);
       try { localStorage.setItem(key, JSON.stringify(recent)); } catch (_) { /* Keep the in-memory history. */ }
     }
-    function renderFunctions() {
-      const words = query.value.normalize('NFKC').trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-      categories.hidden = words.length > 0;
-      clearQuery.hidden = !query.value;
-      recentSection.hidden = !!words.length || category !== '全部' || !recent.length;
+    function renderRecent() {
+      recentSection.hidden = !recent.length;
       recentList.replaceChildren();
-      if (!recentSection.hidden) {
-        for (const view of recent) {
-          const page = secondaryPages.get(view);
-          const button = document.createElement('button');
-          button.type = 'button'; button.dataset.mobileRecent = view; button.dataset.channelGroup = page.group;
-          const mark = document.createElement('span');
-          mark.append(icon(page.iconName));
-          button.append(mark, document.createTextNode(page.label));
-          recentList.append(button);
-        }
+      for (const view of recent) {
+        const page = secondaryPages.get(view);
+        const button = document.createElement('button');
+        button.type = 'button'; button.dataset.mobileRecent = view; button.dataset.channelGroup = page.group;
+        const mark = document.createElement('span');
+        mark.append(icon(page.iconName));
+        button.append(mark, document.createTextNode(page.label));
+        recentList.append(button);
       }
-      for (const button of categories.children) button.setAttribute('aria-pressed', String(button.dataset.mobileCategory === category));
-      list.replaceChildren();
-      let count = 0;
-      for (const group of groups) {
-        if (!words.length && category !== '全部' && group.title !== category) continue;
-        const matches = group.pages.filter(page => words.every(word => page.searchText.includes(word)));
-        if (!matches.length) continue;
-        const section = document.createElement('section'), heading = document.createElement('h3'), grid = document.createElement('div');
-        heading.textContent = group.title; grid.className = 'mobile-functions-grid'; section.dataset.mobileGroup = group.title; section.append(heading,grid);
-        for (const page of matches) {
-          const button = document.createElement('button'); button.type = 'button'; button.dataset.mobileTarget = page.view;
-          fillChannelCard(button, page, group.title);
-          if (byID('panel-' + page.view)?.classList.contains('active')) button.setAttribute('aria-current','page');
-          grid.append(button); count++;
-        }
-        list.append(section);
-      }
-      dialog.querySelector('#mobile-functions-count').textContent = words.length || !count ? (count ? `${count} 个匹配功能` : '没有匹配的功能。') : '';
-      if (!count) {
-        const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'quiet mobile-functions-reset'; reset.textContent = '清除筛选';
-        reset.addEventListener('click', () => { query.value = ''; category = '全部'; renderFunctions(); categories.firstElementChild.focus(); });
-        list.append(reset);
-      }
-    }
-    function closeFunctions(restoreFocus = true) {
-      dialog.close(); all.setAttribute('aria-expanded','false');
-      menu?.setAttribute('aria-expanded', 'false');
-      if (restoreFocus && source?.isConnected) source.focus({preventScroll:true});
-    }
-    function openFunctions(button, filters = null) {
-      if (!authenticated()) return;
-      source = button;
-      query.value = filters?.query || ''; category = filters?.category || '全部';
-      syncRecent(document.body.dataset.mobileView);
-      renderFunctions(); window.DaynestUI?.setMenu?.(false,false);
-      if (!dialog.open) dialog.showModal();
-      all.setAttribute('aria-expanded','true'); dialog.scrollTop = 0;
-      menu?.setAttribute('aria-expanded', 'true');
-      // Focusing search on opening would summon the keyboard and hide the list.
-      dialog.querySelector('#mobile-functions-close').focus({preventScroll:true});
     }
     function go(view) {
       const page = routes.get(view);
       if (!authenticated() || !page) return false;
+      const fromFunctions = functions.classList.contains('active');
       page.click();
       if (!byID('panel-' + view)?.classList.contains('active')) return false;
-      if (dialog.open) {
-        channelOrigin = secondaryPages.has(view) ? { view, category, query: query.value } : null;
-        closeFunctions(false);
+      if (fromFunctions && secondaryPages.has(view)) {
+        functionTarget = view;
         byID('main-content')?.focus({ preventScroll: true });
       }
       return true;
     }
-    function backToChannel() {
-      if (!narrow.matches || !channelOrigin || channelOrigin.view !== document.body.dataset.mobileView) return false;
-      const filters = channelOrigin;
-      channelOrigin = null;
-      channelBack.hidden = true;
-      openFunctions(all, filters);
-      return true;
+    function openFunctions() {
+      if (!authenticated()) return;
+      if (functions.classList.contains('active')) {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        return;
+      }
+      if (functionTarget && functionTarget === document.body.dataset.mobileView) {
+        window.history.back();
+        return;
+      }
+      if (go('all')) {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        byID('main-content')?.focus({ preventScroll: true });
+      }
     }
-    channelBack.addEventListener('click', backToChannel);
+    channelBack.addEventListener('click', () => window.history.back());
     nav.addEventListener('click', event => {
       const button = event.target.closest('[data-mobile-view]'); if (!button) return;
       const view = button.dataset.mobileView;
-      if (view === 'all') { openFunctions(button); return; }
+      if (view === 'all') { openFunctions(); return; }
       if (view === 'moods' && byID('panel-moods')?.classList.contains('active')) { mood?.calendar(); return; }
-      if (view === 'dashboard' && byID('panel-dashboard')?.classList.contains('active')) home?.reset();
       if (byID('panel-' + view)?.classList.contains('active')) { window.scrollTo({ top: 0, behavior: 'instant' }); return; }
       go(view);
     });
     const menu = document.getElementById('mobile-menu');
-    menu?.addEventListener('click', event => { event.preventDefault(); event.stopImmediatePropagation(); openFunctions(menu); },true);
-    if (menu) { menu.setAttribute('aria-controls',dialog.id); menu.setAttribute('aria-haspopup','dialog'); menu.setAttribute('aria-label','打开频道'); }
+    menu?.addEventListener('click', event => { event.preventDefault(); event.stopImmediatePropagation(); openFunctions(); },true);
+    if (menu) {
+      menu.setAttribute('aria-controls', functions.id);
+      menu.setAttribute('aria-label','打开功能');
+      menu.removeAttribute('aria-expanded');
+    }
     if (menu) menu.replaceChildren(icon('all'));
-    topbar?.querySelector('#content-search-trigger > [aria-hidden]')?.replaceChildren(icon('search'));
     document.getElementById('diagnostics-open')?.replaceChildren(icon('settings'));
-    dialog.querySelector('#mobile-functions-close').addEventListener('click',()=>closeFunctions());
-    dialog.addEventListener('cancel',event=>{event.preventDefault();closeFunctions();});
-    dialog.addEventListener('close',()=>{all.setAttribute('aria-expanded','false');menu?.setAttribute('aria-expanded','false');});
-    const updateFunctionQuery = event => {
-      if (event.isComposing) return;
-      dialog.scrollTop = 0;
-      renderFunctions();
-    };
-    query.addEventListener('input', updateFunctionQuery);
-    query.addEventListener('compositionend', updateFunctionQuery);
-    clearQuery.addEventListener('click', () => {
-      query.value = ''; dialog.scrollTop = 0; renderFunctions(); query.focus();
-    });
-    query.addEventListener('keydown', event => {
-      if (event.key !== 'Enter' || event.isComposing) return;
-      const matches = list.querySelectorAll('[data-mobile-target]');
-      event.preventDefault();
-      if (matches.length === 1) matches[0].click();
-      else query.blur();
-    });
-    categories.addEventListener('click', event => {
-      const button = event.target.closest('[data-mobile-category]');
-      if (button) { category = button.dataset.mobileCategory; dialog.scrollTop = 0; renderFunctions(); }
-    });
-    dialog.addEventListener('click',event=>{
+    functions.addEventListener('click',event=>{
       const recentButton = event.target.closest('[data-mobile-recent]');
       if (recentButton) { go(recentButton.dataset.mobileRecent); return; }
       const target = event.target.closest('[data-mobile-target]'); if (target) { go(target.dataset.mobileTarget); return; }
-      if (event.target.closest('[data-mobile-action="settings"]')) { closeFunctions(false); byID('diagnostics-open')?.click(); }
     });
+    let entrance;
+    function stopEntrance() {
+      entrance?.cancel();
+      entrance = undefined;
+    }
+    narrow.addEventListener('change', stopEntrance);
+    function enterPanel(panel, previous, view) {
+      stopEntrance();
+      if (!previous || !view || !panel?.animate || !narrow.matches || document.hidden) return;
+      const push = previous === 'all' && secondaryPages.has(view);
+      const pop = view === 'all' && secondaryPages.has(previous);
+      if ((!push && !pop) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      entrance = panel.animate([{transform:'translateX(' + (push ? 10 : -8) + 'px)'}, {transform:'none'}], {
+        id:'daynest-page', duration:160, easing:'cubic-bezier(.22,.8,.26,1)'
+      });
+      entrance.onfinish = event => { if (entrance === event.target) entrance = undefined; };
+    }
     function sync() {
       scheduled = false;
-      const visible = authenticated(), view = document.querySelector('.panel.active')?.id.replace(/^panel-/,'') || 'dashboard';
-      nav.hidden = !visible; document.body.classList.toggle('mobile-has-tabs',visible); document.body.dataset.mobileView = visible ? view : '';
-      if (!visible || channelOrigin?.view !== view) channelOrigin = null;
-      channelBack.hidden = !channelOrigin;
+      const panel = document.querySelector('.panel.active');
+      const visible = authenticated(), view = panel?.id.replace(/^panel-/,'') || 'dashboard';
+      const previous = document.body.dataset.mobileView;
+      const next = visible ? view : '';
+      nav.hidden = !visible; document.body.classList.toggle('mobile-has-tabs',visible);
+      if (previous !== next) {
+        document.body.dataset.mobileView = next;
+        enterPanel(panel, previous, next);
+      }
+      if (!visible || functionTarget !== view) functionTarget = '';
+      channelBack.hidden = !functionTarget;
       syncRecent(visible ? view : '');
-      profile.sync(visible ? byID('user-name')?.textContent : '');
+      if (visible && view === 'all' && previous !== view) renderRecent();
+      profile.sync(visible && view === 'dashboard' ? byID('user-name')?.textContent : '');
       if (view === 'moods') byID('page-title').textContent = '心情日历';
       const action = actions[view], target = byID(action?.[2]);
       pageAction.hidden = !visible || !action || !!(action[2] && !target);
@@ -336,34 +362,29 @@ export function installMobileUX() {
       if (action) {
         const inLibrary = view === 'english' && englishLibrary && !englishLibrary.classList.contains('hidden');
         pageAction.setAttribute('aria-label', inLibrary ? '返回精读文章列表' : action[0]); pageAction.textContent = inLibrary ? '回文章' : action[1];
-        pageAction.classList.toggle('mobile-action-label', action[1] !== '+');
+        pageAction.classList.add('mobile-action-label');
       }
-      if (!visible && capture.open) capture.close();
       for (const button of nav.querySelectorAll('[data-mobile-view]')) {
         const selected = button.dataset.mobileView === view;
         const nested = button === all && !mobileTabViews.has(view);
         button.classList.toggle('active',selected || nested);
         if (selected) button.setAttribute('aria-current','page'); else button.removeAttribute('aria-current');
       }
-      if (view !== 'moods' || !visible) mood?.reset();
-      if (view !== 'vocabulary' || !visible) vocabulary?.close();
-      for (const tabs of app.querySelectorAll('.workspace-tabs:not(.hidden)')) {
+      if (!visible || (previous === 'moods' && view !== 'moods')) mood?.reset();
+      if (!visible || (previous === 'vocabulary' && view !== 'vocabulary')) vocabulary?.close();
+      if (visible && previous !== next) for (const tabs of app.querySelectorAll('.workspace-tabs:not(.hidden)')) {
         const selected = tabs.querySelector('.nav-link.active');
         if (selected) tabs.scrollLeft += selected.getBoundingClientRect().left - tabs.getBoundingClientRect().left - (tabs.clientWidth - selected.offsetWidth) / 2;
       }
-      if (!visible && dialog.open) closeFunctions(false);
       if (!visible) for (const id of ['mobile-share-connection']) { const overlay = document.getElementById(id); if (overlay?.open) overlay.close(); }
     }
-    const schedule = () => { if (!scheduled) { scheduled = true; requestAnimationFrame(sync); } };
+    const schedule = () => { if (!scheduled) { scheduled = true; queueMicrotask(sync); } };
     const observer = new MutationObserver(schedule);
     for (const node of [app,...document.querySelectorAll('.panel'),englishLibrary].filter(Boolean)) observer.observe(node,{attributes:true,attributeFilter:['class']});
     for (const [, , id] of Object.values(actions)) if (byID(id)) observer.observe(byID(id), { attributes: true, attributeFilter: ['disabled'] });
     document.addEventListener('daynest:account-ready',schedule); window.addEventListener('hashchange',schedule);
-    document.addEventListener('daynest:account-leaving', () => {
-      capture.close();
-      profile.sync('');
-      home?.reset();
-    });
+    document.addEventListener('daynest:account-name-changed', schedule);
+    document.addEventListener('daynest:account-leaving', () => profile.sync(''));
 
     const textField = node => node?.matches?.('textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]):not([type=color]):not([type=file])');
     let baseline = window.innerHeight, viewportWidth = window.innerWidth;
@@ -385,17 +406,172 @@ export function installMobileUX() {
       back() {
         if (!narrow.matches) return false;
         const view = document.body.dataset.mobileView;
-        if (view === 'dashboard' && home?.back()) return true;
+        if (view==='timeline' && document.querySelector('.atlas-book .book-back:not([hidden])')) {
+          byID('book-return').click(); return true;
+        }
         if (view === 'moods' && mood?.back()) return true;
         if (view === 'english' && englishLibrary && !englishLibrary.classList.contains('hidden')) {
           byID('english-library-close')?.click(); pageAction.focus({ preventScroll: true }); return true;
         }
-        return backToChannel();
+        return false;
       },
     };
     sync(); viewport();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',mount,{once:true}); else mount();
+}
+
+function installMonthDrag(panel, fold, narrow) {
+  const canvas = panel.querySelector('#calendar-canvas');
+  const layout = panel.querySelector('.calendar-main-card');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let drag, motion, frame, blocked = false;
+  const clamp = n => Math.max(0, Math.min(1, n));
+  const collapsed = () => panel.classList.contains('week-strip');
+
+  // Measure once per gesture, before any writes. Keep the selected row in view.
+  function measure() {
+    const grid = canvas.querySelector('.calendar-month-grid');
+    const selected = grid?.querySelector('.selected');
+    if (!selected) return;
+    const row = selected.getBoundingClientRect().height;
+    const rows = Number(grid.style.getPropertyValue('--month-rows'));
+    if (!row || rows < 2) return;
+    return { grid, row, travel:row * (rows - 1), shift:row * Number(selected.dataset.week),
+      progress:motion?.progress ?? (collapsed() ? 1 : 0) };
+  }
+  function draw(m, progress) {
+    m.progress = progress;
+    canvas.style.height = (m.row + m.travel * (1 - progress)) + 'px';
+    m.grid.style.transform = 'translate3d(0,' + Math.round(-m.shift * progress) + 'px,0)';
+  }
+  function finish(close) {
+    cancelAnimationFrame(frame);
+    panel.classList.toggle('week-strip',close);
+    fold.setAttribute('aria-expanded',String(!close));
+    fold.setAttribute('aria-label',close ? '展开月历' : '收起月历');
+    panel.classList.remove('month-dragging');
+    canvas.style.removeProperty('height');
+    motion?.grid.style.removeProperty('transform');
+    motion = drag = null;
+  }
+  function settle(close) {
+    const m = motion || measure();
+    if (!m || reduced.matches) return finish(close);
+    motion = m;
+    panel.classList.add('month-dragging');
+    cancelAnimationFrame(frame);
+    const from = m.progress, delta = Number(close) - from;
+    const duration = 110 + Math.abs(delta) * 145;
+    const start = performance.now();
+    function tick(now) {
+      const t = clamp((now - start) / duration);
+      if (t >= 1 || !m.grid.isConnected) return finish(close);
+      draw(m, from + delta * (1 - (1 - t) ** 3));
+      frame = requestAnimationFrame(tick);
+    }
+    draw(m, from);
+    frame = requestAnimationFrame(tick);
+  }
+  layout.addEventListener('pointerdown', e => {
+    blocked = false;
+    if (!narrow.matches || panel.dataset.calendarMode !== 'month' || !e.isPrimary || e.button !== 0 ||
+        !e.target.closest('#calendar-fold,#calendar-canvas,#calendar-weekdays')) return;
+    drag = { id:e.pointerId, x:e.clientX, y:e.clientY, last:e.clientY, time:e.timeStamp, speed:0 };
+  });
+  layout.addEventListener('pointermove', e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const dy = e.clientY - drag.y, dx = e.clientX - drag.x;
+    if (!drag.m) {
+      if (Math.max(Math.abs(dx),Math.abs(dy)) < 6) return;
+      if (Math.abs(dx) > Math.abs(dy)) { drag = null; return; }
+      const m = measure();
+      if (!m) return;
+      cancelAnimationFrame(frame);
+      motion = drag.m = m;
+      drag.from = m.progress;
+      layout.setPointerCapture(e.pointerId);
+      panel.classList.add('month-dragging');
+      blocked = true;
+    }
+    const dt = e.timeStamp - drag.time;
+    if (dt > 0) drag.speed = (e.clientY - drag.last) / dt;
+    drag.time = e.timeStamp; drag.last = e.clientY;
+    const m = drag.m;
+    m.progress = clamp(drag.from - dy / m.travel);
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => draw(m,m.progress));
+  }, {passive:true});
+  function release(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null;
+    if (!d.m) return;
+    const velocity = e.timeStamp - d.time < 85 ? d.speed : 0;
+    const close = Math.abs(velocity) > .46 ? velocity < 0 : d.m.progress >= .5;
+    settle(e.type === 'pointerup' ? close : collapsed());
+  }
+  layout.addEventListener('pointerup', release);
+  layout.addEventListener('pointercancel', release);
+  layout.addEventListener('lostpointercapture', e => { if (e.target === layout) release(e); });
+  layout.addEventListener('click', e => {
+    if (blocked && e.detail) { e.preventDefault(); e.stopImmediatePropagation(); }
+    blocked = false;
+  }, true);
+  fold.addEventListener('click', () => settle(!collapsed()));
+  const reset = () => { if (motion || drag) finish(collapsed()); };
+  new MutationObserver(reset).observe(canvas,{childList:true});
+  new MutationObserver(reset).observe(panel,{attributes:true,attributeFilter:['data-calendar-mode']});
+  window.addEventListener('resize',reset);
+  document.addEventListener('daynest:account-leaving', () => finish(false));
+}
+
+function setupClassicReading() {
+  const view = document.getElementById('literature-classics-view');
+  const reader = document.getElementById('classic-reader-dialog');
+  if (!view || !reader) return;
+  const controls = document.createElement('div');
+  controls.className = 'classic-sources';
+  controls.setAttribute('role','group');
+  controls.setAttribute('aria-label','篇目来源');
+  controls.innerHTML = '<button type="button" data-source="library">馆藏精选</button><button type="button" data-source="remote">联网推荐</button><button type="button" data-source="favorites">我的收藏</button>';
+  function select(source) {
+    view.dataset.source = source;
+    for(const tab of controls.children) tab.setAttribute('aria-pressed',String(tab.dataset.source===source));
+  }
+  controls.onclick = event=>{
+    const source=event.target.dataset.source;
+    if(!source || source===view.dataset.source)return;
+    select(source);
+    view.dispatchEvent(new Event('daynest:classic-source'));
+  };
+  view.prepend(controls);
+  select('library');
+  const tools = reader.querySelector('.classic-reading-actions');
+  const status = reader.querySelector('#classic-study-state');
+  status.setAttribute('role','status');
+  reader.querySelector('.classic-study-actions').before(status);
+  const size = document.createElement('button');
+  size.type = 'button';
+  size.className = 'quiet';
+  size.id = 'classic-font-size';
+  const sizes = ['标准','大字','特大'];
+  function setSize(index) {
+    reader.dataset.fontSize = String(index);
+    size.textContent = sizes[index];
+    size.setAttribute('aria-label', '字号：'+sizes[index]+'，切换至'+sizes[(index+1)%3]);
+  }
+  const key = 'daynest.classics.font';
+  let initial = 0;
+  try { initial = Number(localStorage.getItem(key)); } catch {}
+  setSize([0,1,2].includes(initial) ? initial : 0);
+  size.onclick = () => {
+    setSize((Number(reader.dataset.fontSize)+1)%3);
+    try { localStorage.setItem(key,reader.dataset.fontSize); } catch {}
+  };
+  tools.querySelector('#classic-toggle-translation').after(size);
+  reader.querySelector('#classic-speak').textContent = '朗读原文';
+  reader.querySelector('#classic-reader-translation-note').textContent = '译文与赏析仅供学习参考';
+  document.addEventListener('daynest:account-leaving',()=>select('library'));
 }
 
 function fillChannelCard(button, page, group) {
@@ -414,112 +590,145 @@ function fillChannelCard(button, page, group) {
   button.append(mark, text);
 }
 
-function installHomeSections(dashboard, groups, narrow, go) {
-  const tabs = document.createElement('div');
-  tabs.className = 'mobile-home-tabs';
-  tabs.setAttribute('role', 'tablist');
-  tabs.setAttribute('aria-label', '首页栏目');
-  const sections = ['今日', '记录', '学习'].map((title, index) => {
-    const tab = document.createElement('button');
-    tab.id = 'mobile-home-tab-' + index;
-    tab.type = 'button';
-    tab.setAttribute('role', 'tab');
-    tab.textContent = title;
-    const panel = document.createElement('section');
-    panel.id = 'mobile-home-section-' + index;
-    panel.className = 'mobile-home-section';
-    panel.setAttribute('role', 'tabpanel');
-    panel.setAttribute('aria-labelledby', tab.id);
-    tab.setAttribute('aria-controls', panel.id);
-    tabs.append(tab);
-    if (index > 0) {
-      panel.classList.add('mobile-channel-grid');
-      for (const page of groups.find(group => group.title === title)?.pages || []) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.dataset.homeTarget = page.view;
-        fillChannelCard(button, page, title);
-        button.addEventListener('click', () => go(page.view));
-        panel.append(button);
-      }
-    }
-    tab.addEventListener('click', () => select(index));
-    return { tab, panel };
-  });
-  const today = sections[0].panel;
-  const originalContent = [...dashboard.children];
-  dashboard.prepend(tabs, today);
-  today.append(...originalContent);
-  dashboard.append(sections[1].panel, sections[2].panel);
-
-  let active = 0;
-  function select(next, focus = false) {
-    active = next;
-    sections.forEach(({ tab, panel }, index) => {
-      tab.setAttribute('aria-selected', String(index === next));
-      tab.tabIndex = index === next ? 0 : -1;
-      panel.hidden = index !== next;
-    });
-    if (focus) sections[next].tab.focus();
-  }
-  tabs.addEventListener('keydown', event => {
-    const next = { ArrowLeft: (active + 2) % 3, ArrowRight: (active + 1) % 3, Home: 0, End: 2 }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    select(next, true);
-  });
-  narrow.addEventListener('change', () => { if (!narrow.matches) select(0); });
-  select(0);
-  return {
-    reset: () => select(0),
-    back() {
-      if (!active) return false;
-      select(0, true);
-      window.scrollTo({ top: 0, behavior: 'instant' });
-      return true;
-    },
-  };
-}
-
 function installProfile(trigger, byID) {
+  const symbol = window.DaynestIcons.markup;
+  trigger.innerHTML = '<span class="mobile-profile-trigger-initial" aria-hidden="true"></span><span>我的</span>';
   const dialog = document.createElement('dialog');
   dialog.id = 'mobile-profile';
   dialog.className = 'mobile-product-sheet';
   dialog.setAttribute('aria-labelledby', 'mobile-profile-title');
-  dialog.innerHTML = '<header><h2 id="mobile-profile-title">我的</h2><button type="button" aria-label="关闭我的" data-profile-close>×</button></header>'
-    + '<div class="mobile-profile-identity"><span aria-hidden="true" data-profile-initial></span><strong data-profile-name></strong></div>'
-    + '<div class="mobile-profile-actions"><button type="button" data-profile-action="settings">设置与诊断</button>'
-    + '<button type="button" data-profile-action="data">数据中心</button>'
-    + '<button type="button" data-profile-action="theme"></button>'
-    + '<button type="button" data-profile-action="logout">退出账号</button></div>';
+  dialog.innerHTML = `
+    <header><h2 id="mobile-profile-title">我的</h2><button type="button" aria-label="关闭我的" data-profile-close>${symbol('x')}</button></header>
+    <div class="mobile-profile-body">
+      <div class="mobile-profile-identity">
+        <span aria-hidden="true" data-profile-initial></span><strong data-profile-name></strong>
+        <button type="button" class="mobile-profile-rename" aria-label="修改用户名" aria-controls="mobile-profile-name-form" aria-expanded="false">${symbol('pencil')}改名</button>
+      </div>
+      <form id="mobile-profile-name-form" hidden>
+        <label for="mobile-profile-name">用户名</label>
+        <input id="mobile-profile-name" name="name" type="text" autocomplete="nickname" enterkeyhint="done" maxlength="80" required>
+        <p role="status" aria-live="polite" class="mobile-profile-name-status"></p>
+        <div><button type="button" class="quiet" data-cancel-rename>取消</button><button type="submit" class="primary">保存</button></div>
+      </form>
+      <div class="mobile-profile-actions">
+        <button type="button" role="switch" aria-checked="false" data-profile-action="theme">
+          <span class="mobile-profile-icon">${symbol('sliders-horizontal')}</span><span class="mobile-profile-copy">深色模式</span><span class="mobile-profile-switch" aria-hidden="true"></span>
+        </button>
+        <button type="button" aria-haspopup="dialog" data-profile-action="data">
+          <span class="mobile-profile-icon">${symbol('notebook-pen')}</span><span class="mobile-profile-copy">我的数据<small>导出个人记录</small></span>${symbol('chevron-right')}
+        </button>
+        <button type="button" aria-haspopup="dialog" aria-controls="content-search-dialog" data-profile-action="search">
+          <span class="mobile-profile-icon">${symbol('search')}</span><span class="mobile-profile-copy">搜索记录</span>${symbol('chevron-right')}
+        </button>
+        <button type="button" aria-haspopup="dialog" data-profile-action="connection">
+          <span class="mobile-profile-icon">${symbol('repeat')}</span><span class="mobile-profile-copy">服务连接<small data-profile-connection></small></span>${symbol('chevron-right')}
+        </button>
+      </div>
+      <button type="button" class="mobile-profile-logout" data-profile-action="logout">退出账号</button>
+    </div>`;
   document.body.append(dialog);
+  const initialBadge = trigger.querySelector('.mobile-profile-trigger-initial');
   const theme = dialog.querySelector('[data-profile-action="theme"]');
-  function updateTheme() {
-    theme.textContent = document.documentElement.dataset.theme === 'dark' ? '切换至浅色模式' : '切换至深色模式';
+  const connection = dialog.querySelector('[data-profile-connection]');
+  const displayedName = dialog.querySelector('[data-profile-name]');
+  const rename = dialog.querySelector('.mobile-profile-rename');
+  const nameForm = dialog.querySelector('#mobile-profile-name-form');
+  const nameField = nameForm.elements.name;
+  const nameStatus = nameForm.querySelector('[role="status"]');
+  const saveName = nameForm.querySelector('[type="submit"]');
+  const cancelName = nameForm.querySelector('[data-cancel-rename]');
+  function editName(open, focus = false) {
+    rename.setAttribute('aria-expanded', String(open));
+    nameForm.hidden = !open;
+    nameStatus.textContent = '';
+    if (open) nameField.value = displayedName.textContent;
+    if (focus) (open ? nameField : rename).focus({ preventScroll: true });
   }
+  rename.addEventListener('click', () => {
+    if (!saveName.disabled) editName(nameForm.hidden, true);
+  });
+  cancelName.addEventListener('click', () => editName(false, true));
+  nameForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (saveName.disabled) return;
+    const name = nameField.value.trim();
+    if (!name || [...name].length > 40 || /\p{Cc}/u.test(name)) {
+      nameStatus.textContent = '请输入 1–40 个字符的用户名。';
+      nameField.focus();
+      return;
+    }
+    if (name === displayedName.textContent) { editName(false, true); return; }
+    const account = window.DaynestAccount;
+    nameField.readOnly = saveName.disabled = cancelName.disabled = true;
+    nameStatus.textContent = '正在保存…';
+    try {
+      await account.updateName(name);
+      editName(false, dialog.open);
+    } catch (error) {
+      if (window.DaynestAccount === account && account?.current() && dialog.open) {
+        nameStatus.textContent = [404, 405].includes(error.status)
+          ? '服务需要更新后才能修改用户名。'
+          : '保存失败，请稍后重试。';
+      }
+    } finally {
+      nameField.readOnly = saveName.disabled = cancelName.disabled = false;
+    }
+  });
+  function updateTheme() {
+    theme.setAttribute('aria-checked', String(document.documentElement.dataset.theme === 'dark'));
+  }
+  function updateConnection() {
+    const state = window.DaynestMobile?.getConnectionInfo?.()?.state;
+    connection.textContent = {online:'已连接',offline:'暂不可达'}[state] || '尚未检查';
+    connection.dataset.state = state || 'unknown';
+  }
+  window.addEventListener('daynest:connection-status', updateConnection);
   trigger.addEventListener('click', () => {
     if (trigger.hidden || dialog.open) return;
     updateTheme();
+    updateConnection();
     dialog.showModal();
   });
-  dialog.addEventListener('close', () => { if (!trigger.hidden) trigger.focus({ preventScroll: true }); });
+  dialog.addEventListener('close', () => {
+    editName(false);
+    if (!trigger.hidden && !document.querySelector('dialog[open]')) trigger.focus({ preventScroll: true });
+  });
   dialog.addEventListener('click', event => {
     if (event.target === dialog || event.target.closest('[data-profile-close]')) { dialog.close(); return; }
     const action = event.target.closest('[data-profile-action]')?.dataset.profileAction;
     if (action === 'theme') { byID('theme-toggle')?.click(); updateTheme(); return; }
-    if (!action) return;
-    dialog.close();
-    if (action === 'logout') { byID('logout')?.click(); return; }
-    byID('diagnostics-open')?.click();
-    if (action === 'data') byID('dg-tab-data')?.click();
+    if (action === 'search') {
+      dialog.close();
+      trigger.focus({ preventScroll: true });
+      document.dispatchEvent(new CustomEvent('daynest:open-content-search'));
+      return;
+    }
+    if (action === 'data') window.DaynestSettings?.openData();
+    if (action === 'connection') window.DaynestMobile?.openConnectionSettings?.();
+    if (action === 'logout') { dialog.close(); byID('logout')?.click(); }
   });
+
+  const dataPanel = byID('dc-panel');
+  const exportSection = byID('dc-export-section');
+  const settings = byID('dg-dialog');
+  if (dataPanel && exportSection && settings) {
+    settings.classList.add('mobile-settings-dialog');
+    const advanced = document.createElement('details');
+    advanced.id = 'dc-advanced';
+    const summary = document.createElement('summary');
+    summary.textContent = '记录概览与高级工具';
+    advanced.append(summary);
+    for (const child of [...dataPanel.children]) advanced.append(child);
+    dataPanel.append(exportSection,byID('calendar-local-data'),advanced);
+    settings.addEventListener('close', () => { advanced.open = false; });
+  }
   return {
     sync(name) {
       const initial = [...(name || '').trim()][0] || 'D';
-      trigger.textContent = initial;
+      initialBadge.textContent = initial;
       trigger.hidden = !name;
       dialog.querySelector('[data-profile-initial]').textContent = initial;
-      dialog.querySelector('[data-profile-name]').textContent = name || '';
+      displayedName.textContent = name || '';
       if (!name && dialog.open) dialog.close();
     },
   };
@@ -533,6 +742,10 @@ function installMobileMood(narrow, icon) {
   const monthTitle = panel.querySelector('#mood-month-title');
   const monthSheet = document.getElementById('mood-month-dialog');
   const calendar = panel.querySelector('#mood-calendar');
+  const calendarViewport = document.createElement('div');
+  calendarViewport.className = 'mobile-mood-grid-viewport';
+  calendar.before(calendarViewport);
+  calendarViewport.append(calendar);
   const footer = document.createElement('div');
   footer.className = 'mobile-mood-footer';
   footer.setAttribute('role', 'group');
@@ -545,7 +758,7 @@ function installMobileMood(narrow, icon) {
   const monthLatest = document.createElement('p');
   monthCopy.append(monthCount, monthLatest);
   monthSummary.append(icon('calendar-check'), monthCopy);
-  calendar.after(monthSummary, footer);
+  calendarViewport.after(monthSummary, footer);
 
   function button(id, label, iconName) {
     const control = document.createElement('button');
@@ -596,7 +809,10 @@ function installMobileMood(narrow, icon) {
 
   function showReview(show, focus = false) {
     panel.dataset.mobileMoodPane = show ? 'review' : 'calendar';
-    if (show) reviewTitle.textContent = monthTitle.textContent + ' · 月度回顾';
+    if (show) {
+      reviewTitle.textContent = monthTitle.textContent + ' · 月度回顾';
+      document.dispatchEvent(new Event('daynest:mood-review'));
+    }
     if (!focus) return;
     window.scrollTo({ top: 0, behavior: 'instant' });
     (show ? reviewTitle : review).focus({ preventScroll: true });
@@ -631,6 +847,7 @@ function installMobileMood(narrow, icon) {
       for (const [index, field] of fields.entries()) anchors[index].after(field);
     }
     showReview(false);
+    if (!narrow.matches) document.dispatchEvent(new Event('daynest:mood-review'));
   }
   add.addEventListener('click', recordToday);
   review.addEventListener('click', () => showReview(true, true));
@@ -658,42 +875,95 @@ function installMobileMood(narrow, icon) {
     if (!panel.querySelector(selectedToday)) today.click();
     if (panel.querySelector(selectedToday)) openEntry();
   }
-  let swipeStart = null;
-  calendar.addEventListener('touchstart', event => {
-    swipeStart = event.touches.length === 1 ? event.touches[0] : null;
-  }, {passive:true});
-  calendar.addEventListener('touchcancel', () => { swipeStart = null; }, {passive:true});
-  calendar.addEventListener('touchend', event => {
-    const start = swipeStart;
-    swipeStart = null;
-    if (!narrow.matches || !start || event.touches.length || !event.cancelable) return;
-    const end = [...event.changedTouches].find(touch => touch.identifier === start.identifier);
-    if (!end) return;
-    const dx = end.clientX - start.clientX;
-    const dy = end.clientY - start.clientY;
-    if (Math.abs(dx) < 48 || Math.abs(dx) < 1.45 * Math.abs(dy)) return;
+  const arrows = [panel.querySelector('#mood-prev-month'), panel.querySelector('#mood-next-month')];
+  let gesture, dragFrame, monthAnimation;
+  let blockClickUntil = 0;
+  let displayedMonth = calendar.dataset.month;
+  function animateGrid(from, opacity = 1) {
+    monthAnimation?.cancel();
+    calendar.style.transform = '';
+    if (!from) return;
+    monthAnimation = calendar.animate(
+      [{ transform: `translateX(${from}px)`, opacity }, { transform: 'none', opacity: 1 }],
+      { duration: 160, easing: 'ease-out' },
+    );
+  }
+  calendarViewport.addEventListener('pointerdown', event => {
+    if (!event.isPrimary) { gesture && finishSwipe(); return; }
+    if (!narrow.matches || event.pointerType !== 'touch') return;
+    blockClickUntil = 0;
+    gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, offset: 0, horizontal: false };
+  });
+  calendarViewport.addEventListener('pointermove', event => {
+    if (gesture?.id !== event.pointerId) return;
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+    if (!gesture.horizontal) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 9) return;
+      if (Math.abs(dx) < 1.35 * Math.abs(dy)) { gesture = null; return; }
+      gesture.horizontal = true;
+      calendarViewport.setPointerCapture(event.pointerId);
+      monthAnimation?.cancel();
+    }
+    gesture.offset = Math.max(-52, Math.min(52, dx * .36));
+    if (!dragFrame) dragFrame = requestAnimationFrame(() => {
+      dragFrame = undefined;
+      calendar.style.transform = `translateX(${gesture.offset}px)`;
+    });
+  });
+  function finishSwipe(event) {
+    const start = gesture;
+    gesture = null;
+    cancelAnimationFrame(dragFrame);
+    dragFrame = undefined;
+    if (!start?.horizontal) return;
+    blockClickUntil = performance.now() + 350;
+    const dx = event ? event.clientX - start.x : 0;
+    if (Math.abs(dx) >= 46) {
+      const before = calendar.dataset.month;
+      arrows[dx < 0 ? 1 : 0].click();
+      if (calendar.dataset.month !== before) return;
+    }
+    animateGrid(start.offset);
+  }
+  calendarViewport.addEventListener('pointerup', event => {
+    if (gesture?.id === event.pointerId) finishSwipe(event);
+  });
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    calendarViewport.addEventListener(type, event => {
+      if (type === 'lostpointercapture' && event.target !== calendarViewport) return;
+      if (gesture?.id === event.pointerId) finishSwipe();
+    });
+  }
+  calendarViewport.addEventListener('click', event => {
+    if (!event.detail || performance.now() > blockClickUntil) return;
     event.preventDefault();
-    panel.querySelector(dx < 0 ? '#mood-next-month' : '#mood-prev-month').click();
-  }, {passive:false});
-  let displayedMonth = monthTitle.textContent;
-  let monthAnimation;
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    event.stopPropagation();
+  }, true);
   function summarizeMonth() {
     const days = calendar.querySelectorAll('.mood-day.has-entry');
     const last = days[days.length - 1];
-    monthCount.textContent = days.length ? `已记录 ${days.length} 天` : '这个月还没有心情记录';
-    monthLatest.textContent = last ? `最近一次 · ${Number(last.dataset.moodDate.slice(-2))}日 · ${last.getAttribute('aria-label').split('，')[1]}` : '点一个日期，记下那天的心情。';
+    const load = calendar.dataset.load;
+    const count = days.length ? `已记录 ${days.length} 天`
+      : load === 'error' ? '暂时无法读取本月记录'
+      : load === 'loading' ? '正在读取本月记录…' : '这个月还没有心情记录';
+    const latest = load === 'error' ? '可点选日期后重试。'
+      : last ? `最近一次 · ${Number(last.dataset.moodDate.slice(-2))}日 · ${last.getAttribute('aria-label').split('，')[1]}`
+      : load === 'loading' ? '' : '点一个日期，记下那天的心情。';
+    if (monthCount.textContent !== count) monthCount.textContent = count;
+    if (monthLatest.textContent !== latest) monthLatest.textContent = latest;
   }
-  new MutationObserver(summarizeMonth).observe(calendar, {childList:true});
-  summarizeMonth();
   new MutationObserver(() => {
-    const next = monthTitle.textContent;
+    summarizeMonth();
+    const next = calendar.dataset.month;
     if (next === displayedMonth) return;
+    const previous = displayedMonth;
     displayedMonth = next;
-    monthAnimation?.cancel();
-    if (!narrow.matches || !calendar.getClientRects().length || reducedMotion.matches) return;
-    monthAnimation = calendar.animate([{ opacity: .45 }, { opacity: 1 }], { duration: 160 });
-  }).observe(monthTitle, { childList: true });
+    finishSwipe();
+    if (!previous || !narrow.matches || !panel.classList.contains('active') || panel.dataset.mobileMoodPane !== 'calendar') return;
+    animateGrid(next > previous ? 24 : -24, .86);
+  }).observe(calendar, { childList: true, attributes: true, attributeFilter: ['data-month', 'data-load'] });
+  summarizeMonth();
   narrow.addEventListener('change', layout); layout();
   return {
     reset() {

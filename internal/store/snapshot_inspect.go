@@ -42,7 +42,7 @@ func InspectSnapshot(data []byte) (SnapshotInspection, error) {
 	value := reflect.ValueOf(s)
 	owners := map[string]map[string]string{}
 	scoped := map[string]bool{}
-	for _, name := range []string{"TextClips", "Parcels", "ImportantDays", "Bookmarks", "Subscriptions", "Meals", "Fitness", "Care", "Splits", "Whiteboards", "Nutrition", "Shopping", "Inventory", "TravelPlans", "Projects", "Ledger"} {
+	for _, name := range []string{"TextClips", "Parcels", "Bookmarks", "Subscriptions", "Meals", "Fitness", "Care", "Splits", "Whiteboards", "Nutrition", "Shopping", "Inventory", "TravelPlans", "Projects", "Ledger"} {
 		scoped[name] = true
 	}
 	for i := 0; i < value.NumField(); i++ {

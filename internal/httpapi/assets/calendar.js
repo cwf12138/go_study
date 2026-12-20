@@ -65,20 +65,34 @@
     if(window.DaynestHTTP&&!window.DaynestHTTP.capture().userID){renderCalendar();$("#calendar-view-status").textContent="正在核验当前账号…";return;}
     state.loading = true; state.fitnessDirty = false;
     const [start, end] = rangeForView();
-    state.overview = null;
-    state.detail = null;
-    renderCalendar();
+    const range = dateKey(start) + ':' + dateKey(end);
+    const preserve = state.overview && state.range === range && state.owner === owner;
+    const withinLoadedRange = state.overview && state.owner === owner && state.range &&
+      dateKey(start) >= state.range.slice(0,10) && dateKey(end) <= state.range.slice(11);
+    state.range = range;
+    if (!withinLoadedRange) state.overview = null;
+    if (state.detail?.date !== state.selected) state.detail = null;
+    if (!preserve || animate || !state.detail) renderCalendar();
     $("#calendar-view-status").textContent = "正在加载所选日期范围…";
-    if (animate) {
-      canvas.style.setProperty("--calendar-shift", `${state.direction * 12}px`);
-      canvas.classList.add("transitioning");
+    if (animate && window.DaynestMobile?.native && state.direction && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      state.transition?.cancel();
+      state.transition = canvas.animate?.([{transform:'translate3d(' + state.direction * 22 + 'px,0,0)'}, {transform:'none'}],
+        {duration:210,easing:'cubic-bezier(.18,.75,.2,1)'});
+    }
+    if (animate && !window.DaynestMobile?.native) {
+      if (state.direction && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        for (const part of [canvas, $('#panel-calendar .calendar-side')]) {
+          part.animate?.([{transform:'translateX(' + state.direction*18 + 'px)',opacity:.65},
+            {transform:'translateX(0)',opacity:1}], {duration:190,easing:'ease-out'});
+        }
+      }
     }
     try {
       const result = await api(`/api/v1/calendar?start=${dateKey(start)}&end=${dateKey(end)}`);
       if (requestID !== state.requestID || owner !== token()) return;
       state.overview = result;
       renderCalendar();
-      await loadDayDetail(state.selected);
+      if (!state.detail) await loadDayDetail(state.selected);
     } catch (error) {
       if (requestID !== state.requestID || owner !== token()) return;
       state.loading = false;
@@ -88,12 +102,13 @@
     } finally {
       if (requestID === state.requestID) {
         state.loading = false;
-        requestAnimationFrame(() => canvas.classList.remove("transitioning")); if(state.fitnessDirty && owner===token() && $("#panel-calendar").classList.contains("active")) loadCalendar();
+        if(state.fitnessDirty && owner===token() && $("#panel-calendar").classList.contains("active")) loadCalendar();
       }
     }
   }
 
   function renderCalendar() {
+    renderIndex = null;
     $("#calendar-offline-open")?.setAttribute("data-selected-date",state.selected);
     const anchor = state.anchor;
     const titles = {
@@ -113,7 +128,9 @@
     const filtered = Boolean(state.query) || state.source !== "all";
     $("#calendar-filter-open").dataset.filtered = String(filtered);
     $("#calendar-filter-open").setAttribute("aria-label", filtered ? "日历选项，已有筛选条件" : "日历选项");
+    $("#calendar-reset-filters").disabled = !filtered;
     $("#calendar-clear-search").hidden = !$("#calendar-search").value;
+    if (document.getElementById?.("calendar-find")?.open) renderFindResults();
     const count = [...itemsByDate().values()].reduce((n, items) => n + items.length, 0);
     $("#calendar-view-status").textContent = `${filtered ? "筛选后" : "当前范围"} · ${count} 项安排`;
     if (state.loading && !state.overview) $("#calendar-view-status").textContent = "正在同步日程…";
@@ -123,11 +140,13 @@
       button.classList.toggle("active", active);
       button.setAttribute("aria-pressed", String(active));
     });
-    $("#panel-calendar").dataset.calendarMode = state.view;
+    const panel = $("#panel-calendar");
+    if (panel.dataset.calendarMode !== state.view) panel.dataset.calendarMode = state.view;
     $("#calendar-weekdays").classList.toggle("hidden", state.view !== "month");
     if (state.view === "year") renderYear(); else if (state.view === "month") renderMonth(); else if (state.view === "agenda") renderListView(); else renderTimeView();
 	if (!state.detail) renderDayPlaceholder();
     renderAgenda();
+    renderIndex = null;
   }
 
   function renderDayPlaceholder() {
@@ -139,6 +158,7 @@
     ["calendar-detail-ganzhi", "calendar-day-badges", "calendar-almanac-extra", "calendar-history-source"].forEach(id => { $("#" + id).textContent = ""; });
     $("#calendar-yi").textContent = "—";
     $("#calendar-ji").textContent = "—";
+    $("#calendar-history").textContent = "正在切换日期…";
     $("#calendar-quote").textContent = "选择日期，留意这一天。";
     $("#calendar-quote-author").textContent = "";
   }
@@ -151,15 +171,19 @@
 
   function dayMap() { return new Map((state.overview?.days || []).map((day) => [day.date, day])); }
 
+  // Reuse the day index across the count, grid and agenda of the same render.
+  let renderIndex;
   function itemsByDate() {
+    if (renderIndex && renderIndex.overview === state.overview && renderIndex.source === state.source && renderIndex.query === state.query) return renderIndex.map;
     const map = new Map();
-    const add = (key, item) => { if (!key) return;
+    const [rangeStart,rangeEnd]=rangeForView();
+    const from = dateKey(rangeStart), until = dateKey(rangeEnd);
+    const add = (key, item) => { if (!key || key < from || key >= until) return;
       if (state.source !== 'all' && (state.source === 'tasks' ? !['task','todo'].includes(item.type) : item.type !== state.source)) return;
       if (state.query && !item.title.toLowerCase().includes(state.query)) return; if (!map.has(key)) map.set(key, []); map.get(key).push(item); };
-    const [rangeStart,rangeEnd]=rangeForView();
     (state.overview?.events || []).forEach(item=>{
       const start=item.occurrence_start||item.start_at,end=item.occurrence_end||item.end_at;
-      const dates=E&&end?E.covered(start,end,dateKey(rangeStart),dateKey(rangeEnd)):[eventDay(start)];
+      const dates=E&&end?E.covered(start,end,from,until):[eventDay(start)];
       dates.forEach(day=>add(day,{type:"event",id:item.id,title:item.title,time:item.all_day?"全天":day===eventDay(start)?clock(new Date(start)):"00:00 · 续",color:validColor(item.color),raw:item}));
     });
     (state.overview?.plan_blocks || []).forEach((item) => add(eventDay(item.start_at), { type: "plan", id: item.id, title: item.title, time: clock(new Date(item.start_at)), color: "#845fe8", raw: item }));
@@ -171,26 +195,37 @@
     (state.overview?.mood_entries || []).forEach((item) => add(item.date, { type: "mood", id: item.id, title: `心情 · ${calendarMood(item.mood).label}`, time: "记录", color: "#25ae85", raw: item }));
     (state.overview?.fitness_days || []).forEach((item) => add(item.date, { type: "fitness", id: 'fitness-day-'+item.date, title: '运动 · 已锻炼', time: '打卡', color: '#718b5d', raw: item }));
     map.forEach((items) => items.sort((a, b) => a.time.localeCompare(b.time)));
+    renderIndex = { map, overview:state.overview, source:state.source, query:state.query };
     return map;
   }
 
+  let monthNode, monthMarkup;
   function renderMonth() {
     const days = dayMap(), items = itemsByDate();
     const [start] = rangeForView();
-    let html = '<div class="calendar-month-grid">';
+    const last = new Date(state.anchor.getFullYear(), state.anchor.getMonth() + 1, 0);
+    const todayKey = eventDay(new Date().toISOString());
+    const offset = (new Date(last.getFullYear(), last.getMonth(), 1).getDay() + 6) % 7;
+    const rows = Math.ceil((offset + last.getDate()) / 7);
+    let html = `<div class="calendar-month-grid" style="--month-rows:${rows}">`;
     for (let index = 0; index < 42; index += 1) {
       const date = addDays(start, index), key = dateKey(date), info = days.get(key) || { date: key, lunar: "" };
       const cellItems = items.get(key) || [], outside = date.getMonth() !== state.anchor.getMonth();
       const special = info.solar_term || info.festivals?.[0];
-      const today = isToday(key);
+      const today = key === todayKey;
       const label = [key, today ? "今天" : "", special || info.lunar, info.holiday_type === "work" ? "调休上班" : info.holiday_name, `${cellItems.length} 项安排`].filter(Boolean).join("，");
-      html += `<button class="calendar-day-cell ${outside ? "outside" : ""} ${today ? "today" : ""} ${key === state.selected ? "selected" : ""}" type="button" data-calendar-date="${key}" aria-label="${escapeHTML(label)}"${today ? ' aria-current="date"' : ""} aria-pressed="${key === state.selected}" tabindex="${key === state.selected ? 0 : -1}">
+      html += `<button data-week="${Math.floor(index / 7)}" data-extra="${index >= rows * 7}" class="calendar-day-cell ${outside ? "outside" : ""} ${today ? "today" : ""} ${key === state.selected ? "selected" : ""}" type="button" data-calendar-date="${key}" aria-label="${escapeHTML(label)}"${today ? ' aria-current="date"' : ""} aria-pressed="${key === state.selected}" tabindex="${key === state.selected ? 0 : -1}">
         <span class="calendar-cell-head"><span class="calendar-solar-day">${date.getDate()}</span><span class="calendar-lunar-day ${special ? "special" : ""}">${escapeHTML(special || info.lunar)}</span></span>
         ${info.holiday_name ? `<span class="calendar-holiday-tag ${info.holiday_type === "work" ? "work" : ""}">${escapeHTML(info.holiday_type === "work" ? "班" : info.holiday_name)}</span>` : ""}
         <span class="calendar-cell-items">${cellItems.slice(0, 3).map((item) => `<span class="calendar-cell-item${item.type === "mood" ? " has-mood" : ""}" style="--item-color:${item.color}">${escapeHTML(item.time)} ${calendarItemTitle(item)}</span>`).join("")}${cellItems.length > 3 ? `<span class="calendar-cell-more">另 ${cellItems.length - 3} 项</span>` : ""}</span>
       </button>`;
     }
-    $("#calendar-canvas").innerHTML = `${html}</div>`;
+    const canvas = $("#calendar-canvas");
+    const markup = `${html}</div>`;
+    if (canvas.firstElementChild && canvas.firstElementChild === monthNode && markup === monthMarkup) return;
+    canvas.innerHTML = markup;
+    monthNode = canvas.firstElementChild; monthMarkup = markup;
+    syncMonthStrip();
   }
 
   function renderYear() {
@@ -233,13 +268,21 @@
     const fitnessDays=Array.from({length:count},(_,i)=>dateKey(addDays(start,i)));
     const fitnessStrip=fitnessDays.some(day=>(events.get(day)||[]).some(item=>item.type==='fitness'))?`<div class="calendar-fitness-strip"><span>记录</span>${fitnessDays.map(day=>{const entries=(events.get(day)||[]).filter(item=>item.type==='fitness');return `<div>${entries.slice(0,3).map(item=>`<button type="button" data-calendar-date="${day}" title="${escapeHTML(fitnessDescription(item.raw))}">✓ 已锻炼</button>`).join('')}${entries.length>3?`<button type="button" data-calendar-date="${day}">另 ${entries.length-3} 条</button>`:''}</div>`;}).join('')}</div>`:'';
     const allDay=fitnessDays.some(day=>(events.get(day)||[]).some(item=>item.type==='event'&&item.raw.all_day))?`<div class="calendar-all-day-strip"><span>全天</span>${fitnessDays.map(day=>`<div>${(events.get(day)||[]).filter(item=>item.type==='event'&&item.raw.all_day).map(item=>`<button type="button" ${eventAttributes(item)} style="--item-color:${item.color}">${escapeHTML(item.title)}</button>`).join('')}</div>`).join('')}</div>`:'';
-    $("#calendar-canvas").innerHTML = `<div class="calendar-time-scroll"><div class="calendar-time-view" style="--day-count:${count}"><div class="calendar-time-head">${heads}</div>${allDay}${fitnessStrip}<div class="calendar-time-grid">${columns}</div></div></div>`;
+    const canvas = $("#calendar-canvas");
+    const previous = canvas.querySelector(".calendar-time-scroll");
+    const key = state.view + dateKey(start);
+    const keepPosition = previous?.dataset.range === key;
+    const top = keepPosition ? previous.scrollTop : 0;
+    const left = keepPosition ? previous.scrollLeft : 0;
+    canvas.innerHTML = `<div class="calendar-time-scroll" data-range="${key}"><div class="calendar-time-view" style="--day-count:${count}"><div class="calendar-time-head">${heads}</div>${allDay}${fitnessStrip}<div class="calendar-time-grid">${columns}</div></div></div>`;
     const selectedItems = events.get(state.selected) || [];
     const first = selectedItems.find(item => ['event', 'plan'].includes(item.type) && !item.raw.all_day);
     const hour = first ? Number(first.time.slice(0, 2)) : 8;
+    const scroll = canvas.querySelector(".calendar-time-scroll");
     requestAnimationFrame(() => {
-      const scroll = $("#calendar-canvas").querySelector('.calendar-time-scroll');
-      if (scroll) scroll.scrollTop = Math.max(0, hour * 48 - 40);
+      if (!scroll?.isConnected) return;
+      scroll.scrollTop = keepPosition ? top : Math.max(0, hour * 48 - 40);
+      if (keepPosition) scroll.scrollLeft = left;
     });
   }
 
@@ -276,11 +319,18 @@
     return `<button type="button" class="calendar-timed-event" ${eventAttribute} title="${escapeHTML(item.title)} · ${escapeHTML(item.time)}" style="top:${top}px;height:${height}px;--item-color:${item.color};left:calc(4px + (100% - 8px) * ${layout.lane} / ${layout.lanes});width:calc((100% - 8px) / ${layout.lanes} - 3px);right:auto"><b>${escapeHTML(item.title)}</b><br>${escapeHTML(item.time)}</button>`;
   }
 
+  function syncMonthStrip() {
+    const grid = $("#calendar-canvas .calendar-month-grid");
+    if (!grid?.children) return;
+    const week = grid.querySelector(".selected")?.dataset.week;
+    for (const cell of grid.children) cell.classList.toggle("in-week", cell.dataset.week === week);
+  }
+
   async function selectDay(value, updateAnchor = false) {
+    if (value === state.selected && state.detail) return;
     state.selected = value;
     state.detail = null;
-    renderDayPlaceholder();
-    $("#calendar-day-agenda").textContent = "正在加载所选日期…";
+
 	const selectedDate = fromDateKey(value);
 	if (state.view === "month" && (selectedDate.getMonth() !== state.anchor.getMonth() || selectedDate.getFullYear() !== state.anchor.getFullYear())) {
 	  state.direction = selectedDate > state.anchor ? 1 : -1;
@@ -289,7 +339,25 @@
 	  return;
 	}
     if (updateAnchor) state.anchor = selectedDate;
-    renderCalendar();
+    const grid = $("#calendar-canvas .calendar-month-grid");
+    if (state.view === "month" && grid?.querySelectorAll) {
+      const before = grid.querySelector(".selected .calendar-cell-head");
+      const after = grid.querySelector('[data-calendar-date="' + value + '"] .calendar-cell-head');
+      if (window.DaynestMobile?.native && before && after && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        state.selection?.cancel();
+        state.selection = after.animate?.([{transform:"scale(.84)"},{transform:"scale(1)"}],
+          {duration:165, easing:"cubic-bezier(.18,.8,.25,1)"});
+      }
+      monthMarkup = null;
+      for (const cell of grid.querySelectorAll('.selected,[data-calendar-date="' + value + '"]')) {
+        const selected = cell.dataset.calendarDate === value;
+        cell.classList.toggle("selected", selected);
+        cell.setAttribute("aria-pressed", String(selected));
+        cell.tabIndex = selected ? 0 : -1;
+      }
+      $("#calendar-offline-open")?.setAttribute("data-selected-date", value);
+      syncMonthStrip();
+    } else renderCalendar();
     await loadDayDetail(value);
   }
 
@@ -388,6 +456,9 @@
     const day = fromDateKey(state.selected);
     const loading = state.loading && !state.overview;
     $("#calendar-agenda-title").textContent = `${shortDate(day)} · ${new Intl.DateTimeFormat("zh-CN", { weekday: "long" }).format(day)}`;
+    const lunar = state.detail?.lunar_full || dayMap().get(state.selected)?.lunar || "";
+    const summary = $("#calendar-phone-date");
+    if (summary) summary.textContent = (isToday(state.selected) ? "今天" : shortDate(day)) + (lunar ? "  农历" + lunar : "");
     $("#calendar-agenda-count").textContent = loading ? "" : `${items.length} 项安排`;
     agenda.classList.toggle("empty-state", !items.length);
     if (loading) {
@@ -421,6 +492,8 @@
 
   function setView(view) {
     if (!["year", "month", "week", "day", "agenda"].includes(view) || state.view === view) return;
+    const modes = ["year", "month", "week", "day", "agenda"];
+    state.direction = Math.sign(modes.indexOf(view) - modes.indexOf(state.view));
     state.view = view;
     try { localStorage.setItem("studyflow.calendar.view", view); } catch {}
     state.anchor = fromDateKey(state.selected);
@@ -440,25 +513,67 @@
     notify("日程编辑模块未加载，请刷新页面并核对服务版本。",true);
   }
 
+  function renderFindResults() {
+    const query = $("#calendar-find-input").value.trim().toLowerCase();
+    const hits = [];
+    for (const [date, items] of [...itemsByDate()].sort(([a],[b]) => a.localeCompare(b))) {
+      for (const item of items) {
+        if (!item.title.toLowerCase().includes(query)) continue;
+        const target = item.type === "event" ? eventAttributes(item) : `data-day="${escapeHTML(date)}"`;
+        hits.push(`<button type="button" ${target}><small>${escapeHTML(date)} · ${escapeHTML(item.time)}</small><b>${escapeHTML(item.title)}</b></button>`);
+      }
+    }
+    $("#calendar-find-count").textContent = state.loading && !state.overview ? "正在同步日程…" :
+      hits.length ? `当前范围 · ${hits.length} 项` : "没有匹配的日程";
+    $("#calendar-find-results").innerHTML = hits.join("");
+  }
+
   function bind() {
-    let gesture = null, suppressDateClick = false;
-    const canvas = $("#calendar-canvas");
-    canvas.addEventListener('pointerdown', event => {
-      if (!['month', 'year'].includes(state.view) || event.isPrimary === false || event.button > 0) return;
-      gesture = {x: event.clientX, y: event.clientY, at: Date.now()};
+    const find = document.getElementById?.("calendar-find");
+    if (find) {
+      const field = $("#calendar-find-input");
+      field.addEventListener("input", renderFindResults);
+      find.querySelector("form").addEventListener("submit", e => { e.preventDefault(); field.blur(); });
+      $("#calendar-find-close").addEventListener("click", () => find.close());
+      $("#calendar-find-results").addEventListener("click", event => {
+        const button = event.target.closest("button");
+        if (!button) return;
+        find.close();
+        if (button.dataset.calendarEvent) openCalendarItem(button);
+        else if (state.view === "month") selectDay(button.dataset.day);
+        else { state.selected = button.dataset.day; setView("month"); }
+      });
+      document.addEventListener("daynest:account-leaving", () => {
+        find.close(); field.value = ""; $("#calendar-find-results").replaceChildren();
+      });
+    }
+    const layout = $("#panel-calendar .calendar-layout");
+    let gesture = null, suppressUntil = 0;
+    layout.addEventListener('pointerdown', event => {
+      gesture = null;
+      suppressUntil = 0;
+      if (event.isPrimary === false || event.button > 0 || event.target.closest('dialog, input, textarea, select, .calendar-toolbar')) return;
+      // The weekly time grid needs its own horizontal scrolling on phones.
+      const scroll = event.target.closest('.calendar-time-scroll');
+      if (scroll && scroll.scrollWidth > scroll.clientWidth + 1) return;
+      gesture = {id:event.pointerId, x:event.clientX, y:event.clientY, at:Date.now()};
     });
-    canvas.addEventListener('pointercancel', () => { gesture = null; });
-    canvas.addEventListener('pointerup', event => {
-      if (!gesture) return;
+    layout.addEventListener('pointercancel', () => { gesture = null; });
+    layout.addEventListener('pointerup', event => {
+      if (!gesture || gesture.id !== event.pointerId) return;
       const dx = event.clientX - gesture.x, dy = event.clientY - gesture.y, elapsed = Date.now() - gesture.at;
       gesture = null;
+      if (event.target.closest?.(".month-dragging")) return;
       if (Math.abs(dx) < 54 || Math.abs(dx) < Math.abs(dy) * 1.6 || elapsed > 900) return;
-      suppressDateClick = true;
-      window.setTimeout(() => { suppressDateClick = false; }, 400);
+      suppressUntil = Date.now() + 400;
       navigate(dx < 0 ? 1 : -1);
     });
-    canvas.addEventListener('click', event => {
-      if (suppressDateClick) { suppressDateClick = false; event.preventDefault(); event.stopImmediatePropagation(); }
+    layout.addEventListener('click', event => {
+      if (event.detail && Date.now() < suppressUntil) {
+        suppressUntil = 0;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
     }, true);
     document.addEventListener("daynest:account-ready",()=>{if(token()&&$("#panel-calendar").classList.contains("active")){state.initialized=true;loadCalendar();}else state.initialized=false;});
     window.addEventListener('daynest:fitness-changed',fitnessChanged);
@@ -489,6 +604,9 @@
     });
     dateDialog.addEventListener("close", () => dateTrigger.focus({ preventScroll: true }));
 
+    $("#calendar-local-data")?.addEventListener("click", event => {
+      if (event.target.closest("button")) $("#dg-dialog").close();
+    }, true);
     const tools = $("#calendar-tools-dialog");
     const toolsTrigger = $("#calendar-filter-open");
     toolsTrigger.addEventListener("click", () => {
@@ -498,14 +616,14 @@
     ["close", "done"].forEach(id => $("#calendar-tools-" + id).addEventListener("click", () => tools.close()));
     tools.addEventListener("close", () => toolsTrigger.focus({ preventScroll: true }));
     tools.addEventListener('click', event => {
-      if (event.target.closest('#calendar-drafts-open, #calendar-recovery-open, #calendar-offline-open')) tools.close();
+      if (event.target.closest('#calendar-recovery-open')) tools.close();
     });
     $("#calendar-search").addEventListener("keydown", event => { if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); tools.close(); } });
     if (!["year","month","week","day","agenda"].includes(state.view)) state.view = "month";
     const filter = () => {
       state.query = $("#calendar-search").value.trim().toLowerCase();
       state.source = $("#calendar-source").value || "all";
-      renderCalendar(); renderAgenda();
+      renderCalendar();
     };
     $("#calendar-search").addEventListener("input", event => { if (!event?.isComposing) filter(); });
     $("#calendar-search").addEventListener("compositionend", filter);
@@ -533,6 +651,7 @@
     });
     const resetOwner = () => {
       if (state.owner === token()) return;
+      monthNode = monthMarkup = null;
       state.owner = token(); state.requestID++; state.detailRequestID++; state.historyRequestID++;
       state.historyController?.abort();
       state.initialized = false;
@@ -553,9 +672,9 @@
     window.addEventListener("storage", e => { if (e.key === "studyflow.token") resetOwner(); else if(e.key==="daynest.fitness.changed")fitnessChanged(); });
 
     $("[data-view=calendar]")?.addEventListener("click", () => {
-	  activateCalendarPanel();
-	  state.initialized = true;
-	  loadCalendar();
+      if (!$("#panel-calendar").classList.contains("active")) activateCalendarPanel();
+      state.initialized = true;
+      if (!state.loading || state.fitnessDirty) loadCalendar();
 	});
     for (const [id, direction] of [["#calendar-prev", -1], ["#calendar-next", 1]]) {
       $(id).addEventListener("click", () => {

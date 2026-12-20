@@ -22,7 +22,6 @@ type UserDataExport struct {
 	TodoImports        []domain.TodoImportReceipt      `json:"todo_imports"`
 	TextClips          []domain.TextClip               `json:"text_clips"`
 	Parcels            []domain.Parcel                 `json:"parcels"`
-	ImportantDays      []domain.ImportantDay           `json:"important_days"`
 	SchemaVersion      int                             `json:"schema_version"`
 	ExportedAt         time.Time                       `json:"exported_at"`
 	Application        string                          `json:"application"`
@@ -87,9 +86,6 @@ func (s *Service) ExportUserData(ctx context.Context, userID string) (UserDataEx
 		return bundle, err
 	}
 	if bundle.Parcels, err = s.repo.ListParcels(ctx, userID); err != nil {
-		return bundle, err
-	}
-	if bundle.ImportantDays, err = s.repo.ListImportantDays(ctx, userID); err != nil {
 		return bundle, err
 	}
 	if bundle.User, err = s.repo.UserByID(ctx, userID); err != nil {
@@ -201,26 +197,25 @@ func (s *Service) ExportUserData(ctx context.Context, userID string) (UserDataEx
 		return UserDataExport{}, err
 	}
 	bundle.Counts = map[string]int{
-		"text_clips":     len(bundle.TextClips),
-		"habits":         len(bundle.Habits),
-		"explorations":   len(bundle.Explorations),
-		"keepsakes":      len(bundle.Keepsakes),
-		"ledger":         len(bundle.Ledger),
-		"inventory":      len(bundle.Inventory),
-		"shopping":       len(bundle.Shopping),
-		"bookmarks":      len(bundle.Bookmarks),
-		"important_days": len(bundle.ImportantDays),
-		"parcels":        len(bundle.Parcels),
-		"subscriptions":  len(bundle.Subscriptions),
-		"meals":          len(bundle.Meals),
-		"fitness":        len(bundle.Fitness),
-		"care":           len(bundle.Care),
-		"splits":         len(bundle.Splits),
-		"whiteboards":    len(bundle.Whiteboards),
-		"nutrition":      len(bundle.Nutrition),
-		"projects":       len(bundle.Projects),
-		"travel_plans":   len(bundle.TravelPlans),
-		"goals":          len(bundle.Goals), "moods": len(bundle.Moods), "tasks": len(bundle.Tasks), "todo_lists": len(bundle.TodoLists),
+		"text_clips":    len(bundle.TextClips),
+		"habits":        len(bundle.Habits),
+		"explorations":  len(bundle.Explorations),
+		"keepsakes":     len(bundle.Keepsakes),
+		"ledger":        len(bundle.Ledger),
+		"inventory":     len(bundle.Inventory),
+		"shopping":      len(bundle.Shopping),
+		"bookmarks":     len(bundle.Bookmarks),
+		"parcels":       len(bundle.Parcels),
+		"subscriptions": len(bundle.Subscriptions),
+		"meals":         len(bundle.Meals),
+		"fitness":       len(bundle.Fitness),
+		"care":          len(bundle.Care),
+		"splits":        len(bundle.Splits),
+		"whiteboards":   len(bundle.Whiteboards),
+		"nutrition":     len(bundle.Nutrition),
+		"projects":      len(bundle.Projects),
+		"travel_plans":  len(bundle.TravelPlans),
+		"goals":         len(bundle.Goals), "moods": len(bundle.Moods), "tasks": len(bundle.Tasks), "todo_lists": len(bundle.TodoLists),
 		"todos": len(bundle.Todos), "calendar_events": len(bundle.CalendarEvents), "word_books": len(bundle.WordBooks), "vocabulary_words": len(bundle.VocabularyWords),
 		"vocabulary_reviews": len(bundle.VocabularyReviews), "plan_blocks": len(bundle.PlanBlocks), "weekly_reflections": len(bundle.WeeklyReflections),
 		"memo_folders": len(bundle.MemoFolders), "memos": len(bundle.Memos),

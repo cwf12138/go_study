@@ -44,4 +44,34 @@ func TestLedgerHTTP(t *testing.T) {
 	if r := performJSON(t, handler, "PUT", "/api/v1/ledger/entry-00000001", alice, body); r.Code != 409 {
 		t.Fatal("missing revision check", r.Code)
 	}
+
+	day := map[string]any{"kind": "balance", "date": "2026-09-23", "balances": []any{map[string]any{"name": "微信", "amount": 0}, map[string]any{"name": "信用卡", "amount": -1234}}}
+	path := "/api/v1/ledger/balance-2026-09-23"
+	for i := 0; i < 2; i++ {
+		r := performJSON(t, handler, "PUT", path, alice, day)
+		var got struct {
+			Data struct {
+				Amount   int64
+				Revision int
+			}
+		}
+		if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &got) != nil || got.Data.Amount != -1234 || got.Data.Revision != 1 {
+			t.Fatal(r.Body.String())
+		}
+	}
+	if r := performJSON(t, handler, "GET", "/api/v1/ledger", bob, nil); strings.Contains(r.Body.String(), "信用卡") {
+		t.Fatal("balance leaked")
+	}
+	day["balances"] = []any{map[string]any{"name": "微信", "amount": 100}, map[string]any{"name": " 微信 ", "amount": 0}}
+	if r := performJSON(t, handler, "PUT", path, alice, day); r.Code != 400 {
+		t.Fatal("duplicate accepted")
+	}
+	day["balances"] = []any{map[string]any{"name": "现金", "amount": 123}}
+	if r := performJSON(t, handler, "PUT", path, alice, day); r.Code != 409 {
+		t.Fatal("stale write")
+	}
+	day["revision"] = 1
+	if r := performJSON(t, handler, "PUT", path, alice, day); r.Code != 200 {
+		t.Fatal(r.Body.String())
+	}
 }

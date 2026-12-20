@@ -11,3 +11,9 @@
 @media(max-width:1200px){.weather-widget{min-width:180px;padding:8px 12px}.topbar .user-actions{gap:8px}}
 @media(max-width:760px){.weather-widget{order:4;width:100%;margin-left:0}.topbar .user-actions{margin-left:auto}.weather-copy{flex:1}}
 @media(prefers-reduced-motion:reduce){.weather-widget{transition:none}.weather-widget:hover{transform:none}}
+
+.weather-dialog header { gap:6px }
+.weather-dialog #weather-title { margin-right:auto; min-width:0; font-size:18px }
+.weather-dialog #weather-region { display:block; font-size:14px; color:var(--muted); margin-top:4px; overflow-wrap:anywhere }
+.weather-dialog header button { flex:none; min-width:40px; padding:6px; font-size:18px }
+.weather-dialog .weather-status:empty,.weather-dialog .weather-results:empty { display:none }

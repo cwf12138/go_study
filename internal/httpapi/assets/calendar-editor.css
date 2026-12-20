@@ -14,3 +14,37 @@
 .calendar-occurrence-overrides summary { padding: 12px 14px; cursor: pointer; }
 #calendar-occurrence-list { display: grid; gap: 6px; max-height: 240px; overflow: auto; padding: 0 10px 10px; }
 #calendar-occurrence-list button { text-align: left; overflow-wrap: anywhere; min-height: 44px; }
+
+#calendar-event-dialog { width:min(590px,calc(100vw - 16px)); }
+#calendar-event-dialog .calendar-dialog-head { padding:12px 20px; }
+#calendar-event-dialog h3 { margin:0; font-size:21px; }
+#calendar-event-dialog .calendar-editor-body { padding:16px 20px 0; }
+#calendar-event-dialog :is(#calendar-editor-scope,#calendar-editor-status,#calendar-draft-status):empty,
+#calendar-event-dialog [hidden] { display:none !important; }
+#calendar-event-fields { gap:14px; }
+#calendar-event-fields label { min-width:0; gap:5px; font-size:13px; }
+#calendar-event-fields :is(input:not([type=checkbox]),select,textarea) { box-sizing:border-box; padding:10px; line-height:1.4; }
+#calendar-event-fields .check-label { flex-direction:row-reverse; justify-content:space-between; min-height:36px; }
+#calendar-event-fields .calendar-form-row { gap:12px; }
+#calendar-event-fields .calendar-frequency { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+#calendar-event-fields .calendar-frequency .calendar-form-row { grid-template-columns:minmax(0,1fr); min-width:0; align-items:end; }
+#calendar-event-fields .calendar-frequency:has(>div[hidden], label:nth-child(2):not([hidden]), button:not([hidden])) { grid-template-columns:minmax(0,1fr); }
+#calendar-event-fields .calendar-frequency .calendar-form-row:has(>label:nth-child(2):not([hidden]),>button:not([hidden])) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+#calendar-event-fields .calendar-reminder-row button { min-height:44px; }
+#calendar-event-more { border-block:1px solid var(--line); }
+#calendar-event-more summary { cursor:pointer; line-height:44px; font-size:14px; }
+#calendar-event-more summary span { float:right; color:var(--muted); font-size:12px; }
+#calendar-event-more[open] summary span { display:none; }
+#calendar-event-more > :not(summary) { margin-bottom:12px; }
+#calendar-event-dialog .calendar-dialog-actions { bottom:0; margin-top:12px; padding:12px 0 max(14px,env(safe-area-inset-bottom)); }
+#calendar-event-form .calendar-dialog-actions:has(.hidden) #calendar-event-save { width:100%; }
+#calendar-event-form .calendar-dialog-actions:has(.hidden) span { display:none; }
+@media(max-width:600px){
+  #calendar-event-dialog .calendar-editor-body { padding-inline:16px; }
+  #calendar-event-fields .calendar-form-row:has(#calendar-event-start) label { grid-template-columns:58px minmax(0,1fr); align-items:center; }
+  #calendar-event-fields .calendar-form-row:has(#calendar-event-start) span { line-height:1.45; }
+  #calendar-event-fields .calendar-form-row:has(#calendar-event-start) input { font-size:14px; padding-inline:5px; }
+}
+
+#calendar-event-dialog .calendar-dialog-head > div { display:flex; gap:10px; align-items:baseline; }
+#calendar-event-dialog .calendar-dialog-head small { color:var(--muted); font-size:12px; }

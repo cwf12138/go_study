@@ -8,14 +8,14 @@
     <link rel="stylesheet" href="/static/styles.css?v=20260901-6&search=20261130&focus=20261130">
     <link rel="stylesheet" href="/static/mood-journal.css?v=20261210-theme">
 <!-- web-only -->    <link rel="stylesheet" href="/static/focus-studio.css?v=20261130-timer"><!-- /web-only -->
-    <link rel="stylesheet" href="/static/timeline.css?v=20261210-theme">
+    <link rel="stylesheet" href="/static/timeline.css?v=places-1220">
     <script src="/static/daynest-icons.js?v=2"></script>
     <link rel="stylesheet" href="/static/daily-checkins.css?v=20261206">
     <link rel="stylesheet" href="/static/sync-status.css?v=20260909-1">
     <link rel="stylesheet" href="/static/weather.css?v=20260909-1">
     <link rel="stylesheet" href="/static/vocabulary-catalogs.css?v=20260901-6">
     <link rel="stylesheet" href="/static/vocabulary-studio.css?v=20261206-lookup">
-    <link rel="stylesheet" href="/static/calendar.css?v=20261019-fitness-1">
+    <link rel="stylesheet" href="/static/calendar.css?v=20261215-sheet">
     <link rel="stylesheet" href="/static/record-drafts.css?v=20261124-retire&retired=20261126">
     <link rel="stylesheet" href="/static/auth-state.css?v=20261201">
 <!-- web-only -->    <link rel="stylesheet" href="/static/todo-editor.css?v=20261105-1"><!-- /web-only -->
@@ -29,19 +29,18 @@
     <link rel="stylesheet" href="/static/reading-translation.css?v=1">
 <!-- web-only -->    <link rel="stylesheet" href="/static/playrooms.css?v=20260920-1"><!-- /web-only -->
     <link rel="stylesheet" href="/static/daily-card.css?v=20260923-dialog">
-    <link rel="stylesheet" href="/static/ledger.css?v=20260922-1">
-    <link rel="stylesheet" href="/static/calendar-editor.css?v=20261118-2">
+    <link rel="stylesheet" href="/static/ledger.css?v=balances-1">
+    <link rel="stylesheet" href="/static/calendar-editor.css?v=20261215-sheet">
     <link rel="stylesheet" href="/static/calendar-experience.css?v=20260924-mood-icons&stickers=4&search=20261130">
     <link rel="stylesheet" href="/static/daynest.css?retired=20261126&v=20260925-1">
 <!-- web-only -->    <link rel="stylesheet" href="/static/toolkit.css?v=20261009-1&ui=20261126"><!-- /web-only -->
 <!-- web-only -->    <link rel="stylesheet" href="/static/toolkit-pocket.css?v=20261009-2&ui=20261126"><!-- /web-only -->
     <link rel="stylesheet" href="/static/holiday.css?v=20261009-1">
-    <link rel="stylesheet" href="/static/subscriptions.css?v=20261011-1">
+<!-- web-only -->    <link rel="stylesheet" href="/static/subscriptions.css?v=20261011-1"><!-- /web-only -->
 <!-- web-only -->    <link rel="stylesheet" href="/static/meals.css?v=20261011-1&retired=20261126"><!-- /web-only -->
 <!-- web-only -->    <link rel="stylesheet" href="/static/meal-choice.css?v=20261121-1"><!-- /web-only -->
     <link rel="stylesheet" href="/static/content-search.css?v=20261020-1&retired=20261206&search=20261130&home=1">
-    <link rel="stylesheet" href="/static/gentle-reminders.css?v=20261209-atlas">
-    <link rel="stylesheet" href="/static/important-days.css?v=20261022-1">
+    <link rel="stylesheet" href="/static/gentle-reminders.css?v=20261216-check">
     <link rel="stylesheet" href="/static/product-polish.css?v=20261026-1">
     <link rel="stylesheet" href="/static/navigation.css?v=20261027-1">
     <link rel="stylesheet" href="/static/diagnostics.css?v=20261030-1">
@@ -51,12 +50,13 @@
     <link rel="stylesheet" href="/static/save-status.css?v=20261105-1">
 <!-- web-only -->    <link rel="stylesheet" href="/static/todo-drafts.css?v=20261118-1"><!-- /web-only -->
     <link rel="stylesheet" href="/static/product-scope.css?v=20261125&retired=20261126">
-    <link rel="stylesheet" href="/static/calendar-workspace.css?v=20261202">
+    <link rel="stylesheet" href="/static/calendar-workspace.css?v=20261216-sheet">
     <!-- android-only
     <link rel="stylesheet" href="/static/destinations.css">
     /android-only -->
     <link rel="stylesheet" href="/static/woodland-theme.css?v=1">
     <link rel="stylesheet" href="/static/layout.css?v=20260922-1&retired=20261126">
+<!-- web-only -->    <link rel="stylesheet" href="/static/workspace.css?v=20261215"><!-- /web-only -->
   </head>
   <body>
           <dialog id="daily-dialog" aria-labelledby="daily-dialog-title">
@@ -75,33 +75,24 @@
     <div id="toast" class="toast product-toast" hidden><span id="toast-message" role="status" aria-live="polite" aria-atomic="true"></span><button id="toast-dismiss" type="button" aria-label="关闭提示">关闭</button></div>
 
     <main id="auth-view" class="auth-shell">
-      <section class="hero">
-        <p class="eyebrow">DAYNEST · 日常</p>
-        <h1>把日子，过成自己的节奏。</h1>
-        <p>安排今天的事，留住随手的想法，也为成长和有趣的生活留一点空间。</p>
-        <ul>
-          <li>日历与待办，让日常安排井井有条</li>
-          <li>记录心情和生活中的小事</li>
-          <li>阅读、专注与探索，按自己的节奏继续</li>
-        </ul>
-      </section>
+      <section class="hero"><img src="/static/mood-art/neutral-wisp-v4.png" alt="" width="72" height="72"><h1>日常 <span>Daynest</span></h1></section>
       <section class="auth-card">
-        <div class="tabs" role="tablist">
-          <button class="tab active" type="button" data-auth-tab="login">登录</button>
-          <button class="tab" type="button" data-auth-tab="register">创建账号</button>
+        <div class="tabs" role="group" aria-label="账号操作">
+          <button class="tab active" type="button" data-auth-tab="login" aria-pressed="true">登录</button>
+          <button class="tab" type="button" data-auth-tab="register" aria-pressed="false">创建账号</button>
         </div>
         <section id="auth-connection" class="auth-connection" hidden aria-label="恢复连接"><p id="auth-connection-status" role="status"></p><div><button id="auth-reconnect" class="primary" type="button">重试连接</button><button id="auth-reset" class="quiet" type="button">切换账号</button></div><a id="auth-offline-open" class="rc-auth-link" href="/offline/" target="_blank" rel="noopener noreferrer">查看已保留的离线资料 ↗</a></section>
         <p id="auth-session-expired" class="auth-connection" role="status" hidden>上次登录已失效，请重新登录。</p>
         <form id="login-form" class="auth-form">
           <label>邮箱<input id="login-email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
           <label>密码<input id="login-password" type="password" autocomplete="current-password" required minlength="8" placeholder="至少 8 位"></label>
-          <button class="primary full" type="submit">进入我的日常</button>
+          <button class="primary full" type="submit">登录</button>
         </form>
         <form id="register-form" class="auth-form hidden">
           <label>昵称<input id="register-name" autocomplete="name" required maxlength="80" placeholder="例如：Ada"></label>
           <label>邮箱<input id="register-email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
           <label>密码<input id="register-password" type="password" autocomplete="new-password" required minlength="8" placeholder="至少 8 位"></label>
-          <button class="primary full" type="submit">创建账号并开始</button>
+          <button class="primary full" type="submit">创建账号</button>
         </form>
       </section>
     </main>
@@ -110,12 +101,12 @@
       <a class="skip-to-content" href="#main-content">跳转到主要内容</a>
       <button id="navigation-backdrop" class="navigation-backdrop" type="button" hidden aria-label="关闭导航菜单" tabindex="-1"></button>
       <aside id="app-sidebar" class="sidebar" aria-label="功能导航">
-        <a class="brand" href="#dashboard" aria-label="日常 Daynest 首页" data-goto="dashboard"><span class="brand-mark">D</span><span>日常 <small>Daynest</small></span></a>
-        <button id="navigation-manage" class="navigation-manage" type="button" aria-haspopup="dialog" aria-controls="navigation-settings">整理导航<span>常用优先 ⌘</span></button>
+        <a class="brand" href="#dashboard" aria-label="日常 Daynest 首页" data-goto="dashboard"><img src="/static/mood-art/neutral-wisp-v4.png" width="36" height="36" alt=""><span>日常 <small>Daynest</small></span></a>
+        <button id="navigation-manage" class="navigation-manage" type="button" aria-haspopup="dialog" aria-controls="navigation-settings">整理导航<span>常用优先</span></button>
         <nav class="nav daynest-nav" aria-label="主导航">
-          <div class="nav-group" role="group" aria-label="今天"><p class="nav-group-label">今天</p>
-            <button class="nav-link active" type="button" data-view="dashboard"><span aria-hidden="true"><span data-dn-icon="house"></span></span>今天</button>
-            <button class="nav-link" type="button" data-view="calendar" data-search-keywords="今日签"><span aria-hidden="true"><span data-dn-icon="calendar-days"></span></span>智能日历</button>
+          <div class="nav-group" role="group" aria-label="日常"><p class="nav-group-label">日常</p>
+            <button class="nav-link active" type="button" data-view="dashboard" data-search-keywords="今日签"><span aria-hidden="true"><span data-dn-icon="house"></span></span>首页</button>
+            <button class="nav-link" type="button" data-view="calendar" ><span aria-hidden="true"><span data-dn-icon="calendar-days"></span></span>智能日历</button>
             <button class="nav-link" type="button" data-view="daily-checkins" data-search-keywords="习惯 任务 连续 月度"><span aria-hidden="true"><span data-dn-icon="clipboard-check"></span></span>每日打卡</button>
 <!-- web-only -->            <button class="nav-link" type="button" data-view="todo"><span aria-hidden="true"><span data-dn-icon="clipboard-check"></span></span>待办清单</button><!-- /web-only -->
 <!-- web-only -->            <button class="nav-link" type="button" data-view="toolkit" data-search-keywords="选择 下一件小事"><span aria-hidden="true"><span data-dn-icon="layout-grid"></span></span>随身工具</button><!-- /web-only -->
@@ -127,7 +118,7 @@
           <div class="nav-group" role="group" aria-label="记录"><p class="nav-group-label">记录</p>
             <button class="nav-link" type="button" data-view="moods"><span aria-hidden="true"><span data-dn-icon="smile"></span></span>心情日记</button>
             <button class="nav-link" type="button" data-view="ledger"><span aria-hidden="true"><span data-dn-icon="wallet"></span></span>生活账本</button>
-            <button class="nav-link" type="button" data-view="subscriptions"><span aria-hidden="true"><span data-dn-icon="repeat"></span></span>订阅管家</button>
+<!-- web-only -->            <button class="nav-link" type="button" data-view="subscriptions"><span aria-hidden="true"><span data-dn-icon="repeat"></span></span>订阅管家</button><!-- /web-only -->
             <button class="nav-link" type="button" data-view="timeline"><span aria-hidden="true"><span data-dn-icon="map-pin"></span></span>生活足迹</button>
           </div>
           <div class="nav-group" role="group" aria-label="成长"><p class="nav-group-label">成长</p>
@@ -140,14 +131,14 @@
 
       <section class="workspace">
         <header class="topbar">
-          <button id="mobile-menu" class="icon-button mobile-only" type="button" aria-label="打开菜单" aria-controls="app-sidebar" aria-expanded="false">☰</button>
-          <div><p id="page-kicker" class="eyebrow">DAYNEST · YOUR EVERYDAY</p><h2 id="page-title">今天</h2></div>
-            <div id="topbar-glance" class="topbar-glance user-actions" role="group" aria-label="天气、节假日、今日签与轻提醒">
+          <button id="mobile-menu" class="icon-button mobile-only" type="button" aria-label="打开菜单" aria-controls="app-sidebar" aria-expanded="false"><span data-dn-icon="layout-grid"></span></button>
+          <div><p id="page-kicker" class="eyebrow">DAYNEST · YOUR EVERYDAY</p><h2 id="page-title">首页</h2></div>
+            <div id="topbar-glance" class="topbar-glance user-actions" role="group" aria-label="天气、节假日与轻提醒">
             <button id="holiday-trigger" class="holiday-widget" type="button" aria-haspopup="dialog" aria-controls="holiday-dialog"><span class="holiday-icon" aria-hidden="true">▦</span><span class="holiday-copy"><strong id="holiday-name">下个节假日</strong><small id="holiday-caption">正在查看假期…</small></span><span class="holiday-count"><b id="holiday-days">—</b><small>天</small></span></button>
 
             <button id="gr-trigger" class="gr-trigger" type="button" aria-haspopup="dialog" aria-controls="gr-dialog" disabled><span class="gr-trigger-icon" aria-hidden="true"><span data-dn-icon="bell"></span></span><span class="gr-trigger-copy"><b>轻提醒</b><small id="gr-caption">照顾一下自己</small></span><i id="gr-dot" hidden></i></button>
           </div>
-          <div class="user-actions"><button id="content-search-trigger" class="content-search-trigger" type="button" aria-label="搜索我的记录" aria-haspopup="dialog" aria-controls="content-search-dialog" title="全局内容搜索 · Ctrl+Shift+F 或 /"><span aria-hidden="true">⌕</span><span>搜索内容</span></button><button id="command-trigger" class="command-trigger" type="button" aria-label="打开快捷命令"><span>⌕</span><kbd>Ctrl K</kbd></button><button id="diagnostics-open" class="icon-button diagnostics-trigger" type="button" aria-label="设置与诊断" title="设置与诊断" aria-haspopup="dialog" aria-controls="dg-dialog"><span aria-hidden="true">⚙</span></button><button id="theme-toggle" class="theme-toggle" type="button" aria-label="切换至夜间模式" title="切换主题"><span aria-hidden="true">☾</span><span id="theme-toggle-label">夜间</span></button><span id="user-name"></span><button id="logout" class="quiet" type="button">退出</button></div>
+          <div class="user-actions"><button id="content-search-trigger" class="content-search-trigger" type="button" aria-label="搜索我的记录" aria-haspopup="dialog" aria-controls="content-search-dialog" title="搜索我的记录"><span aria-hidden="true"><span data-dn-icon="search"></span></span><span>搜索内容</span></button><button id="command-trigger" class="command-trigger" type="button" aria-label="打开快捷命令" title="快捷命令"><span data-dn-icon="compass"></span></button><button id="diagnostics-open" class="icon-button diagnostics-trigger" type="button" aria-label="设置与诊断" title="设置与诊断" aria-haspopup="dialog" aria-controls="dg-dialog"><span aria-hidden="true"><span data-dn-icon="sliders-horizontal"></span></span></button><button id="theme-toggle" class="theme-toggle" type="button" aria-label="切换至夜间模式" title="切换主题"><span aria-hidden="true">☾</span><span id="theme-toggle-label">夜间</span></button><span id="user-name"></span><button id="logout" class="quiet" type="button">退出</button></div>
           <dialog id="holiday-dialog" aria-labelledby="holiday-title"><header><div><p class="eyebrow">A LITTLE BREAK AHEAD</p><h3 id="holiday-title">下个节假日</h3></div><button id="holiday-close" class="quiet" type="button" aria-label="关闭节假日详情">✕</button></header><div class="holiday-detail"><p id="holiday-detail-name">正在查看假期…</p><strong id="holiday-detail-days">—</strong><p id="holiday-detail-dates"></p></div><p id="holiday-current"></p><p id="holiday-status" role="status"></p><div class="holiday-dialog-actions"><a id="holiday-source" target="_blank" rel="noopener noreferrer" hidden>查看官方放假通知 ↗</a><button id="holiday-retry" class="quiet" type="button">刷新</button></div><p class="holiday-note">中国大陆节假日 · 按北京时间自然日计数。已核实安排按放假首日倒计时；未收录安排时仅显示节日日期，不推测放假天数或调休。普通周末不计入。</p></dialog>
         </header>
 
@@ -155,6 +146,16 @@
           <aside id="auth-expiry" class="auth-expiry" role="status" aria-live="polite" hidden><span aria-hidden="true">!</span><div><strong>登录已过期，先留住正在写的内容。</strong><p>编辑区仍在，已保留的本机草稿不会清除。请先导出文字或核对草稿，再重新登录。</p></div><button id="auth-expiry-login" class="quiet" type="button">重新登录</button></aside>
 <nav class="workspace-tabs" data-workspace-views="vocabulary english literature" aria-label="工作区栏目"><button class="nav-link" type="button" data-view="vocabulary">单词</button><button class="nav-link" type="button" data-view="english">英语精读</button><button class="nav-link" type="button" data-view="literature">阅读</button></nav>
 <span id="page-announcement" class="product-sr-only" role="status" aria-live="polite" aria-atomic="true"></span>
+
+          <!-- android-only
+          <button id="mobile-functions-route" type="button" data-view="all" hidden></button>
+          <section id="panel-all" class="panel" aria-label="功能">
+            <section class="mobile-functions-recent" aria-labelledby="mobile-functions-recent-title" hidden>
+              <h2 id="mobile-functions-recent-title">最近打开</h2><div></div>
+            </section>
+            <div id="mobile-functions-list"></div>
+          </section>
+          /android-only -->
 
           <section id="panel-daily-checkins" class="panel" aria-label="每日打卡">
             <header class="dc-summary" aria-labelledby="dci-today-heading">
@@ -246,24 +247,20 @@
           </section>
           /android-only -->
           <section id="panel-dashboard" class="panel active">
-            <header class="today-heading"><div><p class="eyebrow" id="today-date">DAYNEST · 日常</p><h3>今天，按自己的节奏来。</h3><p>先照顾眼前的小事，再留一点时间给自己。</p></div><span class="today-emblem" aria-hidden="true">☀</span></header>
+            <header class="today-heading"><h3 id="today-date">今天</h3><button id="daily-trigger" class="daily-trigger" type="button" aria-haspopup="dialog" aria-controls="daily-dialog" aria-label="打开今日签"><span aria-hidden="true">签</span><b id="daily-trigger-label">今日签</b></button></header>
             <div class="today-shortcuts" aria-label="常用功能">
-              <button type="button" data-goto="calendar"><span aria-hidden="true">▦</span><b>看看日程</b><small>安排今天</small></button>
-<!-- web-only -->              <button type="button" data-goto="todo"><span aria-hidden="true">✓</span><b>添加待办</b><small>卸下脑中琐事</small></button><!-- /web-only -->
-              <button type="button" data-goto="moods"><span aria-hidden="true"><img src="/static/mood-art/good-wisp-v4.png" width="32" height="32" alt=""></span><b>记录心情</b><small>此刻感觉如何</small></button>
-<!-- web-only -->              <button type="button" data-goto="focus"><span aria-hidden="true">◷</span><b>留点专注</b><small>做一件喜欢的事</small></button><!-- /web-only -->
+              <!-- web-only --><button type="button" id="today-new-event"><span aria-hidden="true"><span data-dn-icon="calendar-days"></span></span><b>新建日程</b></button><!-- /web-only -->
+              <!-- android-only <button type="button" data-goto="calendar"><span aria-hidden="true"><span data-dn-icon="calendar-days"></span></span><b>查看日历</b></button> /android-only -->
+<!-- web-only -->              <button type="button" data-goto="daily-checkins"><span aria-hidden="true"><span data-dn-icon="clipboard-check"></span></span><b>每日打卡</b></button><!-- /web-only -->
+              <button type="button" data-goto="moods"><span aria-hidden="true"><img src="/static/mood-art/good-wisp-v4.png" width="32" height="32" alt=""></span><b>记录心情</b></button>
+<!-- android-only <button type="button" aria-label="定位并记录足迹，同步到账号" id="today-visit"><span aria-hidden="true" data-dn-icon="map-pin"></span><b>定位打卡</b></button> /android-only -->
+<!-- web-only -->              <button type="button" data-goto="focus"><span aria-hidden="true"><span data-dn-icon="timer"></span></span><b>专注计时</b></button><!-- /web-only -->
             </div>
             <div class="today-grid">
-              <article class="id-home"><header><div><p>DATES TO KEEP CLOSE</p><h3>重要日子</h3><span id="id-count">留一点期待给未来。</span></div><button id="id-open" type="button" aria-haspopup="dialog" aria-controls="id-dialog">管理日子 ↗</button></header><div id="id-preview"></div></article>
               <article class="surface today-agenda"><div class="surface-head"><div><p class="eyebrow">TODAY</p><h3>今日安排</h3></div><button class="text-button" type="button" data-goto="calendar">打开日历 ↗</button></div><div id="today-agenda" role="status">正在整理今天的日程…</div></article>
-<!-- web-only -->              <article class="surface today-todos"><div class="surface-head"><div><p class="eyebrow">ONE THING AT A TIME</p><h3>今天要做</h3></div><button class="text-button" type="button" data-goto="todo">全部待办 ↗</button></div><div id="today-todos">正在整理待办…</div></article><!-- /web-only -->
+<!-- web-only -->              <article class="surface today-todos"><div class="surface-head"><div><p class="eyebrow">ONE THING AT A TIME</p><h3>今天要做</h3></div><button class="text-button" type="button" data-goto="todo">全部待办 ↗</button></div><form id="today-capture" data-draft-guard><input id="today-task" aria-label="添加今日待办" placeholder="添加今日待办" required maxlength="200" pattern=".*\S.*" autocomplete="off" enterkeyhint="done"><button type="submit" class="primary" aria-label="添加今日待办" title="添加今日待办"><span data-dn-icon="plus"></span></button></form><div id="today-todos" aria-live="polite">正在整理待办…</div></article><!-- /web-only -->
             </div>
-            <details class="today-growth"><summary>成长概况 <!-- web-only --><span>单词与专注</span><!-- /web-only --></summary>
-            <div class="summary-grid">
-              <article class="metric-card accent-orange"><span>待复习单词</span><strong id="metric-vocabulary">–</strong><small>在单词学习中继续巩固</small></article>
-<!-- web-only -->              <article class="metric-card accent-green"><span>今日专注分钟</span><strong id="metric-focus">–</strong><small id="week-focus">本周 0 分钟</small></article><!-- /web-only -->
-            </div>
-            </details>
+<!-- web-only -->            <div class="summary-grid"><article class="metric-card accent-green"><span>今日专注分钟</span><strong id="metric-focus">–</strong><small id="week-focus">本周 0 分钟</small></article></div><!-- /web-only -->
           </section>
 
 <!-- web-only -->          <section id="panel-toolkit" class="panel"><details class="workspace-extra"><summary>下一件小事</summary><section id="choice-room" class="playroom"><header><p class="eyebrow">下一件小事</p><h3>从手边的小事开始。</h3><p>写下现在想做的几件小事，转一下选一个开始。</p></header><div class="playroom-layout"><article class="surface choice-stage"><div class="choice-wheel-shell"><i aria-hidden="true"></i><canvas id="choice-wheel" width="600" height="600" aria-label="选择转盘，结果在下方以文字显示"></canvas></div><p id="choice-result" role="status" aria-live="polite">准备好选项，再转一下。</p><button id="choice-spin" class="primary" type="button">开始抽选</button><p id="choice-status" class="playroom-note" role="status" aria-live="polite"></p></article><aside class="surface"><div class="sound-preset-row"><button type="button" data-choice-preset="food">短暂休息</button><button type="button" data-choice-preset="weekend">推进一点</button></div><label>选项，每行一项（2–40 项）<textarea id="choice-options" rows="8" maxlength="3240" placeholder="散步&#10;看电影&#10;在家做饭"></textarea></label><label class="playroom-check"><input id="choice-unique" type="checkbox">不重复抽取，直到这一轮抽完</label><button id="choice-reset" class="quiet" type="button">重新开始这一轮</button><p class="playroom-note">每项最多 80 字，重复项自动合并。修改选项会重置这一轮；清单与最近 30 次结果仅保存于本浏览器的当前账号。</p><div class="choice-history-head"><h3>最近的决定</h3><button id="choice-clear" class="quiet" type="button">清空记录</button></div><ol id="choice-history"></ol></aside></div></section></details>
@@ -290,7 +287,7 @@
             <section class="trail-place-hub" aria-label="去过的地方">
               <header class="trail-atlas">
                 <div class="trail-atlas-copy">
-                  <h3 id="trail-atlas-title">我的足迹</h3>
+                  <h3 id="trail-atlas-title">去过的地方</h3>
                   <p id="trail-atlas-counts" hidden><b id="trail-count-places"></b> 个地点 <span aria-hidden="true">·</span> <b id="trail-count-visits"></b> 次到访</p>
                 </div>
                 <span class="trail-atlas-pin" aria-hidden="true"><span data-dn-icon="map-pin"></span></span>
@@ -301,18 +298,32 @@
               </header>
               <div class="trail-records">
                 <div class="trail-place-tabs" role="tablist" aria-label="足迹浏览方式">
-                  <button id="trail-open-history" type="button" role="tab" aria-selected="true" aria-controls="trail-history" data-trail-tab="timeline"><span data-dn-icon="history"></span>时间线</button>
+                  <button id="trail-open-visited" type="button" role="tab" aria-selected="true" aria-controls="trail-visited" data-trail-tab="visited">去过</button>
                   <button id="trail-open-checkins" type="button" role="tab" aria-selected="false" aria-controls="trail-checkins-pane" data-trail-tab="checkin" tabindex="-1"><span data-dn-icon="map-pin"></span>打卡点</button>
                   <!-- android-only <button id="mall-open" type="button" role="tab" aria-selected="false" aria-controls="trail-mall-slot" data-trail-tab="mall" tabindex="-1"><span data-dn-icon="shopping-bag"></span>商场</button> /android-only -->
+                  <button id="trail-open-history" type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="trail-history" data-trail-tab="timeline"><span data-dn-icon="history"></span>时间线</button>
                 </div>
-                <section id="trail-history" class="trail-chronology" role="tabpanel" aria-labelledby="trail-open-history">
-                  <form id="trail-filter" class="trail-controls"><input id="trail-month" type="month" aria-label="足迹月份" required><select id="trail-kind" aria-label="记录类型"><option value="">全部记录</option><option value="checkin">打卡点</option><!-- android-only <option value="mall">商场</option> /android-only --><option value="task">完成任务</option><!-- web-only --><option value="todo">完成待办</option><option value="focus">专注完成</option><!-- /web-only --><option value="book">读完书籍</option><option value="memo">历史备忘录</option></select></form>
+                <section id="trail-visited" role="tabpanel" aria-labelledby="trail-open-visited">
+                  <input id="visited-search" type="search" placeholder="搜索地点或城市" aria-label="搜索去过的地点或城市">
+                  <p id="visited-status" role="status">正在读取足迹…</p>
+                  <div id="visited-list"></div>
+                </section>
+                <section id="trail-history" hidden class="trail-chronology" role="tabpanel" aria-labelledby="trail-open-history">
+                  <form id="trail-filter" class="trail-controls">
+                    <div class="trail-month-nav">
+                      <button type="button" id="trail-prev-month" aria-label="上一个月"><span data-dn-icon="chevron-left"></span></button>
+                      <input id="trail-month" type="month" aria-label="足迹月份" required>
+                      <button type="button" id="trail-next-month" aria-label="下一个月"><span data-dn-icon="chevron-right"></span></button>
+                      <button type="button" id="trail-current-month">本月</button>
+                    </div>
+                    <span id="trail-total" role="status"></span>
+                    <select id="trail-kind" aria-label="记录类型"><option value="">全部记录</option><option value="checkin">打卡点</option><!-- android-only <option value="mall">商场</option> /android-only --><option value="task">完成任务</option><!-- web-only --><option value="todo">完成待办</option><option value="focus">专注完成</option><!-- /web-only --><option value="book">读完书籍</option><option value="memo">历史备忘录</option></select></form>
                   <p id="trail-status" role="status" aria-live="polite"></p><div id="trail-list" class="trail-list"></div>
                   <button id="trail-next" class="quiet" type="button" hidden>加载更多</button>
                 </section>
                 <section id="trail-checkins-pane" class="trail-record-pane" role="tabpanel" aria-labelledby="trail-open-checkins" hidden>
-                  <h3 class="trail-record-title">到访记录</h3>
-                  <details class="trail-place-filter" hidden><summary><span data-dn-icon="list-filter"></span>筛选记录</summary><div class="trail-places-controls"><input id="trail-place-search" type="search" aria-label="搜索地点、城市或备注" placeholder="搜索地点"><select id="trail-place-sort" aria-label="地点排序"><option value="recent">最近到访</option><option value="visits">到访次数</option></select></div></details>
+                  <h3 class="trail-record-title">到访记录</h3><button type="button" class="trail-reset" hidden>重置</button>
+                  <details class="trail-place-filter" hidden><summary><span data-dn-icon="list-filter"></span><span class="trail-filter-caption">筛选记录</span></summary><div class="trail-places-controls"><input id="trail-place-search" type="search" aria-label="搜索地点、城市或备注" placeholder="地点、城市或备注"><select id="trail-place-sort" aria-label="地点排序"><option value="recent">最近到访</option><option value="visits">到访次数</option></select></div></details>
                   <p id="trail-places-status" role="status"></p><button id="trail-places-retry" class="quiet" type="button" hidden>重新加载</button>
                   <div id="trail-places-list"></div>
                 </section>
@@ -328,10 +339,10 @@
               <form id="trail-checkin-form">
                 <label>地点名称<input id="trail-checkin-name" required maxlength="100" placeholder="例如：东湖绿道" autocomplete="off"></label>
                 <div class="trail-checkin-fields"><label>城市<input id="trail-checkin-city" maxlength="60" placeholder="例如：武汉" autocomplete="off"></label><label>到访日期<input id="trail-checkin-date" type="date" required></label></div>
-                <label>备注<textarea id="trail-checkin-notes" rows="3" maxlength="1000" placeholder="记录这次去了哪里、做了什么"></textarea></label>
-                <details id="trail-checkin-pin"><summary>地图位置</summary><div class="trail-checkin-map-actions"><a id="trail-checkin-search" href="https://www.amap.com/" target="_blank" rel="noopener noreferrer">在高德搜地点 ↗</a><button id="trail-checkin-pick" class="quiet" type="button" hidden>高德地图选点</button></div><label>高德标记链接或坐标<input id="trail-checkin-coordinates" maxlength="600" autocomplete="off" spellcheck="false" placeholder="经度,纬度"></label><a href="https://lbs.amap.com/tools/picker" target="_blank" rel="noopener noreferrer" data-checkin-external>打开高德坐标拾取器 ↗</a></details>
+                <label>备注<textarea id="trail-checkin-notes" rows="3" maxlength="1000" placeholder="添加备注（选填）"></textarea></label>
+                <details id="trail-checkin-pin"><summary>地图位置 <span id="trail-point-state"></span></summary><div class="trail-checkin-map-actions"><a id="trail-checkin-search" href="https://www.amap.com/" target="_blank" rel="noopener noreferrer">高德搜索</a><button id="trail-checkin-pick" class="quiet" type="button" hidden>地图选点</button></div><label>坐标或高德链接<input id="trail-checkin-coordinates" maxlength="600" autocomplete="off" spellcheck="false" placeholder="经度,纬度"></label><a href="https://lbs.amap.com/tools/picker" target="_blank" rel="noopener noreferrer" data-checkin-external>坐标拾取器</a><button id="trail-clear-point" type="button" class="text-button" hidden>清除位置</button></details>
                 <p id="trail-checkin-status" role="status"></p>
-                <footer><button id="trail-checkin-save" class="primary" type="submit">保存打卡</button></footer>
+                <footer><button id="trail-checkin-save" class="primary" type="submit">保存记录</button></footer>
               </form>
             </dialog>
           </section>
@@ -407,7 +418,6 @@
                     <button type="button" data-calendar-view="agenda" aria-pressed="false">日程</button>
                   </div>
                   <div class="calendar-tool-icons"><button id="calendar-filter-open" type="button" class="icon-button" aria-label="日历选项" aria-haspopup="dialog" aria-controls="calendar-tools-dialog"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="8" cy="18" r="2" fill="currentColor"/></svg><span class="calendar-tools-label">筛选</span><span class="calendar-mobile-view-label">视图</span></button></div>
-                  <div class="calendar-daily-entry"><button id="daily-trigger" class="daily-trigger" type="button" aria-haspopup="dialog" aria-controls="daily-dialog" aria-label="打开今日签"><span aria-hidden="true">签</span><b id="daily-trigger-label">今日签</b></button></div>
                 </div>
               </div>
               <dialog id="calendar-date-dialog" class="calendar-tools-dialog" aria-labelledby="calendar-date-heading">
@@ -418,16 +428,30 @@
                 </form>
                 <div id="calendar-date-navigation" role="group" aria-label="前后浏览" hidden></div>
               </dialog>
-              <dialog id="calendar-tools-dialog" class="calendar-tools-dialog" aria-labelledby="calendar-tools-title"><header><h3 id="calendar-tools-title">日历选项</h3><button id="calendar-tools-close" type="button" class="icon-button" aria-label="关闭日历选项">×</button></header><div id="calendar-view-options" hidden></div><div id="calendar-search-fields"><label>搜索当前范围内的安排<span class="calendar-search-row"><input id="calendar-search" type="search" maxlength="100" placeholder="日程、计划或任务标题" autocomplete="off" enterkeyhint="done" autocapitalize="none" spellcheck="false"><button id="calendar-clear-search" class="quiet" type="button" aria-label="清空日程关键词" hidden>清空</button></span></label><p id="calendar-search-status" role="status"></p></div><div id="calendar-filter-fields"><label>显示内容<select id="calendar-source"><option value="all">全部内容</option><option value="event">个人日程</option><option value="plan">学习计划</option><option value="tasks">学习任务<!-- web-only -->与待办<!-- /web-only --></option><option value="mood">心情记录</option><option value="fitness">锻炼记录</option><!-- web-only --><option value="focus">已完成专注</option><!-- /web-only --></select></label><div class="calendar-extra-actions"><button id="calendar-offline-open" type="button" class="icon-button" title="离线资料与保留设置" aria-label="离线资料与保留设置" aria-haspopup="dialog">▤</button><button id="calendar-recovery-open" class="quiet" type="button" hidden>待核对日程</button></div></div><footer><button id="calendar-reset-filters" class="quiet" type="button">清除筛选</button><button id="calendar-tools-done" class="primary" type="button">完成</button></footer></dialog>
+              <!-- android-only
+              <dialog id="calendar-find" aria-label="搜索日程">
+                <form method="dialog"><input id="calendar-find-input" type="search" placeholder="搜索当前范围内的日程" aria-label="搜索日程" maxlength="100" enterkeyhint="search" autocomplete="off"><button type="button" id="calendar-find-close">取消</button></form>
+                <p role="status" id="calendar-find-count"></p>
+                <div id="calendar-find-results"></div>
+              </dialog>
+              /android-only -->
+              <dialog id="calendar-tools-dialog" class="calendar-tools-dialog" aria-labelledby="calendar-tools-title"><header><h3 id="calendar-tools-title">视图与筛选</h3><button id="calendar-tools-close" type="button" class="icon-button" aria-label="关闭日历选项">×</button></header><div id="calendar-view-options" hidden></div><div id="calendar-search-fields"><label>搜索日程<span class="calendar-search-row"><input id="calendar-search" type="search" maxlength="100" placeholder="搜索当前范围内的安排" autocomplete="off" enterkeyhint="done" autocapitalize="none" spellcheck="false"><button id="calendar-clear-search" class="quiet" type="button" aria-label="清空日程关键词" hidden>清空</button></span></label><p id="calendar-search-status" role="status"></p></div><div id="calendar-filter-fields"><label>显示内容<select id="calendar-source"><option value="all">全部内容</option><option value="event">个人日程</option><option value="plan">学习计划</option><option value="tasks">学习任务<!-- web-only -->与待办<!-- /web-only --></option><option value="mood">心情记录</option><option value="fitness">锻炼记录</option><!-- web-only --><option value="focus">已完成专注</option><!-- /web-only --></select></label><div class="calendar-extra-actions"><button id="calendar-recovery-open" class="quiet" type="button" hidden>待核对日程</button></div></div><footer><button id="calendar-reset-filters" class="quiet" type="button">清除筛选</button><button id="calendar-tools-done" class="primary" type="button">查看日历</button></footer></dialog>
               <p id="calendar-view-status" class="calendar-view-status" role="status" aria-live="polite"></p>
               <div class="calendar-layout">
                 <article class="surface calendar-main-card">
 
                   <div id="calendar-weekdays" class="calendar-weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span class="weekend">六</span><span class="weekend">日</span></div>
                   <div id="calendar-canvas" class="calendar-canvas" aria-live="polite"></div>
+                  <!-- android-only
+                  <button type="button" id="calendar-fold" aria-expanded="true" aria-label="收起月历" aria-controls="calendar-canvas"><span data-dn-icon="chevron-down"></span></button>
+                  /android-only -->
                   <div class="calendar-legend"><span><i class="legend-event"></i>个人日程</span><span><i class="legend-plan"></i>学习计划</span><span><i class="legend-task"></i>学习任务<!-- web-only -->/待办<!-- /web-only --></span><span><i class="legend-mood"></i>心情记录</span><span><i class="legend-fitness"></i>锻炼记录</span><!-- web-only --><span><i class="legend-focus"></i>已完成专注</span><!-- /web-only --><small>快捷键：T 今天 · M/W/D/Y 切换视图 · ←/→ 翻页 · C 新建</small></div>
                 </article>
                 <aside class="calendar-side">
+                  <!-- android-only
+                  <button type="button" id="calendar-phone-info"><span id="calendar-phone-date"></span><span data-dn-icon="chevron-right"></span></button>
+                  <button type="button" id="calendar-weather" hidden><b></b><small></small><strong></strong><em></em><i aria-hidden="true"></i><footer></footer></button>
+                  /android-only -->
                   <details class="surface calendar-day-card"><summary>农历与黄历</summary><div class="calendar-day-hero"><div><p id="calendar-detail-weekday" class="eyebrow">TODAY</p><strong id="calendar-detail-number">—</strong></div><div><h3 id="calendar-detail-date">选择一天</h3><p id="calendar-detail-lunar">农历信息</p><span id="calendar-detail-ganzhi"></span></div></div><div id="calendar-day-badges" class="calendar-day-badges"></div><div class="calendar-almanac"><div><b>宜</b><p id="calendar-yi">—</p></div><div><b>忌</b><p id="calendar-ji">—</p></div></div><div id="calendar-almanac-extra" class="calendar-almanac-extra"></div><p class="calendar-disclaimer">黄历内容来自传统民俗，仅供文化了解与日常趣味参考。</p></details>
                   <article class="surface calendar-agenda-card"><div class="calendar-card-head"><div><h3 id="calendar-agenda-title">当日安排</h3></div><span id="calendar-agenda-count"></span><button id="calendar-quick-create" class="text-button" type="button">添加</button></div><div id="calendar-day-agenda" class="calendar-day-agenda empty-state">这一天还没有安排。</div></article>
                   <article class="surface calendar-quote-card"><p class="eyebrow">DAILY NOTE</p><blockquote id="calendar-quote">每天向前一点点。</blockquote><span id="calendar-quote-author">StudyFlow</span></article>
@@ -437,9 +461,10 @@
             </div>
 
             <dialog id="calendar-event-dialog" class="calendar-event-dialog" aria-labelledby="calendar-dialog-title">
-              <header class="calendar-dialog-head"><div><p class="eyebrow">A LITTLE ROOM FOR YOUR DAY</p><h3 id="calendar-dialog-title">新建日程</h3></div><button id="calendar-dialog-close" class="icon-button" type="button" aria-label="关闭日程编辑">×</button></header>
+              <header class="calendar-dialog-head"><div><h3 id="calendar-dialog-title">新建日程</h3><small>北京时间</small></div><button id="calendar-dialog-close" autofocus class="icon-button" type="button" aria-label="关闭日程编辑">×</button></header>
               <div class="calendar-editor-body">
                 <div id="calendar-command-list" hidden></div><p id="calendar-editor-status" role="status" aria-live="polite"></p><p id="calendar-draft-status" role="status"></p>
+                <button id="calendar-event-export" class="text-button" type="button" hidden>导出文字</button>
                 <p id="calendar-editor-scope" class="calendar-editor-scope"></p>
                 <div id="calendar-scope-actions" class="calendar-scope-actions" hidden>
                   <button id="calendar-edit-occurrence" class="quiet" type="button">仅编辑本次</button>
@@ -453,20 +478,26 @@
                   <input id="calendar-event-id" type="hidden">
                   <label>标题<input id="calendar-event-title" required maxlength="320" placeholder="例如：周末与朋友见面"></label>
                   <label class="check-label"><input id="calendar-event-all-day" type="checkbox">全天日程</label>
-                  <div class="calendar-form-row"><label><span id="calendar-start-label">开始 · 北京时间</span><input id="calendar-event-start" type="datetime-local" required></label><label><span id="calendar-end-label">结束 · 北京时间</span><input id="calendar-event-end" type="datetime-local" required></label></div>
-                  <div class="calendar-form-row"><label>分类<select id="calendar-event-category"><option>生活</option><option>工作</option><option>学习</option><option>纪念日</option></select></label><label>颜色<input id="calendar-event-color" type="color" value="#5b81ff"></label></div>
-                  <div class="calendar-form-row" id="calendar-event-recurrence-fields"><label>重复<select id="calendar-event-repeat"><option value="none">不重复</option><option value="daily">每天</option><option value="weekly">每周</option><option value="monthly">每月</option><option value="yearly">每年</option></select></label><label>重复截止<input id="calendar-event-repeat-until" type="date"></label></div>
-                  <div class="calendar-form-row"><label>提醒<select id="calendar-event-reminder"><option value="0">不提醒</option><option value="10">提前 10 分钟</option><option value="30">提前 30 分钟</option><option value="60">提前 1 小时</option><option value="1440">提前 1 天</option></select></label><label>地点<input id="calendar-event-location" maxlength="480" placeholder="可选"></label></div>
-                  <label>说明<textarea id="calendar-event-description" rows="5" maxlength="12000" placeholder="补充准备事项、地址或链接"></textarea></label>
+                  <div class="calendar-form-row"><label><span id="calendar-start-label">开始</span><input id="calendar-event-start" type="datetime-local" required></label><label><span id="calendar-end-label">结束</span><input id="calendar-event-end" type="datetime-local" required></label></div>
+                  <div class="calendar-frequency">
+                    <div class="calendar-form-row" id="calendar-event-recurrence-fields"><label>重复<select id="calendar-event-repeat"><option value="none">不重复</option><option value="daily">每天</option><option value="weekly">每周</option><option value="monthly">每月</option><option value="yearly">每年</option></select></label><label>重复截止<input id="calendar-event-repeat-until" type="date"></label></div>
+                    <div class="calendar-form-row calendar-reminder-row"><label>提醒<select id="calendar-event-reminder"><option value="0">不提醒</option><option value="10">提前 10 分钟</option><option value="30">提前 30 分钟</option><option value="60">提前 1 小时</option><option value="1440">提前 1 天</option></select></label></div>
+                  </div>
+                  <details id="calendar-event-more"><summary>更多选项<span>地点、分类、颜色</span></summary>
+                    <label>地点<input id="calendar-event-location" maxlength="480" placeholder="可选"></label>
+                    <div class="calendar-form-row"><label>分类<select id="calendar-event-category"><option>生活</option><option>工作</option><option>学习</option><option>纪念日</option></select></label><label>颜色<input id="calendar-event-color" type="color" value="#5b81ff"></label></div>
+                  </details>
+                  <label>备注<textarea id="calendar-event-description" rows="2" maxlength="12000" placeholder="选填"></textarea></label>
                 </fieldset>
-                <div class="calendar-dialog-actions"><button id="calendar-event-delete" class="quiet danger-text hidden" type="button">删除日程</button><button id="calendar-event-export" class="quiet" type="button">导出文字 ↓</button><span></span><button id="calendar-event-cancel" class="quiet" type="button">关闭</button><button id="calendar-event-save" class="primary" type="submit">保存日程</button></div>
+                <div class="calendar-dialog-actions"><button id="calendar-event-delete" class="quiet danger-text hidden" type="button">删除日程</button><span></span><button id="calendar-event-save" class="primary" type="submit">保存日程</button></div>
                 </form>
                 <section id="calendar-editor-review" class="calendar-editor-review" hidden><header><h4>先对照，再继续</h4><button id="calendar-event-check" class="quiet" type="button">读取最新版本</button></header><pre id="calendar-event-remote"></pre><div><button id="calendar-event-use-server" type="button">采用服务端内容</button><button id="calendar-event-keep-local" type="button">保留当前文字继续编辑</button><button id="calendar-command-retry" type="button" hidden>按原标识重试</button><button id="calendar-command-clear" type="button" hidden>清理本机待核对记录</button></div></section>
-                <p class="hint">网页打开时检查提醒，关闭网页或设备休眠不保证送达。<button id="calendar-notification-enable" class="text-button" type="button">允许浏览器提醒</button></p>
+                <p class="hint" id="calendar-web-reminder" hidden>网页打开时可接收提醒。<button id="calendar-notification-enable" class="text-button" type="button">允许浏览器提醒</button></p>
               </div>
             </dialog>
           </section>
 
+          <!-- web-only -->
           <section id="panel-subscriptions" class="panel">
             <header class="sub-heading"><div><p class="eyebrow">RECURRING, BUT NEVER FORGOTTEN.</p><h2>每一份订阅，都心中有数。</h2><p>会员、软件、云空间。把周期花费收好，为下一次续费留一点余量。</p></div><div><button id="sub-export" class="quiet" type="button">导出 CSV</button><button id="sub-refresh" class="quiet" type="button">刷新</button><button id="sub-new" class="primary" type="button" disabled>＋ 添加订阅</button></div></header>
             <div class="sub-metrics"><article><span>月均支出估算</span><strong id="sub-monthly">—</strong><small>进行中订阅的年度估算 ÷ 12</small></article><article><span>年度支出估算</span><strong id="sub-annual">—</strong><small>假设当前价格持续一年</small></article><article><span>未来 30 天预计扣费</span><strong id="sub-upcoming-total">—</strong><small>含今天，按周期逐次计算</small></article><article class="sub-metric-due"><span>今天及逾期，待确认</span><strong id="sub-due-count">—</strong><small>确认本期已付后推进日期</small></article></div>
@@ -475,18 +506,36 @@
             <p class="sub-footnote">人民币手动管理 · 预测使用当前价格，不含未记录的试用、折扣或税费。每周订阅按平均公历年估算。确认已付只记录本期并推进日期，不自动写入生活账本；付款及取消请在服务商处操作。这里没有后台扣费提醒，建议同时设置自己的日历提醒。</p>
           </section>
           <dialog id="sub-dialog" aria-labelledby="sub-editor-title"><form id="sub-form"><header><div><p class="eyebrow">A RECURRING DETAIL</p><h3 id="sub-editor-title">添加一项订阅</h3></div><button id="sub-close" class="quiet" type="button" aria-label="关闭订阅编辑">×</button></header><fieldset id="sub-fields"><label>订阅名称<input id="sub-name" required maxlength="80" placeholder="例如：云存储、音乐会员"></label><label>分类<input id="sub-entry-category" maxlength="30" placeholder="例如：影音、软件、生活"></label><div class="sub-form-pair"><label>每期金额（元）<input id="sub-amount" inputmode="decimal" required maxlength="12" placeholder="0.00"></label><label>扣费周期<select id="sub-cycle"><option value="weekly">每周</option><option value="monthly" selected>每月</option><option value="quarterly">每季</option><option value="yearly">每年</option></select></label></div><div class="sub-form-pair"><label>下一扣费日<input id="sub-date" type="date" required min="2000-01-01" max="2100-12-31"></label><label>状态<select id="sub-state"><option value="active">进行中</option><option value="paused">暂停</option><option value="cancelled">已取消</option></select></label></div><label>备注<textarea id="sub-note" rows="3" maxlength="2000" placeholder="续费方式、套餐信息或取消路径…"></textarea></label></fieldset><p id="sub-form-status" role="status"></p><p class="sub-muted">修改扣费日或周期会以新日期重新起算；没有改动时保留原月底扣费日。请填下一次尚未支付的日期。</p><footer><button id="sub-save" class="primary" type="submit">保存订阅</button></footer></form></dialog>
+          <!-- /web-only -->
           <section id="panel-ledger" class="panel">
-            <header class="ledger-heading"><div><p class="eyebrow">LIFE LEDGER / 每一笔，都是生活</p><h3>把日子，记得清楚一点。</h3><p>看见钱花在哪里，也为喜欢的生活留一点余地。</p></div><button id="ledger-new" class="primary" type="button">＋ 记一笔</button></header>
-            <div class="ledger-toolbar"><div class="ledger-month-nav"><button id="ledger-prev" class="quiet" type="button" aria-label="上个月">←</button><label>账本月份<input id="ledger-month" type="month" min="2000-01" max="2100-12"></label><button id="ledger-next" class="quiet" type="button" aria-label="下个月">→</button><button id="ledger-now" class="quiet" type="button">本月</button></div><button id="ledger-refresh" class="quiet" type="button">刷新账本</button></div>
-            <p id="ledger-status" role="status" aria-live="polite"></p>
-            <div class="ledger-metrics"><article><span>本月支出</span><strong id="ledger-expense">¥0.00</strong><small>仅统计未移入回收站的账目</small></article><article><span>本月收入</span><strong id="ledger-income">¥0.00</strong><small>手动记录的收入</small></article><article><span>本月收支结余</span><strong id="ledger-net">¥0.00</strong><small>收入 − 支出，并非账户余额</small></article></div>
-            <div class="ledger-insights"><article class="surface ledger-budget"><div class="ledger-card-head"><h3>给支出一个边界</h3><button id="ledger-budget-edit" class="quiet" type="button">设置预算</button></div><p id="ledger-budget-label">尚未设置月度预算</p><div class="ledger-meter" role="progressbar" aria-label="月度预算使用比例" aria-valuemin="0" aria-valuemax="100" id="ledger-meter"><i id="ledger-meter-fill"></i></div><p id="ledger-budget-hint"></p><small>预算为当月总支出上限；所有统计不受下方流水筛选影响。</small></article><article class="surface"><div class="ledger-card-head"><h3>钱都花在哪里</h3><span>点击分类查看流水</span></div><div id="ledger-categories"></div></article></div>
-            <article class="surface ledger-trend-card"><div class="ledger-card-head"><h3>每日支出节奏</h3><span>点击柱形筛选某一天</span></div><div id="ledger-trend" class="ledger-trend" aria-label="当月每日支出"></div></article>
-            <article class="surface ledger-records"><div class="ledger-card-head"><div><p class="eyebrow">TRANSACTIONS</p><h3>生活流水</h3></div><button id="ledger-export" class="quiet" type="button">导出筛选结果 CSV</button></div><div class="ledger-filters"><label>搜索<input id="ledger-search" type="search" maxlength="100" placeholder="分类、账户或备注" enterkeyhint="done" autocapitalize="none" spellcheck="false"></label><label>收支<select id="ledger-kind"><option value="">全部收支</option><option value="expense">支出</option><option value="income">收入</option></select></label><label>分类<select id="ledger-category"><option value="">全部分类</option></select></label><label>账户<select id="ledger-account"><option value="">全部账户</option></select></label><label>记录状态<select id="ledger-archive"><option value="active">正常记录</option><option value="archived">回收站</option></select></label><label>排序<select id="ledger-sort"><option value="newest">日期从新到旧</option><option value="oldest">日期从旧到新</option><option value="amount">金额从大到小</option></select></label></div><div class="ledger-list-meta"><span id="ledger-summary"></span><button id="ledger-clear" class="text-button" type="button">清除筛选</button></div><div id="ledger-list"></div><nav class="ledger-pagination" aria-label="流水分页"><button id="ledger-page-prev" class="quiet" type="button">上一页</button><span id="ledger-page"></span><button id="ledger-page-next" class="quiet" type="button">下一页</button></nav></article>
-            <p class="ledger-footnote">人民币手动账本 · 不连接银行 · 不支持转账与多币种换算。记录随账号保存并纳入个人数据导出；回收站记录仍保留在备份中。</p>
+            <div class="balance-wrap">
+              <div class="ledger-heading"><button class="quiet" id="ledger-history" type="button">余额历史</button></div>
+              <form id="balance-form">
+                <fieldset id="balance-fields" disabled>
+                  <div class="balance-date">
+                    <button type="button" id="balance-prev" aria-label="前一天" title="前一天"><span data-dn-icon="chevron-left"></span></button>
+                    <input type="date" id="balance-date" aria-label="记录日期" min="2000-01-01" required>
+                    <button type="button" id="balance-next" aria-label="后一天" title="后一天"><span data-dn-icon="chevron-right"></span></button>
+                    <button type="button" id="balance-today">今天</button>
+                  </div>
+                  <div class="balance-summary">
+                    <div><span>账户总余额</span><span id="balance-state"></span></div>
+                    <strong id="balance-total">—</strong>
+                    <div id="balance-delta"></div>
+                  </div>
+                  <div class="balance-head"><h3>账户余额</h3><button type="button" id="balance-add"><span data-dn-icon="plus"></span>添加账户</button></div>
+                  <div id="balance-rows"></div>
+                  <button type="submit" id="balance-save" class="primary">保存余额</button>
+                </fieldset>
+              </form>
+              <div id="balance-feedback"><span id="balance-status" role="status"></span><button id="balance-reload" type="button" hidden>重新加载</button></div>
+              <section id="balance-recent"><div class="balance-head"><h3>近期记录</h3><button type="button" id="balance-all">全部历史<span data-dn-icon="chevron-right"></span></button></div><div id="balance-days"></div></section>
+            </div>
           </section>
-          <dialog id="ledger-dialog"><form id="ledger-form"><header><div><p class="eyebrow">A LITTLE RECORD</p><h3 id="ledger-editor-title">记一笔</h3></div><button id="ledger-close" class="quiet" type="button" aria-label="关闭账目编辑">×</button></header><fieldset id="ledger-fields"><div class="ledger-form-row"><label>类型<select id="ledger-entry-kind"><option value="expense">支出</option><option value="income">收入</option><option value="budget">月度预算</option></select></label><label>金额（元）<input id="ledger-amount" inputmode="decimal" required maxlength="12" placeholder="0.00" autocomplete="off"></label></div><label>日期<input id="ledger-date" type="date" min="2000-01-01" max="2100-12-31" required></label><div id="ledger-entry-details"><div class="ledger-form-row"><label>分类<input id="ledger-entry-category" maxlength="24" list="ledger-category-suggestions" placeholder="例如：餐饮"></label><label>账户标签<input id="ledger-entry-account" maxlength="24" list="ledger-account-suggestions" placeholder="例如：微信"></label></div><label>备注<textarea id="ledger-note" rows="3" maxlength="500" placeholder="这笔钱用在了哪里？"></textarea></label></div></fieldset><p id="ledger-editor-status" role="status" aria-live="polite"></p><footer><button id="ledger-save" class="primary" type="submit">保存账目</button></footer></form></dialog>
-          <datalist id="ledger-category-suggestions"><option value="餐饮"></option><option value="交通"></option><option value="购物"></option><option value="居住"></option><option value="学习"></option><option value="娱乐"></option><option value="医疗"></option><option value="工资"></option><option value="其他"></option></datalist><datalist id="ledger-account-suggestions"><option value="微信"></option><option value="支付宝"></option><option value="银行卡"></option><option value="现金"></option></datalist>
+          <dialog id="balance-history"><header class="balance-head"><h3>余额历史</h3><button type="button" aria-label="关闭历史" id="balance-close"><span data-dn-icon="x"></span></button></header>
+            <div class="balance-head"><input id="balance-month" type="month" aria-label="历史月份"><button type="button" id="balance-export">导出 CSV</button></div>
+            <div id="balance-list"></div><details id="balance-legacy"><summary>原有流水与预算</summary><div id="balance-old"></div></details>
+          </dialog>
 <!-- web-only -->          <section id="panel-todo" class="panel">
             <header class="action-heading"><div><p class="eyebrow">EVERYDAY LIST · 日常有序</p><h3>把琐事放下，把今天过好。</h3><p>先收集，再选择。让真正重要的事，留在“我的一天”。</p></div><div class="action-heading-mark" aria-hidden="true"><span>✓</span><i></i><i></i></div></header>
             <div class="todo-workspace">
@@ -518,12 +567,12 @@
             <div class="vocab-status-bar"><span id="vocab-status" role="status" aria-live="polite">正在同步学习记录…</span><button id="vocab-refresh" class="quiet" type="button">刷新学习</button></div><div class="vocab-workspace">
 
               <aside class="surface vocab-books-card"><div class="vocab-section-head"><div><p class="eyebrow">WORD BOOKS</p><h3>我的词书</h3></div></div><div id="vocab-books" class="vocab-books"></div><p class="vocab-books-tip">点选词书切换学习；已有自建词书与学习记录仍保留。</p></aside>
-              <article class="surface vocab-study-card"><div class="vocab-study-head"><div><p class="eyebrow">DAILY REVIEW</p><h3 id="vocab-study-book">开始今日学习</h3></div><span id="vocab-queue-progress" class="pill">0 / 0</span></div><p id="vocab-plan-summary" class="vocab-plan-summary"></p><div class="vocab-mode-tabs" role="group" aria-label="学习方式"><button class="active" type="button" data-vocab-mode="flashcard">翻卡回忆</button><button type="button" data-vocab-mode="choice">选择词义</button><button type="button" data-vocab-mode="spelling">拼写练习</button></div><div id="vocab-empty" class="vocab-empty"><span>✓</span><h4 id="vocab-empty-title">先选一本词书</h4><p id="vocab-empty-description">安装词书后就可以开始学习。</p><button id="vocab-empty-books" class="primary" type="button">选择词书</button></div><div id="vocab-study" class="vocab-study hidden"><div class="vocab-card-top"><span id="vocab-stage" class="vocab-stage">新词</span><div class="vocab-voice-options" role="group" aria-label="单词发音"><button id="vocab-speak" class="vocab-speak" type="button" aria-label="朗读美音">美音</button><button id="vocab-speak-uk" class="vocab-speak" type="button" aria-label="朗读英音">英音</button></div></div><div id="vocab-flashcard-mode"><h2 id="vocab-term" tabindex="-1">word</h2><p id="vocab-phonetic" class="vocab-phonetic"></p><section id="vocab-choice-mode" aria-label="选择词义" hidden><p id="vocab-choice-status" aria-live="polite"></p><div id="vocab-choice-options" class="vocab-choice-options"></div></section><button id="vocab-reveal" class="primary vocab-reveal" type="button">显示释义</button></div><form id="vocab-spelling-mode" class="vocab-spelling hidden"><p id="vocab-spelling-definition" tabindex="-1"></p><label>请输入对应单词<input id="vocab-spelling-input" autocomplete="off" spellcheck="false" autocapitalize="none" required></label><button class="primary" type="submit">检查拼写</button><p id="vocab-spelling-result" class="vocab-spelling-result"></p></form><div id="vocab-answer" class="vocab-answer hidden"><h4 id="vocab-definition" tabindex="-1"></h4><p id="vocab-example" class="vocab-example"></p><p id="vocab-example-translation" class="vocab-example-translation"></p><div id="vocab-rating-actions" class="vocab-rating-actions"><button type="button" data-vocab-rating="1"><strong>忘记</strong><small>10 分钟</small></button><button type="button" data-vocab-rating="2"><strong>模糊</strong><small>较快复习</small></button><button type="button" data-vocab-rating="3"><strong>认识</strong><small>正常间隔</small></button><button type="button" data-vocab-rating="4"><strong>熟练</strong><small>更长间隔</small></button></div></div></div></article>
+              <article class="surface vocab-study-card"><div class="vocab-study-head"><div><p class="eyebrow">DAILY REVIEW</p><h3 id="vocab-study-book">开始今日学习</h3></div><span id="vocab-queue-progress" class="pill">0 / 0</span></div><p id="vocab-plan-summary" class="vocab-plan-summary"></p><!-- android-only <div id="vocab-session"><progress id="vocab-progress" aria-label="本批进度"></progress><span id="vocab-session-count"></span></div> /android-only --><div class="vocab-mode-tabs" role="group" aria-label="学习方式"><button class="active" type="button" data-vocab-mode="flashcard">翻卡回忆</button><button type="button" data-vocab-mode="choice">选择词义</button><!-- web-only --><button type="button" data-vocab-mode="spelling">拼写练习</button><!-- /web-only --></div><div id="vocab-empty" class="vocab-empty"><span>✓</span><h4 id="vocab-empty-title">先选一本词书</h4><p id="vocab-empty-description">安装词书后就可以开始学习。</p><button id="vocab-empty-books" class="primary" type="button">选择词书</button></div><div id="vocab-study" class="vocab-study hidden"><div class="vocab-card-top"><span id="vocab-stage" class="vocab-stage">新词</span><div class="vocab-voice-options" role="group" aria-label="单词发音"><button id="vocab-speak" class="vocab-speak" type="button" aria-label="朗读美音">美音</button><button id="vocab-speak-uk" class="vocab-speak" type="button" aria-label="朗读英音">英音</button></div></div><div id="vocab-flashcard-mode"><h2 id="vocab-term" tabindex="-1">word</h2><p id="vocab-phonetic" class="vocab-phonetic"></p><section id="vocab-choice-mode" aria-label="选择词义" hidden><p id="vocab-choice-status" aria-live="polite"></p><div id="vocab-choice-options" class="vocab-choice-options"></div></section><!-- android-only <button id="vocab-hint" type="button" hidden>例句提示</button><p id="vocab-hint-text" hidden></p> /android-only --><button id="vocab-reveal" class="primary vocab-reveal" type="button">显示释义</button></div><!-- web-only --><form id="vocab-spelling-mode" class="vocab-spelling hidden"><p id="vocab-spelling-definition" tabindex="-1"></p><label>请输入对应单词<input id="vocab-spelling-input" autocomplete="off" spellcheck="false" autocapitalize="none" required></label><button class="primary" type="submit">检查拼写</button><p id="vocab-spelling-result" class="vocab-spelling-result"></p></form><!-- /web-only --><div id="vocab-answer" class="vocab-answer hidden"><h4 id="vocab-definition" tabindex="-1"></h4><p id="vocab-example" class="vocab-example"></p><p id="vocab-example-translation" class="vocab-example-translation"></p><div id="vocab-rating-actions" class="vocab-rating-actions"><button type="button" data-vocab-rating="1"><strong>忘记</strong><small>10 分钟</small></button><button type="button" data-vocab-rating="2"><strong>模糊</strong><small>较快复习</small></button><button type="button" data-vocab-rating="3"><strong>认识</strong><small>正常间隔</small></button><button type="button" data-vocab-rating="4"><strong>熟练</strong><small>更长间隔</small></button></div></div></div></article>
 
 
             </div>
             <div class="vocab-study-tools"><button id="vocab-open-library" type="button" class="quiet" aria-haspopup="dialog" aria-controls="mobile-vocab-library">本书单词 <span aria-hidden="true">›</span></button></div>
-            <details id="vocab-catalog-drawer" class="vocab-drawer"><summary>词书书架 <span>按需安装，一次选好就能学习</span></summary><article class="surface vocab-catalog-card"><div class="vocab-catalog-head"><div><p class="eyebrow">EXAM CATALOGS</p><h3>雅思与托福内置词书</h3><p>来自 MIT 许可的 ECDICT 考试标签数据；安装后完全离线，并沿用当前智能回顾与拼写练习流程。</p></div><a href="https://github.com/skywind3000/ECDICT" target="_blank" rel="noreferrer">数据来源 ↗</a></div><div id="vocab-catalogs" class="vocab-catalogs"><div class="empty-state">正在读取内置词书…</div></div></article></details>
+            <details id="vocab-catalog-drawer" class="vocab-drawer"><summary>词书书架 <span>按需安装，一次选好就能学习</span></summary><article class="surface vocab-catalog-card"><div class="vocab-catalog-head"><div><p class="eyebrow">EXAM CATALOGS</p><h3>雅思与托福内置词书</h3><p>来自 MIT 许可的 ECDICT 考试标签数据；安装后完全离线，并沿用当前智能复习流程。</p></div><a href="https://github.com/skywind3000/ECDICT" target="_blank" rel="noreferrer">数据来源 ↗</a></div><div id="vocab-catalogs" class="vocab-catalogs"><div class="empty-state">正在读取内置词书…</div></div></article></details>
             <details id="vocab-library-drawer" class="vocab-drawer"><summary>浏览本书单词 <span>搜索释义，查看学习阶段</span></summary><article class="surface vocab-library-card"><div class="vocab-library-head"><div><p class="eyebrow">LIBRARY</p><h3>浏览本书单词</h3><small id="vocab-library-total">0 个单词</small></div><div><div class="vocab-library-search"><input id="vocab-search" aria-label="搜索本书单词或释义" type="search" placeholder="搜索单词或释义" enterkeyhint="done" autocapitalize="none" spellcheck="false"><button id="vocab-search-clear" type="button" aria-label="清空查词关键词" hidden>×</button></div><select id="vocab-stage-filter" aria-label="按学习阶段筛选"><option value="">全部阶段</option><option value="new">新词</option><option value="learning">学习中</option><option value="reviewing">复习中</option><option value="mastered">已掌握</option></select></div></div><div id="vocab-word-list" class="vocab-word-list empty-state">词库中还没有单词。</div><div id="vocab-pagination" class="vocab-pagination hidden"><button id="vocab-page-prev" class="quiet" type="button">上一页</button><span id="vocab-page-label">第 1 / 1 页</span><button id="vocab-page-next" class="quiet" type="button">下一页</button></div></article></details>
             <p class="vocab-footnote">每日新词按词书限额安排，到期旧词优先；统计日沿用服务端 UTC 日期。美音和英音使用设备中对应的英语语音。</p>
           </section>
@@ -580,7 +629,7 @@
               <div class="literature-books-layout"><main><div class="literature-section-head"><div><p class="eyebrow">DISCOVER</p><h3 id="ebook-catalog-title">精选世界名著</h3></div><button id="ebook-reset-search" class="text-button" type="button" hidden>返回精选</button></div><div id="ebook-catalog" class="ebook-catalog"><div class="literature-loading">正在整理经典书目…</div></div></main></div>
             </section>
             <section id="literature-classics-view" class="literature-view hidden">
-              <div class="classics-toolbar surface"><div class="classics-search"><span>⌕</span><input id="classics-search" type="search" maxlength="100" aria-label="搜索古诗文" placeholder="搜索篇名、作者、名句或主题" enterkeyhint="done" autocapitalize="none" spellcheck="false"></div><select id="classics-dynasty"><option value="">全部朝代</option><option value="先秦">先秦</option><option value="秦">秦</option><option value="汉">汉</option><option value="晋">晋</option><option value="唐">唐</option><option value="宋">宋</option><option value="明">明</option></select><select id="classics-genre"><option value="">全部体裁</option><option value="诗">诗</option><option value="词">词</option><option value="古文">古文</option><option value="语录">语录</option></select><button id="classics-random" class="quiet" type="button">换一篇</button></div>
+              <div class="classics-toolbar surface"><div class="classics-search"><span>⌕</span><input id="classics-search" type="search" maxlength="100" aria-label="搜索古诗文" placeholder="搜索篇名、作者、名句或主题" enterkeyhint="done" autocapitalize="none" spellcheck="false"></div><select id="classics-dynasty" aria-label="朝代"><option value="">全部朝代</option><option value="先秦">先秦</option><option value="秦">秦</option><option value="汉">汉</option><option value="晋">晋</option><option value="唐">唐</option><option value="宋">宋</option><option value="明">明</option></select><select id="classics-genre" aria-label="体裁"><option value="">全部体裁</option><option value="诗">诗</option><option value="词">词</option><option value="古文">古文</option><option value="语录">语录</option></select><button id="classics-random" class="quiet" type="button">换一篇</button></div>
               <section class="classics-online" aria-labelledby="classics-online-title">
                 <header><h3 id="classics-online-title">今日联网推荐</h3><button class="quiet" type="button" id="classics-online-favorites" aria-pressed="false">我的收藏</button></header>
                 <p id="classics-online-status" role="status" aria-live="polite"></p>
@@ -692,8 +741,8 @@
         </div>
       </div>
     </dialog>
-    <dialog id="classic-reader-dialog" class="classic-reader-dialog">
-      <div class="classic-reader-shell"><header><div><p id="classic-reader-meta" class="eyebrow">古诗文研习</p><h2 id="classic-reader-title"></h2><p id="classic-reader-author"></p></div><div><button id="classic-favorite" class="quiet" type="button">☆ 收藏</button><button id="classic-reader-close" class="icon-button" type="button">×</button></div></header><div class="classic-reader-body"><main><div class="classic-reading-actions"><button id="classic-speak" class="quiet" type="button">🔊 朗读原文</button><button id="classic-toggle-translation" class="quiet" type="button">隐藏译文</button><span id="classic-reader-translation-note">译文与赏析由 StudyFlow 编写，仅作学习参考</span><a id="classic-reader-source" href="https://github.com/chinese-poetry/chinese-poetry" target="_blank" rel="noopener noreferrer" hidden></a></div><div id="classic-parallel-text" class="classic-parallel-text"></div><section><p class="eyebrow">BACKGROUND</p><h3>创作背景</h3><p id="classic-background"></p></section><section><p class="eyebrow">APPRECIATION</p><h3>学习赏析</h3><p id="classic-appreciation"></p></section></main><aside><section><p class="eyebrow">ANNOTATIONS</p><h3>重点注释</h3><div id="classic-annotations" class="classic-annotations"></div></section><section><p class="eyebrow">MY NOTES</p><h3>我的理解</h3><textarea id="classic-notes" rows="6" maxlength="4000" placeholder="用自己的话概括主旨、意象或表达方法…"></textarea><button id="classic-save-notes" class="quiet full" type="button">同步笔记</button><p id="classic-note-status" role="status"></p></section><div class="classic-study-actions"><button id="classic-recite" class="quiet" type="button">完成一次诵读</button><button id="classic-master" class="primary" type="button">标记已掌握</button></div><p id="classic-study-state"></p></aside></div></div>
+    <dialog id="classic-reader-dialog" class="classic-reader-dialog" aria-labelledby="classic-reader-title">
+      <div class="classic-reader-shell"><header><div><p id="classic-reader-meta" class="eyebrow">古诗文研习</p><h2 id="classic-reader-title"></h2><p id="classic-reader-author"></p></div><div><button id="classic-favorite" class="quiet" type="button">☆ 收藏</button><button id="classic-reader-close" aria-label="关闭古诗文" class="icon-button" type="button">×</button></div></header><div class="classic-reader-body"><main><div class="classic-reading-actions"><button id="classic-speak" class="quiet" type="button">🔊 朗读原文</button><button id="classic-toggle-translation" class="quiet" type="button">隐藏译文</button><span id="classic-reader-translation-note">译文与赏析由 StudyFlow 编写，仅作学习参考</span><a id="classic-reader-source" href="https://github.com/chinese-poetry/chinese-poetry" target="_blank" rel="noopener noreferrer" hidden></a></div><div id="classic-parallel-text" class="classic-parallel-text"></div><section><p class="eyebrow">BACKGROUND</p><h3>创作背景</h3><p id="classic-background"></p></section><section><p class="eyebrow">APPRECIATION</p><h3>学习赏析</h3><p id="classic-appreciation"></p></section></main><aside><section><p class="eyebrow">ANNOTATIONS</p><h3>重点注释</h3><div id="classic-annotations" class="classic-annotations"></div></section><!-- web-only --><section><p class="eyebrow">MY NOTES</p><h3>我的理解</h3><textarea id="classic-notes" rows="6" maxlength="4000" placeholder="用自己的话概括主旨、意象或表达方法…"></textarea><button id="classic-save-notes" class="quiet full" type="button">同步笔记</button><p id="classic-note-status" role="status"></p></section><!-- /web-only --><div class="classic-study-actions"><button id="classic-recite" class="quiet" type="button">完成一次诵读</button><button id="classic-master" class="primary" type="button">标记已掌握</button></div><p id="classic-study-state"></p></aside></div></div>
     </dialog>
     <dialog id="english-reader-dialog" class="english-reader-dialog" aria-labelledby="english-reader-title">
       <div class="english-reader-shell">
@@ -726,19 +775,13 @@
       <div class="content-search-statusbar"><p id="content-search-status" role="status" aria-live="polite"></p><button id="content-search-retry" type="button" hidden>重试检索</button></div><p id="content-search-warnings" class="content-search-warnings" role="alert"></p><p id="content-search-summary" class="content-search-summary" aria-live="polite"></p>
       <div id="content-search-layout" class="content-search-layout" hidden><section class="content-search-left" aria-label="搜索结果"><div id="content-search-results" class="content-search-results"></div><div id="content-search-pagination" class="content-search-pagination" hidden><button id="content-search-prev" type="button">上一页</button><span id="content-search-page"></span><button id="content-search-next" type="button">下一页</button></div></section><aside class="content-search-right" aria-label="记录摘要预览"><div id="content-search-preview"></div><div class="content-search-preview-actions"><button id="content-search-open" type="button" hidden>打开所属页面</button><button id="content-search-copy" type="button" hidden>复制标题</button></div><div id="content-search-copy-box" hidden><label for="content-search-copy-text">手动复制标题</label><textarea id="content-search-copy-text" rows="2" readonly></textarea></div></aside></div>
     </dialog>
-    <dialog id="id-dialog" class="id-dialog" aria-labelledby="id-heading"><header class="id-heading"><div><p>MAKE EVERY DAY MEAN SOMETHING</p><h2 id="id-heading">把重要的日子，放在心上。</h2><span>生日、纪念日，或是下一段旅程。</span></div><button id="id-close" type="button" aria-label="关闭重要日子">×</button></header><div class="id-body"><div class="id-toolbar"><button id="id-new" class="id-primary" type="button">＋ 添加日子</button><button id="id-refresh" type="button">↻ 刷新</button><input id="id-query" type="search" maxlength="80" aria-label="搜索重要日子" placeholder="搜索名称或备注…" enterkeyhint="done" autocapitalize="none" spellcheck="false"><select id="id-view" aria-label="日子视图"><option value="all">全部日子</option><option value="soon">未来 30 天</option><option value="trash">回收站</option></select><select id="id-category" aria-label="日子分类"><option value="">全部分类</option><option value="birthday">生日</option><option value="anniversary">纪念日</option><option value="plan">计划</option><option value="other">其他</option></select><select id="id-sort" aria-label="排序"><option value="nearest">最近日期优先</option><option value="created">最近创建优先</option></select></div><p id="id-status" role="status" aria-live="polite"></p><div class="id-retry-actions"><button id="id-retry" type="button" hidden>原样重试保存</button><button id="id-reconcile" type="button" hidden>重新载入并核对</button></div><section id="id-editor" class="id-editor" hidden><h3 id="id-editor-title">添加重要日子</h3><form id="id-form"><label>名称<input id="id-title" maxlength="80" required placeholder="例如：我们的纪念日"></label><div class="id-form-grid"><label>日期（公历）<input id="id-date" type="date" min="1900-01-01" max="2200-12-31" required></label><label>分类<select id="id-edit-category"><option value="anniversary">纪念日</option><option value="birthday">生日</option><option value="plan">计划</option><option value="other">其他</option></select></label></div><label>备注<textarea id="id-note" rows="2" maxlength="1000" placeholder="想为这一天做些什么？"></textarea></label><div class="id-checks"><label><input id="id-annual" type="checkbox">每年重复</label><label><input id="id-pinned" type="checkbox">置顶显示</label></div><p>按北京时间自然日计算，不包含今天。2 月 29 日每年重复时，等待下一个闰年；不显示农历、不提供系统通知。</p><div class="id-form-actions"><button id="id-cancel" type="button">收起表单</button><button id="id-save" class="id-primary" type="submit">保存日子</button></div></form></section><div id="id-list" class="id-list"></div><div class="id-pagination"><button id="id-prev" type="button">上一页</button><span id="id-page">1 / 1</span><button id="id-next" type="button">下一页</button></div><footer>置顶日子优先显示。过去的一次性日子会显示已过去天数；每年重复显示下一次日期。移入回收站后可恢复，不会自动清除。数据按账号保存在服务器并纳入个人导出。</footer></div></dialog>
     <dialog id="gr-dialog" class="gr-dialog" aria-labelledby="gr-title" aria-describedby="gr-intro">
-      <header class="gr-head"><div><h2 id="gr-title">轻提醒</h2><p id="gr-intro">工作间隙，起来走一走</p></div><button id="gr-close" class="gr-icon-button" type="button" aria-label="关闭轻提醒"><span data-dn-icon="x"></span></button></header>
+      <header class="gr-head"><div><h2 id="gr-title">轻提醒</h2><p id="gr-intro">到点自动提醒，无需确认。</p></div><button id="gr-close" class="gr-icon-button" type="button" aria-label="关闭轻提醒"><span data-dn-icon="x"></span></button></header>
       <div class="gr-body">
-        <div class="gr-overview"><div><span id="gr-state-dot" aria-hidden="true"></span><div><strong id="gr-state">提醒已关闭</strong><p id="gr-state-help">设好时段和间隔，开启后自动提醒。</p></div></div><button id="gr-toggle" class="gr-primary" type="button">开启提醒</button></div>
+        <div class="gr-overview"><div><span id="gr-state-dot" aria-hidden="true"></span><div><strong id="gr-state">提醒已关闭</strong><p id="gr-state-help">设好时段和间隔，开启后自动提醒。</p></div></div><button id="gr-toggle" type="button" hidden>关闭提醒</button></div>
         <p id="gr-error" class="gr-error" role="alert" hidden></p>
-        <div class="gr-cards" id="gr-cards">
-          <article id="gr-move-card" class="gr-card gr-move"><div class="gr-card-title"><span id="gr-move-icon" class="gr-art" aria-hidden="true"></span><div><h3>起身活动</h3><p id="gr-move-interval">每 60 分钟</p></div><span id="gr-move-badge" class="gr-badge">未开始</span></div><div class="gr-clock"><strong id="gr-move-clock">60:00</strong><span id="gr-move-status">离开椅子，换一个姿势。</span></div><div class="gr-meter" aria-hidden="true"><span id="gr-move-bar"></span></div><div class="gr-card-actions"><button id="gr-move-done" type="button">活动过了</button><button id="gr-move-snooze" type="button" hidden>稍后提醒</button><button id="gr-move-skip" class="gr-link" type="button" hidden>跳过</button></div></article>
-          <article id="gr-water-card" class="gr-card gr-water"><div class="gr-card-title"><span id="gr-water-icon" class="gr-art" aria-hidden="true"></span><div><h3>喝一点水</h3><p id="gr-water-interval">每 45 分钟</p></div><span id="gr-water-badge" class="gr-badge">未开始</span></div><div class="gr-clock"><strong id="gr-water-clock">45:00</strong><span id="gr-water-status">按自己的需要，补充一点水。</span></div><div class="gr-meter" aria-hidden="true"><span id="gr-water-bar"></span></div><div class="gr-card-actions"><button id="gr-water-done" type="button">喝过了</button><button id="gr-water-snooze" type="button" hidden>稍后提醒</button><button id="gr-water-skip" class="gr-link" type="button" hidden>跳过</button></div></article>
-        </div>
-        <p id="gr-action-status" class="gr-feedback" role="status" aria-live="polite" aria-atomic="true"></p>
-        <details class="gr-settings" id="gr-settings"><summary>时段与间隔 <span id="gr-schedule-summary">全天</span></summary>
-          <div class="gr-disclosure-body"><form id="gr-form">
+        <form id="gr-form">
+            <label class="gr-interval" for="gr-minutes"><strong>提醒间隔</strong>每<input id="gr-minutes" type="number" min="5" max="480" step="1" inputmode="numeric" required aria-label="提醒间隔（分钟）">分钟</label>
             <label class="gr-option"><input id="gr-window-enabled" type="checkbox" role="switch"><span><strong>只在指定时段提醒</strong><small>午休、用餐或加班不想被打扰的时间可以留空。</small></span></label>
             <div id="gr-window-fields" hidden><fieldset id="gr-window-controls" class="gr-window-controls">
               <label class="gr-repeat" for="gr-repeat">重复<select id="gr-repeat"><option value="weekdays">周一至周五</option><option value="daily">每天</option></select></label>
@@ -746,22 +789,19 @@
               <div id="gr-extra-periods"></div>
               <div class="gr-period-actions"><button id="gr-add-period" type="button">添加时段</button><button id="gr-work-preset" type="button">用午休模板</button></div>
             </fieldset></div>
-            <div class="gr-settings-grid">
-              <div><label class="gr-check"><input id="gr-move-enabled" type="checkbox" role="switch" checked>起身活动</label><label class="gr-interval" for="gr-move-minutes">每<input id="gr-move-minutes" type="number" min="5" max="480" step="1" inputmode="numeric" value="60" required aria-label="起身间隔（分钟）">分钟</label></div>
-              <div><label class="gr-check"><input id="gr-water-enabled" type="checkbox" role="switch">单独提醒喝水</label><label id="gr-water-setting" class="gr-interval" for="gr-water-minutes">每<input id="gr-water-minutes" type="number" min="5" max="480" step="1" inputmode="numeric" value="120" required aria-label="饮水间隔（分钟）">分钟</label></div>
-            </div>
-<!-- web-only -->            <label class="gr-option"><input id="gr-defer-focus" type="checkbox" role="switch" checked><span><strong>专注时，先不打扰</strong><small>计时照常进行，到点后延至专注暂停、休息或结束；不打断专注会话。</small></span></label><!-- /web-only -->
-            <div class="gr-snooze-field" id="gr-snooze-field"><label for="gr-snooze-minutes">稍后提醒间隔</label><select id="gr-snooze-minutes"><option value="5">5 分钟后</option><option value="10">10 分钟后</option><option value="15">15 分钟后</option></select></div>
-            <div class="gr-form-footer"><button id="gr-reload" type="button">还原未保存更改</button><button id="gr-save" class="gr-primary" type="submit">保存设置</button></div><p id="gr-save-status" role="status" aria-live="polite"></p>
-          </form></div>
-        </details>
-        <div class="gr-notifications"><div><strong id="gr-notification-title">系统通知</strong><p id="gr-notification-status">网页内提示已就绪。</p><p id="gr-last-posted"></p></div><div class="gr-notification-actions"><button id="gr-notifications" type="button">开启系统通知</button><button id="gr-exact-settings" type="button" hidden>准时提醒设置</button><button id="gr-test" type="button" hidden>锁屏测试</button></div><p id="gr-notification-test-status" role="status" aria-live="polite"></p></div>
-        <details id="gr-band-help" class="gr-history" hidden><summary>荣耀手环设置</summary><div class="gr-disclosure-body"><p>在荣耀运动健康中打开「设备 → 已连接的手环 → 消息通知」，允许转发 Daynest 消息。</p><p>点「锁屏测试」后锁屏，再查看手机通知栏和手环消息中心。</p></div></details>
-        <details id="gr-history" class="gr-history"><summary>今天的记录 <span id="gr-history-count">0 次</span></summary><div class="gr-disclosure-body"><div class="gr-today"><strong><b id="gr-move-count">0</b> 次活动 <span id="gr-water-total"><i>·</i> <b id="gr-water-count">0</b> 次饮水</span></strong></div><ol id="gr-history-list"></ol></div></details>
-        <footer class="gr-footnote"><p id="gr-local-note">设置与记录保存在当前设备和账号。退出登录会暂停。</p><p id="gr-capability"></p><button id="gr-reset" class="gr-link" type="button">清除此账号的本机提醒数据</button></footer>
+            <div class="gr-form-footer"><button id="gr-reload" type="button" hidden>还原</button><button id="gr-save" class="gr-primary" type="submit">保存并开启</button></div>
+            <p id="gr-save-status" role="status"></p>
+        </form>
+        <div class="gr-notifications"><div><strong id="gr-notification-title">系统通知</strong><p id="gr-notification-status">网页内提示已就绪。</p></div><div class="gr-notification-actions"><button id="gr-notifications" type="button">开启系统通知</button><button id="gr-exact-settings" type="button" hidden>准时提醒设置</button></div></div>
+        <div id="gr-phone-check" hidden>
+          <p id="gr-last-post"></p>
+          <div><button id="gr-phone-test" type="button">15 秒后测试</button><button id="gr-phone-channel" type="button">通知设置</button><button id="gr-phone-background" type="button">应用设置</button></div>
+          <p id="gr-notification-test-status" role="status"></p>
+        </div>
+        <footer class="gr-footnote"><p id="gr-capability"></p><button id="gr-reset" class="gr-link" type="button" hidden>清除损坏的本机提醒数据</button></footer>
       </div>
     </dialog>
-    <aside id="gr-nudge" class="gr-nudge" aria-label="轻提醒" hidden><div class="gr-nudge-head"><span>给自己一个小停顿</span><button id="gr-nudge-open" type="button">查看提醒 ↗</button></div><div id="gr-nudge-items"></div><p id="gr-announcement" class="gr-sr-only" role="status" aria-live="polite" aria-atomic="true"></p></aside>
+    <aside id="gr-nudge" class="gr-nudge" aria-label="轻提醒" hidden><div class="gr-nudge-head"><span>轻提醒</span><button id="gr-nudge-open" type="button">提醒设置</button></div><p id="gr-announcement" role="status" aria-live="polite" aria-atomic="true"></p></aside>
     <dialog id="command-dialog" class="command-dialog">
       <div class="command-shell">
         <div class="command-search"><span>⌕</span><input id="command-input" type="search" placeholder="查找功能、添加待办或开始专注…" autocomplete="off" enterkeyhint="search" autocapitalize="none" spellcheck="false"><kbd>ESC</kbd></div>
@@ -775,7 +815,7 @@
       <div class="dg-tabs" role="tablist" aria-label="设置分类"><button id="dg-tab-overview" type="button" role="tab" aria-controls="dg-overview" aria-selected="true">连接与诊断</button><button id="dg-tab-data" type="button" role="tab" aria-controls="dc-panel" aria-selected="false" tabindex="-1">数据中心</button></div>
       <div id="dg-overview" class="dg-body" role="tabpanel" aria-labelledby="dg-tab-overview"><div class="dg-toolbar"><span id="dg-status" role="status" aria-live="polite">点击检查，读取当前服务状态。</span><button id="dg-refresh" type="button">↻ 重新检查</button></div>
         <div class="dg-grid">
-          <section class="dg-card"><div class="dg-card-heading"><span class="dg-icon" aria-hidden="true">↔</span><h3>电脑连接</h3><span id="dg-connection-badge" class="dg-badge">待检查</span></div><p id="dg-target" class="dg-target">—</p><dl><dt>当前客户端</dt><dd id="dg-client-kind">—</dd><dt>连接方式</dt><dd id="dg-transport">—</dd><dt>服务运行时间</dt><dd id="dg-uptime">—</dd><dt>开发密钥检查</dt><dd id="dg-key">—</dd></dl><button id="dg-connection" type="button" hidden>连接设置</button><p class="dg-help">手机当前需要电脑服务在线。此检查不代表所有外部资讯来源均可用。</p></section>
+          <section class="dg-card"><div class="dg-card-heading"><span class="dg-icon" aria-hidden="true">↔</span><h3>服务连接</h3><span id="dg-connection-badge" class="dg-badge">待检查</span></div><p id="dg-target" class="dg-target">—</p><dl><dt>当前客户端</dt><dd id="dg-client-kind">—</dd><dt>连接方式</dt><dd id="dg-transport">—</dd><dt>服务运行时间</dt><dd id="dg-uptime">—</dd><dt>开发密钥检查</dt><dd id="dg-key">—</dd></dl><button id="dg-connection" type="button" hidden>连接设置</button><p class="dg-help">这里检查 Daynest 服务的连接状态。</p></section>
           <section class="dg-card dg-persistence"><div class="dg-card-heading"><span class="dg-icon" aria-hidden="true">◷</span><h3>数据快照</h3><span id="dg-snapshot-badge" class="dg-badge">待检查</span></div><p id="dg-snapshot-summary" class="dg-summary">尚未读取写盘状态。</p><dl><dt>当前进程最后确认写盘</dt><dd id="dg-last-success">—</dd><dt>载入文件记录的快照时间</dt><dd id="dg-loaded-snapshot">—</dd><dt>计划快照间隔</dt><dd id="dg-interval">—</dd><dt>上次尝试 / 连续失败</dt><dd id="dg-attempt">—</dd></dl><p class="dg-help">当前仍为周期性 JSON 快照。页面显示“保存成功”，不等于本次修改已立即写入磁盘；这里也不执行写盘或恢复。</p></section>
           <section class="dg-card"><div class="dg-card-heading"><span class="dg-icon" aria-hidden="true">⌘</span><h3>版本与构建</h3></div><dl><dt>后端版本</dt><dd id="dg-server-version">—</dd><dt>后端提交</dt><dd id="dg-server-commit">—</dd><dt>客户端版本</dt><dd id="dg-client-version">—</dd><dt>客户端提交</dt><dd id="dg-client-commit">—</dd><dt>移动协议 / 运行环境</dt><dd id="dg-runtime">—</dd></dl><p class="dg-help">源码运行或缺少构建信息时会明确标注，不能用相同版本号推断两端完全兼容。</p></section>
           <section class="dg-card dg-backup"><div class="dg-card-heading"><span class="dg-icon" aria-hidden="true">▤</span><h3>备份范围</h3><span class="dg-badge" data-tone="caution">电脑端工具</span></div><p class="dg-summary">业务记录与快传文件，需要一起备份。</p><ol><li><b>个人 JSON 导出</b>保留当前账号业务记录；不含快传文件及其元数据。</li><li><b>完整服务备份</b>先停止 Go 服务，在电脑上使用完整备份工具，同时保留快照、滚动备份与快传文件，并校验内容。</li><li><b>安全恢复</b>先预览校验结果，再恢复至全新目录。核对登录、记录与附件后，再考虑切换。</li></ol><button id="dg-open-data" type="button">查看数据中心 →</button><p class="dg-help">完整备份含所有账号及密码哈希，需私密保存。此处不执行备份或恢复，也没有检查你的实际备份。</p></section>
@@ -783,6 +823,7 @@
       </div>
       <div id="dc-panel" class="dc-panel" role="tabpanel" aria-labelledby="dg-tab-data" hidden>
         <section class="dc-hero"><div class="dc-hero-copy"><span class="dc-kicker">YOUR RECORDS, YOUR SPACE</span><h2>看清记录，留好副本。</h2><p>查看记录分布，核对附件，再为重要内容留一份副本。</p><span id="dc-updated">只读取当前账号，打开后按需更新。</span></div><div class="dc-hero-art" aria-hidden="true"><i></i><b>▤</b><span>✓</span></div></section>
+        <section id="calendar-local-data"><strong>日历资料</strong><button id="calendar-offline-open" type="button" class="quiet" aria-haspopup="dialog">离线资料</button></section>
         <div class="dc-toolbar"><p id="dc-status" role="status" aria-live="polite">打开数据中心后读取概览。</p><span id="dc-fresh" class="dg-badge">尚未读取</span><button id="dc-refresh" type="button">↻ 重新读取</button></div>
         <div class="dc-metrics"><article><span>服务端记录对象</span><strong id="dc-objects">—</strong><small>含文件夹、配置与历史记录</small></article><article><span>已索引附件</span><strong id="dc-files">—</strong><small>含过期与回收站附件</small></article><article><span>快传配额占用</span><strong id="dc-usage">—</strong><small>按文件元数据累计</small></article></div>
         <nav class="dc-shortcuts" aria-label="数据中心快捷操作"><button id="dc-jump-check" type="button" aria-controls="dc-check-section">检查附件 ↓</button><button id="dc-jump-export" type="button" aria-controls="dc-export-section">导出记录 ↓</button><button id="dc-jump-guide" type="button" aria-controls="dc-guide-section">完整备份 ↓</button></nav>
@@ -815,9 +856,9 @@
 <!-- web-only -->    <script src="/static/todo-outbox-bridge.js?v=20261122" defer></script><!-- /web-only -->
     <script src="/static/auth-state.js?v=20261103-1" defer></script>
     <script src="/static/diagnostics-core.js?v=20261030-1" defer></script>
-    <script src="/static/diagnostics.js?v=20261030-1" defer></script>
-    <script src="/static/data-center-core.js?v=20261125&care=retired&retired=20261126&home=20261127" defer></script>
-    <script src="/static/data-center.js?v=20261125&retired=20261126" defer></script>
+    <script src="/static/diagnostics.js?v=20261210-profile" defer></script>
+    <script src="/static/data-center-core.js?v=20261216&care=retired&retired=20261126&home=20261127" defer></script>
+    <script src="/static/data-center.js?v=20261210-profile" defer></script>
     <script src="/static/navigation-core.js?v=20261206-checkins" defer></script>
     <script src="/static/product-scope.js?v=20261112-1&retired=20261126" defer></script>
     <script src="/static/navigation.js?v=20261027-1" defer></script>
@@ -831,14 +872,13 @@
 <!-- web-only -->    <script src="/static/todo-drafts.js?v=20261109-1" defer></script><!-- /web-only -->
 <!-- web-only -->    <script src="/static/todo-editor.js?v=20261108-1&save=20261105&search=20261130" defer></script><!-- /web-only -->
 <!-- web-only -->    <script src="/static/todo-ai.js?v=20261122" defer></script><!-- /web-only -->
-    <script src="/static/app.js?v=20261201-session&actions=20261103&offline=1&planning=2&outbox=3&todos=20261105&save=20261105&today=20261122&learn=20261124-retired&memories=retired&care=retired&retired=20261126&home=20261127&mood=20261209&stickers=4&search=20261130&focus=20261130&vocab=4&fitness=retired&daily-checkins=1" defer></script>
-    <script src="/static/gentle-reminders-core.js?v=20261206-periods" defer></script>
-    <script src="/static/important-days-core.js?v=20261022-1" defer></script>
-    <script src="/static/important-days.js?v=20261022-1" defer></script>
-    <script src="/static/gentle-reminders-motion.js?v=20261022-motion-2" defer></script>
-    <script src="/static/gentle-reminders.js?v=20261209-atlas" defer></script>
-    <script src="/static/subscriptions-core.js?v=20261011-1" defer></script>
-    <script src="/static/subscriptions.js?v=20261011-1" defer></script>
+    <!-- android-only <script src="/static/word-examples.js" defer></script> /android-only -->
+    <script src="/static/app.js?v=20261216-home&actions=20261103&offline=1&planning=2&outbox=3&todos=20261105&save=20261105&today=20261215&learn=20261124-retired&memories=retired&care=retired&retired=20261126&home=20261127&mood=20261210&profile=20261211&stickers=4&search=20261130&focus=20261130&vocab=4&fitness=retired&daily-checkins=1" defer></script>
+    <script src="/static/gentle-reminders-core.js?v=20261216-check" defer></script>
+    <script src="/static/gentle-reminders-motion.js?v=20261215-motion-3" defer></script>
+    <script src="/static/gentle-reminders.js?v=20261216-check" defer></script>
+<!-- web-only -->    <script src="/static/subscriptions-core.js?v=20261011-1" defer></script><!-- /web-only -->
+<!-- web-only -->    <script src="/static/subscriptions.js?v=20261011-1" defer></script><!-- /web-only -->
 <!-- web-only -->    <script src="/static/meal-choice-core.js?v=20261014-1" defer></script><!-- /web-only -->
 <!-- web-only -->    <script src="/static/meal-ai.js?v=20261122-1" defer></script><!-- /web-only -->
 <!-- web-only -->    <script src="/static/meal-choice.js?v=20261121-1" defer></script><!-- /web-only -->
@@ -846,18 +886,18 @@
 <!-- web-only -->    <script src="/static/toolkit.js?v=20261026-tools&ui=20261126" defer></script><!-- /web-only -->
 <!-- web-only -->    <script src="/static/toolkit-pocket-core.js?v=20261009-text&ui=20261126" defer></script><!-- /web-only -->
 <!-- web-only -->    <script src="/static/toolkit-pocket.js?v=20261009-text&ui=20261126" defer></script><!-- /web-only -->
-    <script src="/static/ledger.js?v=20260922-1" defer></script>
-    <script src="/static/timeline.js?v=20261209-journal" defer></script>
+    <script src="/static/ledger.js?v=balances-1" defer></script>
+    <script src="/static/timeline.js?v=places-1220" defer></script>
     <script src="/static/daily-checkins.js?v=20261206" defer></script>
-    <script src="/static/quick-visit.js?v=20261209-atlas" defer></script>
-    <script src="/static/checkins.js?v=20261209-journal" defer></script>
-    <script src="/static/weather.js?v=20261009-1" defer></script>
+    <script src="/static/quick-visit.js?v=places-1220" defer></script>
+    <script src="/static/checkins.js?v=places-1220" defer></script>
+    <script src="/static/weather.js?v=20261215" defer></script>
     <script src="/static/holiday.js?v=20261009-1" defer></script>
     <script src="/static/calendar-editor-core.js?v=20261118-1" defer></script>
     <script src="/static/calendar-drafts-core.js?v=20261118-2" defer></script>
-    <script src="/static/calendar-drafts.js?v=20261109-1" defer></script>
-    <script src="/static/calendar-editor.js?v=20261118-2&save=20261105" defer></script>
-    <script src="/static/calendar.js?v=20261202&actions=20261103&planning=2&editing=20261118-2&care=retired&stickers=4&search=20261130&layout=4&fitness=retired" defer></script>
+    <script src="/static/calendar-drafts.js?v=20261215-sheet" defer></script>
+    <script src="/static/calendar-editor.js?v=20261215-sheet&save=20261105" defer></script>
+    <script src="/static/calendar.js?v=20261215-strip&actions=20261103&planning=2&editing=20261118-2&care=retired&stickers=4&search=20261130&layout=4&fitness=retired" defer></script>
     <script src="/static/commands.js?v=20260925-daynest&retired=20261126" defer></script>
     <script src="/static/content-search.js?v=20261124-20261020-1&care=retired&retired=20261126&search=20261130" defer></script>
     <script src="/static/transfers-core.js?v=20261021-1" defer></script>

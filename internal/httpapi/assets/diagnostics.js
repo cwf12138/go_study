@@ -32,8 +32,15 @@
     }catch(error){if(account===token()&&id===sequence)message(error.name==='AbortError'?'检查已取消或超时，已有诊断保留为历史记录。':error.message+' 已有记录不代表当前状态。');}
     finally{clearTimeout(timer);if(id===sequence){busy=false;controller=null;render();}}
   }
-  function open(){if(!sync())return;opener=document.activeElement;$('dialog').showModal();render();check();}
-  trigger.addEventListener('click',open);$('close').addEventListener('click',()=>$('dialog').close());$('dialog').addEventListener('click',event=>{if(event.target===$('dialog'))$('dialog').close();});
+  function open(data=false){
+    if(!sync()||$('dialog').open)return;
+    opener=document.activeElement;
+    $('dialog').showModal();
+    if(data){window.DaynestDataCenter?.openTab();return;}
+    render();check();
+  }
+  window.DaynestSettings={openData:()=>open(true)};
+  trigger.addEventListener('click',()=>open());$('close').addEventListener('click',()=>$('dialog').close());$('dialog').addEventListener('click',event=>{if(event.target===$('dialog'))$('dialog').close();});
   $('dialog').addEventListener('close',()=>{sequence++;controller?.abort();controller=null;busy=false;$('refresh').disabled=false;if(opener?.isConnected)opener.focus({preventScroll:true});});$('refresh').addEventListener('click',check);
   $('connection').addEventListener('click',()=>{$('dialog').close();window.DaynestMobile?.openConnectionSettings?.();});
   $('export').addEventListener('click',async()=>{

@@ -10,9 +10,9 @@
   const periods = window => [{start:window.start,end:window.end}, ...(window.extra || [])];
   function fresh({workday = false} = {}) {
     const channel = minutes => ({ enabled: true, minutes, dueAt: 0, remaining: minutes * MINUTE, pendingAt: 0, notified: false, cycle: 1 });
-    return { version: 1, revision: 0, configRevision: 0, running: false, deferFocus: true,
+    return { version: 1, revision: 0, configRevision: 0, running: false, deferFocus: false,
       notifications: false, snoozeMinutes: 5, window: { enabled: workday, start: '09:00', end: workday?'12:00':'18:00', weekdays: workday, extra:workday?[copy(workPeriods[1])]:[] },
-      channels: { water: {...channel(workday?120:45),enabled:!workday}, move: channel(60) }, history: [] };
+      channels: { water: {...channel(workday?120:45),enabled:false}, move: channel(60) }, history: [] };
   }
   function validateSettings(s) {
     if (!s || typeof s.deferFocus !== 'boolean' || typeof s.notifications !== 'boolean' ||
@@ -52,10 +52,13 @@
     if (!s.history.every(h => KINDS.includes(h.kind) && integer(h.at, 1, 9e15))) throw Error('提醒记录格式不正确。');
     s.window.weekdays ??= false;
     s.window.extra ??= [];
+    // Keep the v1 storage and Android field names for existing installations.
+    if (!s.channels.move.enabled) s.channels.move = {...s.channels.water};
+    s.channels.water.enabled = false;
+    s.deferFocus = false;
     delete s.smart;
     return s;
   }
-  const dateKey = at => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
   function spansForDay(window, day, spans) {
     if (window.weekdays && (day.getDay()===0 || day.getDay()===6)) return [];
     return spans.map(span=>{
@@ -89,92 +92,50 @@
       day.setDate(day.getDate()+1);
     }
   }
-  function focusBlocked(focus, owner, now) {
-    if (!focus || focus.userID !== owner || focus.status !== 'running' ||
-        !['focus', 'focus_first', 'focus_second'].includes(focus.phase)) return false;
-    const start = Date.parse(focus.phaseStartedAt), remaining = focus.phaseRemainingSeconds;
-    return Number.isFinite(start) && Number.isFinite(remaining) && remaining > 0 && now < start + remaining * 1000;
-  }
-  function blocked(s, now, focus) {
-    if (!s.running) return 'paused';
-    if (!inWindow(s, now)) return 'quiet';
-    return s.deferFocus && focus ? 'focus' : '';
-  }
-  function remaining(s, kind, now) {
-    const c = s.channels[kind];
-    return s.running ? Math.max(0, c.dueAt - now) : c.remaining;
-  }
-  // Pending reminders remain one per channel, even after hours asleep.
   function tick(input, now) {
-    const s = copy(input);
-    const cutoff = new Date(now); cutoff.setDate(cutoff.getDate() - 6); cutoff.setHours(0, 0, 0, 0);
-    s.history = s.history.filter(h => h.at >= cutoff.getTime());
-    if (s.running) for (const k of KINDS) {
-      const c = s.channels[k];
-      if (c.enabled && c.pendingAt && c.notified) {
-        if (c.dueAt<=c.pendingAt) c.dueAt=nextAt(s.window,c.pendingAt,c.minutes*MINUTE);
-        if (now>=c.dueAt && inWindow(s, now)) restart(s,k,now,0);
-      }
-      if (c.enabled && c.dueAt <= now && !c.pendingAt) { c.pendingAt = now; c.notified = false; }
+    const s = copy(input), c = s.channels.move;
+    if (!s.running) return s;
+    // A notice is transient. Advance the deadline independently of delivery.
+    if (c.pendingAt && (now - c.pendingAt >= 15000 || !inWindow(s,now))) c.pendingAt = 0;
+    if (c.dueAt <= now) {
+      const due = c.dueAt;
+      // Background tabs can wake up late. Never replay an earlier time window.
+      const recent = now - due < c.minutes * MINUTE && nextAt(s.window,due,now-due) === now;
+      c.pendingAt = recent ? now : 0;
+      c.notified = false;
+      c.cycle++;
+      if (now - due > 86400000) c.dueAt = nextAt(s.window,now,c.minutes*MINUTE);
+      else do { c.dueAt = nextAt(s.window,c.dueAt,c.minutes*MINUTE); } while (c.dueAt <= now);
     }
     return s;
   }
-  function restart(s, kind, now, delay) {
-    const c = s.channels[kind];
-    c.remaining = delay ?? c.minutes * MINUTE;
-    c.dueAt = s.running && c.enabled ? nextAt(s.window,now,c.remaining) : 0;
+  function restart(s, now) {
+    const c = s.channels.move;
+    c.remaining = c.minutes * MINUTE;
+    c.dueAt = s.running ? nextAt(s.window,now,c.remaining) : 0;
     c.pendingAt = 0; c.notified = false; c.cycle++;
   }
   function change(input, action, now) {
     const s = copy(input);
     if (action.type === 'settings') {
       validateSettings(action.settings);
-      if (action.configRevision !== s.configRevision) throw Error('设置已在另一个窗口修改。请点击“重新载入设置”后再编辑。');
+      if (action.configRevision !== s.configRevision) throw Error('设置已在另一个窗口修改。请点击“还原”后再编辑。');
       const v = action.settings;
       const windowChanged = s.window.enabled!==v.window.enabled || Boolean(s.window.weekdays)!==Boolean(v.window.weekdays) ||
         JSON.stringify(periods(s.window))!==JSON.stringify(periods(v.window));
       s.deferFocus = v.deferFocus; s.notifications = v.notifications; s.snoozeMinutes = v.snoozeMinutes; s.window = copy(v.window);
-      for (const k of KINDS) {
-        const c = s.channels[k], v2 = v.channels[k], reset = c.minutes !== v2.minutes || c.enabled !== v2.enabled;
-        c.enabled = v2.enabled; c.minutes = v2.minutes;
-        if (reset) restart(s, k, now);
-        else if (windowChanged && s.running && c.enabled && !c.pendingAt) c.dueAt=nextAt(s.window,now,c.minutes*MINUTE);
-      }
+      const changed = s.channels.move.minutes !== v.channels.move.minutes;
+      s.channels.move.minutes = v.channels.move.minutes;
+      if (changed || windowChanged) restart(s,now);
       s.configRevision++;
-    } else if (action.type === 'start') {
-      if (!s.running) {
-        s.running = true;
-        for (const k of KINDS) if (s.channels[k].enabled) s.channels[k].dueAt = nextAt(s.window,now,s.channels[k].remaining);
+    } else if (action.type === 'start' || action.type === 'pause') {
+      const running = action.type === 'start';
+      if (s.running !== running) {
+        s.running = running;
+        restart(s,now);
       }
-    } else if (action.type === 'pause') {
-      if (s.running) {
-        for (const k of KINDS) {
-          const c = s.channels[k]; c.remaining = Math.min(Math.max(c.minutes,s.snoozeMinutes)*MINUTE, remaining(s, k, now));
-          c.dueAt = 0; c.pendingAt = 0; c.notified = false;
-        }
-        s.running = false;
-      }
-    } else if (['done', 'snooze', 'skip'].includes(action.type)) {
-      if (!KINDS.includes(action.kind)) throw Error('无效的提醒类型。');
-      const c = s.channels[action.kind];
-      // A stale button in another tab must not count twice or dismiss a new cycle.
-      if (!c.enabled || action.cycle !== c.cycle) return s;
-      if (action.type === 'snooze' && (!c.pendingAt || !s.running)) return s;
-      if (action.type === 'done') {
-        // A double click on the always-available manual confirmation is one act.
-        if (s.history.some(h => h.kind === action.kind && now >= h.at && now - h.at < 2000)) return s;
-        const cutoff = new Date(now); cutoff.setDate(cutoff.getDate() - 6); cutoff.setHours(0, 0, 0, 0);
-        s.history = s.history.filter(h => h.at >= cutoff.getTime()).concat({ kind: action.kind, at: now }).slice(-5000);
-      }
-      if (action.type === 'snooze' && ![5, 10, 15].includes(action.minutes)) throw Error('请选择 5、10 或 15 分钟后提醒。');
-      restart(s, action.kind, now, action.type === 'snooze' ? action.minutes * MINUTE : undefined);
     } else throw Error('无效的提醒操作。');
     return s;
   }
-  function today(s, now) {
-    const key = dateKey(now), rows = s.history.filter(h => dateKey(h.at) === key);
-    return { water: rows.filter(h => h.kind === 'water').length, move: rows.filter(h => h.kind === 'move').length, rows };
-  }
-  const duration = ms => { const seconds = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`; };
-  window.DaynestReminders = { MINUTE, MAX_INTERVAL, MAX_PERIODS, KINDS, minutes, periods, workPeriods, nextAt, fresh, parse, validateSettings, inWindow, focusBlocked, blocked, remaining, tick, change, today, duration };
+  window.DaynestReminders = { MINUTE, MAX_INTERVAL, MAX_PERIODS, minutes, periods, workPeriods, nextAt, fresh, parse, validateSettings, inWindow, tick, change };
 })();

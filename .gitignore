@@ -38,3 +38,6 @@ mobile/android/capacitor-cordova-android-plugins/
 
 # Isolated SQLite lab command (Unix build output)
 experiments/sqlite/sqlite-lab
+
+# Local AMap key source
+/map.txt

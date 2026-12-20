@@ -24,7 +24,7 @@ public class DaynestGentlePlugin extends Plugin {
 
     @Override public void load() { readOpen(getActivity().getIntent()); }
 
-    @Override protected void handleOnResume() { GentleReminderReceiver.schedule(getContext()); }
+    @Override protected void handleOnResume() { GentleReminderReceiver.recover(getContext()); }
 
     @Override protected void handleOnNewIntent(Intent intent) {
         if (readOpen(intent)) notifyListeners("opened", new JSObject(), true);
@@ -47,7 +47,11 @@ public class DaynestGentlePlugin extends Plugin {
         call.resolve(new JSObject()
             .put("permitted", GentleReminderReceiver.permitted(getContext()))
             .put("exact", GentleReminderReceiver.exactAllowed(getContext()))
-            .put("scheduled", data.getBoolean("enabled", false) && GentleReminderReceiver.nearest(data) > 0)
+            .put("scheduled", data.getBoolean("enabled", false) && GentleReminderReceiver.nearest(data) > 0 && GentleReminderReceiver.permitted(getContext()))
+            .put("missedAt", data.getLong("move_missed_at", 0))
+            .put("testDue", data.getLong("test_due", 0))
+            .put("testPosted", data.getLong("test_posted", 0))
+            .put("testExact", data.getBoolean("test_exact", false))
             .put("backgroundRestricted", Build.VERSION.SDK_INT >= 28
                 && getContext().getSystemService(ActivityManager.class).isBackgroundRestricted())
             .put("lastPosted", Math.max(data.getLong("water_last_posted", 0), data.getLong("move_last_posted", 0)))
@@ -104,6 +108,11 @@ public class DaynestGentlePlugin extends Plugin {
         openSettings(call, intent);
     }
 
+    @PluginMethod public void appSettings(PluginCall call) {
+        openSettings(call, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            android.net.Uri.parse("package:" + getContext().getPackageName())));
+    }
+
     @PluginMethod public void exactSettings(PluginCall call) {
         if (Build.VERSION.SDK_INT < 31) { status(call); return; }
         openSettings(call, new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
@@ -117,7 +126,7 @@ public class DaynestGentlePlugin extends Plugin {
 
     @PluginMethod public void test(PluginCall call) {
         try {
-            if (GentleReminderReceiver.test(getContext())) call.resolve(new JSObject().put("seconds", GentleReminderReceiver.TEST_DELAY_SECONDS));
+            if (GentleReminderReceiver.test(getContext())) status(call);
             else call.reject("请先允许 Daynest 发送系统通知。");
         } catch (RuntimeException error) { call.reject("暂时无法安排锁屏测试。"); }
     }

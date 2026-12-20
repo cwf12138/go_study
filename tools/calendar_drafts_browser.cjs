@@ -16,7 +16,7 @@ let api,browser,page,release;const report={schema_version:1,started_at:new Date(
  page=await context.newPage();await page.goto(origin+'/#calendar');await page.waitForFunction(()=>!!window.DaynestAccount?.current?.());await page.locator(`[data-calendar-event="${timed.id}"]`).first().waitFor();
  const open=async(p,id)=>{await p.evaluate(id=>DaynestCalendarEvents.open(id),id);await p.waitForFunction(()=>!document.getElementById('calendar-event-form').hidden);},close=async p=>{await p.click('#calendar-dialog-close');await p.waitForFunction(()=>!document.getElementById('calendar-event-dialog').open);};
  async function openDrafts(p = page) {
-   await p.click('#calendar-filter-open');
+   await p.click('#diagnostics-open');await p.click('#dg-tab-data');
    await p.click('#calendar-drafts-open');
    assert(await p.locator('#calendar-tools-dialog').isHidden());
  }
@@ -107,6 +107,7 @@ let api,browser,page,release;const report={schema_version:1,started_at:new Date(
 
  await open(page,timed.id);
  await page.fill('#calendar-event-description','刷新后找回的说明');
+ if(!await page.isVisible('#calendar-event-location')) await page.click('#calendar-event-more summary');
  await page.fill('#calendar-event-location','图书馆');
  await page.reload();await page.waitForFunction(()=>!!window.DaynestAccount?.current?.());
  await preview();

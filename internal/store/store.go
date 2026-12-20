@@ -26,8 +26,6 @@ type Repository interface {
 	PurgeTextClip(context.Context, string, string, int, time.Time) error
 	ListParcels(context.Context, string) ([]domain.Parcel, error)
 	SaveParcel(context.Context, domain.Parcel, int) (domain.Parcel, error)
-	ListImportantDays(context.Context, string) ([]domain.ImportantDay, error)
-	SaveImportantDay(context.Context, domain.ImportantDay, int) (domain.ImportantDay, error)
 	ListWhiteboards(context.Context, string) ([]domain.Whiteboard, error)
 	SaveWhiteboard(context.Context, domain.Whiteboard, int) (domain.Whiteboard, error)
 	ListSplits(context.Context, string) ([]domain.SplitGroup, error)
@@ -76,6 +74,7 @@ type Repository interface {
 	CreateUser(context.Context, domain.User) error
 	UserByID(context.Context, string) (domain.User, error)
 	UserByEmail(context.Context, string) (domain.User, error)
+	UpdateUserName(ctx context.Context, id, name string) (domain.User, error)
 
 	CreateGoal(context.Context, domain.Goal) error
 	GoalByID(context.Context, string) (domain.Goal, error)

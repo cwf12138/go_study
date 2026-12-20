@@ -29,7 +29,7 @@ type Memory struct {
 	inventory               map[string]domain.InventoryItem
 	shopping                map[string]domain.ShoppingItem
 	bookmarks               map[string]domain.Bookmark
-	importantDays           map[string]domain.ImportantDay
+	legacyDates             *json.RawMessage // Opaque data retained only for round-tripping older snapshots.
 	parcels                 map[string]domain.Parcel
 	textClips               map[string]domain.TextClip
 	subscriptions           map[string]domain.Subscription
@@ -78,7 +78,6 @@ func NewMemory() *Memory {
 		inventory:               make(map[string]domain.InventoryItem),
 		shopping:                make(map[string]domain.ShoppingItem),
 		bookmarks:               make(map[string]domain.Bookmark),
-		importantDays:           make(map[string]domain.ImportantDay),
 		parcels:                 make(map[string]domain.Parcel),
 		textClips:               make(map[string]domain.TextClip),
 		subscriptions:           make(map[string]domain.Subscription),
@@ -150,6 +149,18 @@ func (m *Memory) UserByEmail(_ context.Context, email string) (domain.User, erro
 		return domain.User{}, domain.ErrNotFound
 	}
 	return m.users[id], nil
+}
+
+func (m *Memory) UpdateUserName(_ context.Context, id, name string) (domain.User, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	user, ok := m.users[id]
+	if !ok {
+		return domain.User{}, domain.ErrNotFound
+	}
+	user.Name = name
+	m.users[id] = user
+	return user, nil
 }
 
 func (m *Memory) CreateGoal(_ context.Context, goal domain.Goal) error {
@@ -1194,7 +1205,7 @@ type persistedUser struct {
 type snapshot struct {
 	TextClips               []domain.TextClip               `json:"text_clips,omitempty"`
 	Parcels                 []domain.Parcel                 `json:"parcels,omitempty"`
-	ImportantDays           []domain.ImportantDay           `json:"important_days,omitempty"`
+	LegacyDates             *json.RawMessage                `json:"important_days,omitempty"`
 	Habits                  []domain.Habit                  `json:"habits"`
 	Explorations            []domain.Exploration            `json:"explorations"`
 	Keepsakes               []domain.Keepsake               `json:"keepsakes"`
@@ -1294,9 +1305,7 @@ func (m *Memory) saveJSONWithWriter(path string, writer func(string, []byte) err
 	for _, item := range m.bookmarks {
 		s.Bookmarks = append(s.Bookmarks, item)
 	}
-	for _, item := range m.importantDays {
-		s.ImportantDays = append(s.ImportantDays, item)
-	}
+	s.LegacyDates = m.legacyDates
 	for _, item := range m.parcels {
 		s.Parcels = append(s.Parcels, item)
 	}
@@ -1480,7 +1489,7 @@ func (m *Memory) LoadJSON(path string) error {
 	m.inventory = make(map[string]domain.InventoryItem, len(s.Inventory))
 	m.shopping = make(map[string]domain.ShoppingItem, len(s.Shopping))
 	m.bookmarks = make(map[string]domain.Bookmark, len(s.Bookmarks))
-	m.importantDays = make(map[string]domain.ImportantDay, len(s.ImportantDays))
+	m.legacyDates = s.LegacyDates
 	m.parcels = make(map[string]domain.Parcel, len(s.Parcels))
 	m.textClips = make(map[string]domain.TextClip, len(s.TextClips))
 	for _, item := range s.TextClips {
@@ -1488,9 +1497,6 @@ func (m *Memory) LoadJSON(path string) error {
 	}
 	for _, item := range s.Parcels {
 		m.parcels[item.UserID+":"+item.ID] = item
-	}
-	for _, item := range s.ImportantDays {
-		m.importantDays[item.UserID+":"+item.ID] = item
 	}
 	for _, item := range s.Bookmarks {
 		m.bookmarks[item.UserID+":"+item.ID] = item

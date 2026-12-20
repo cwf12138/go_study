@@ -10,19 +10,24 @@
   try { const saved = JSON.parse(localStorage.getItem(key)); if (validLocation(saved)) location = saved; } catch (_) { /* Storage can be disabled. */ }
   const widget = document.createElement('button');
   widget.type = 'button'; widget.className = 'weather-widget'; widget.setAttribute('aria-haspopup', 'dialog');
-  widget.innerHTML = '<span class="weather-symbol" aria-hidden="true">⛅</span><span class="weather-copy"><strong>当前天气</strong><small>选择城市，开启天气小组件</small></span><span class="weather-temp">—</span>';
+  widget.innerHTML = '<span class="weather-symbol" aria-hidden="true">⛅</span><span class="weather-copy"><strong>当前天气</strong><small>选择城市</small></span><span class="weather-temp">—</span>';
   const glance = document.getElementById('topbar-glance');
   if (glance) glance.prepend(widget);
   else topbar.insertBefore(widget, topbar.querySelector('.user-actions'));
   const dialog = document.createElement('dialog'); dialog.className = 'weather-dialog'; dialog.setAttribute('aria-labelledby', 'weather-title');
-  dialog.innerHTML = `<header><h3 id="weather-title">此刻的天气</h3><button type="button" class="quiet" data-close aria-label="关闭天气详情">✕</button></header>
+  dialog.innerHTML = `<header><h3 id="weather-title">此刻的天气<span id="weather-region"></span></h3><button type="button" class="quiet" data-info title="天气数据来源" aria-label="天气数据来源" aria-expanded="false">ⓘ</button><button type="button" class="quiet" data-close aria-label="关闭天气详情">✕</button></header>
     <div class="weather-detail">选择城市后显示天气</div>
     <div class="weather-tools"><button type="button" class="quiet" data-locate>◎ 使用当前位置</button><button type="button" class="quiet" data-refresh>↻ 刷新天气</button></div>
     <form class="weather-search"><input aria-label="城市名称" placeholder="搜索城市，如北京 / Shanghai" minlength="2" maxlength="80" required><button class="primary" type="submit">搜索</button></form>
     <p class="weather-status" role="status" aria-live="polite"></p><div class="weather-results"></div>
-    <p class="weather-source">每 15 分钟自动更新 · 位置仅保存在本浏览器<br>天气模型数据：<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · 地名：GeoNames<br>仅主动定位时请求浏览器授权；查询时经纬度会发送至天气服务。天气仅供日常参考。</p>`;
+    <p class="weather-source" hidden>天气数据 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · GeoNames<br>查询时会向天气服务发送经纬度。</p>`;
   document.body.append(dialog);
   const $ = selector => dialog.querySelector(selector);
+  $('[data-info]').onclick = event => {
+    const source = $('.weather-source');
+    source.hidden = !source.hidden;
+    event.currentTarget.setAttribute('aria-expanded', String(!source.hidden));
+  };
   const status = message => { $('.weather-status').textContent = message; };
   const active = () => !app.classList.contains('hidden') && !!localStorage.getItem('studyflow.token');
   function description(code, day) {
@@ -39,10 +44,23 @@
   function render(message = '') {
     const current = data?.current;
     const [icon, label] = current ? description(current.weather_code, current.is_day) : ['⛅', ''];
+    $('#weather-region').textContent = location?.name || '未选择地区';
     widget.querySelector('.weather-symbol').textContent = icon;
     widget.querySelector('strong').textContent = location?.name || '当前天气';
-    widget.querySelector('small').textContent = message || (current ? `${label} · 点击查看详情` : '选择城市，开启天气小组件');
+    widget.querySelector('small').textContent = message || (current ? `${label} · 湿度 ${number(current.relative_humidity_2m, "%")}` : '选择城市');
     widget.querySelector('.weather-temp').textContent = current ? number(current.temperature_2m, '°') : '—';
+    const preview = document.getElementById('calendar-weather');
+    if (preview) {
+      preview.hidden = !current;
+      if (current) {
+        preview.querySelector('b').textContent = '当前天气 · ' + label;
+        preview.querySelector('small').textContent = [location?.name, message].filter(Boolean).join(' · ');
+        preview.querySelector('strong').textContent = number(current.temperature_2m, '°');
+        preview.querySelector('em').textContent = number(data.daily?.temperature_2m_min?.[0], '°') + ' / ' + number(data.daily?.temperature_2m_max?.[0], '°');
+        preview.querySelector('i').textContent = icon;
+        preview.querySelector('footer').textContent = '风速 ' + number(current.wind_speed_10m, ' km/h') + '　湿度 ' + number(current.relative_humidity_2m, '%');
+      }
+    }
     widget.dataset.night = String(current?.is_day === 0);
     widget.setAttribute('aria-label', `${location?.name || '选择城市'}，${current ? number(current.temperature_2m, '摄氏度') + '，' + label : '天气未加载'}，${message || '查看天气详情'}`);
     let updated = '—';
@@ -50,7 +68,7 @@
       try { updated = new Intl.DateTimeFormat('zh-CN', { timeZone: data.timezone, month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit' }).format(new Date(current.time * 1000)); } catch (_) { updated = new Date(current.time * 1000).toLocaleString(); }
     }
     $('.weather-detail').textContent = current
-      ? `${location.name} · ${label}  ${number(current.temperature_2m, '°C')}\n体感 ${number(current.apparent_temperature, '°C')}　湿度 ${number(current.relative_humidity_2m, '%')}\n风速 ${number(current.wind_speed_10m, ' km/h')}\n最高 ${number(data.daily?.temperature_2m_max?.[0], '°C')}　最低 ${number(data.daily?.temperature_2m_min?.[0], '°C')}\n数据时间 ${updated}（当地）${message ? '\n' + message : ''}`
+      ? `${label}  ${number(current.temperature_2m, '°C')}\n体感 ${number(current.apparent_temperature, '°C')}　湿度 ${number(current.relative_humidity_2m, '%')}\n风速 ${number(current.wind_speed_10m, ' km/h')}\n最高 ${number(data.daily?.temperature_2m_max?.[0], '°C')}　最低 ${number(data.daily?.temperature_2m_min?.[0], '°C')}\n数据时间 ${updated}（当地）${message ? '\n' + message : ''}`
       : message || '选择城市后显示天气';
     $('[data-refresh]').disabled = busy || !location;
   }
@@ -109,6 +127,20 @@
     finally { clearTimeout(timer); }
   });
   $('[data-locate]').addEventListener('click', () => {
+    if (window.DaynestCheckinMap?.locate) {
+      const button = $('[data-locate]'), version = generation;
+      button.disabled = true;
+      status('正在定位…');
+      window.DaynestCheckinMap.locate().then(point => {
+        if (!active() || version !== generation) return;
+        const name = [...new Set([point.city, point.district].filter(Boolean))].join('') || '当前位置';
+        const value = {name, latitude:+point.lat.toFixed(3), longitude:+point.lng.toFixed(3)};
+        if (!validLocation(value)) throw Error();
+        select(value);
+      }).catch(() => { if (version === generation) status('定位失败，请搜索城市'); })
+        .finally(() => { button.disabled = false; });
+      return;
+    }
     if (!navigator.geolocation) { status('浏览器不支持定位，请搜索城市'); return; }
     const button = $('[data-locate]'); button.disabled = true; status('等待定位授权…');
     navigator.geolocation.getCurrentPosition(position => {

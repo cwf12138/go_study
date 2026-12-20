@@ -1,7 +1,7 @@
 import { clockMinute, createCommuteStore, dayKey, durations, formatMinute, stages, summarize, validDay } from './mobile-commute-core.js';
 
 export function installMobileCommute() {
-  document.addEventListener('DOMContentLoaded', () => {
+  function mount() {
     const shortcuts = document.querySelector('#panel-dashboard .today-shortcuts');
     if (!shortcuts) return;
     const store = createCommuteStore(window.indexedDB);
@@ -11,8 +11,13 @@ export function installMobileCommute() {
     entry.type = 'button';
     entry.setAttribute('aria-haspopup', 'dialog');
     entry.setAttribute('aria-controls', 'commute-dialog');
-    entry.innerHTML = '<span aria-hidden="true">◷</span><strong>通勤打卡</strong><span aria-hidden="true">›</span>';
-    shortcuts.after(entry);
+    const mark = document.createElement('span');
+    mark.setAttribute('aria-hidden','true');
+    mark.append(window.DaynestIcons.create('timer'));
+    const label = document.createElement('b');
+    label.textContent = '通勤打卡';
+    entry.append(mark, label);
+    shortcuts.append(entry);
 
     const dialog = document.createElement('dialog');
     dialog.id = 'commute-dialog';
@@ -262,5 +267,7 @@ export function installMobileCommute() {
       paint();
       paintStats();
     });
-  }, { once: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once:true });
+  else mount();
 }

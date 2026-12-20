@@ -17,7 +17,11 @@ let api,browser,page,release;const report={schema_version:1,started_at:new Date(
  const open=async(p,id)=>{await p.evaluate(id=>DaynestCalendarEvents.open(id),id);await p.waitForFunction(()=>!document.getElementById('calendar-event-form').hidden);},close=async p=>{await p.click('#calendar-dialog-close');await p.waitForFunction(()=>!document.getElementById('calendar-event-dialog').open);};
  const save=async p=>{await p.click('#calendar-event-save');await p.waitForFunction(()=>!document.getElementById('calendar-event-save').disabled&&document.getElementById('calendar-editor-status').textContent.startsWith('已提交服务'));};
  const rows=p=>p.evaluate(()=>DaynestCalendarEditorCore.commands(localStorage,DaynestHTTP.capture()).read());
- const openRecovery=async p=>{await p.click('#calendar-filter-open');await p.click('#calendar-recovery-open');};
+ const openRecovery=async p=>{
+   if(await p.locator('#calendar-local-data #calendar-recovery-open').count()){await p.click('#diagnostics-open');await p.click('#dg-tab-data');}
+   else await p.click('#calendar-filter-open');
+   await p.click('#calendar-recovery-open');
+ };
  const chooseRecovery=async p=>{await openRecovery(p);await p.locator('.calendar-command-item').first().click();await p.waitForFunction(()=>!document.getElementById('calendar-event-form').hidden);};
  const series=await json('/api/v1/calendar/events',a.token,'POST',{
    title:'每周例会',start_at:today+'T14:00:00.123456789+08:00',end_at:today+'T15:00:00.123456789+08:00',repeat_rule:'weekly'
@@ -57,7 +61,7 @@ let api,browser,page,release;const report={schema_version:1,started_at:new Date(
  await page.waitForFunction(()=>document.getElementById('calendar-event-title').value==='改期例会');
  await page.fill('#calendar-event-description','这次才使用的新议程');
  await page.reload();await page.waitForFunction(()=>!!window.DaynestAccount?.current?.());
- await page.click('#calendar-filter-open');await page.click('#calendar-drafts-open');
+ await page.click('#diagnostics-open');await page.click('#dg-tab-data');await page.click('#calendar-drafts-open');
  await page.locator('#cd-list button').filter({hasText:'改期例会'}).first().click();
  await page.click('#cd-restore');
  await page.waitForFunction(()=>!document.getElementById('calendar-editor-review').hidden&&document.getElementById('calendar-event-description').value==='这次才使用的新议程');

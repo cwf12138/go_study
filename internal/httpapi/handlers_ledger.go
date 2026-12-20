@@ -11,7 +11,7 @@ func (s *Server) listLedger(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, 200, envelope{"data": items})
+	writeJSON(w, 200, envelope{"data": items, "daily_balances": true})
 }
 func (s *Server) saveLedger(w http.ResponseWriter, r *http.Request) {
 	var in service.SaveLedgerInput

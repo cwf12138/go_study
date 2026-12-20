@@ -40,6 +40,6 @@ const ok=data=>({status:200,ok:true,json:async()=>({data})});
  let historyCalls=0;api.state.detail={date:api.state.selected};respond=url=>{historyCalls++;assert(url.startsWith('/api/v1/calendar/days/'));return Promise.resolve(ok({history:[{year:2020,text:'fixture history'}],history_source:'fixture source'}));};
  await api.loadHistory(api.state.selected);assert(node('#calendar-history').innerHTML.includes('fixture history'));await api.loadHistory(api.state.selected);assert.equal(historyCalls,1,'usable history should be cached');
  api.state.detail={date:'2026-10-19'};let finishHistory;respond=()=>new Promise(resolve=>finishHistory=resolve);const lateHistory=api.loadHistory('2026-10-19');api.state.detail={date:'2026-10-20'};finishHistory(ok({history:[{year:2020,text:'stale history'}]}));await lateHistory;assert(!node('#calendar-history').innerHTML.includes('stale history'));
- const html=fs.readFileSync(path.join(root,'index.html'),'utf8');for(const id of nodes.keys()){if(id.startsWith('#'))assert(html.includes('id="'+id.slice(1)+'"'),id);}
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');for(const id of nodes.keys()){if(id.startsWith('#'))assert(html.includes('id="'+id.split(/\s/)[0].slice(1)+'"'),id);}
  console.log('Calendar interactions passed: rapid navigation, stale detail rejection, source/search filtering, keyboard date hooks and account-response guard.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

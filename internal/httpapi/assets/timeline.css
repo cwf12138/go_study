@@ -1,5 +1,20 @@
 .dn-icon { display: inline-block; width: 1.25em; height: 1.25em; flex: none; vertical-align: -.2em; }
 .trail-place-hub { width: 100%; max-width: 740px; margin-inline: auto; }
+#visited-search { width:100%; margin:14px 0 6px; min-height:44px; background:var(--dn-background,var(--canvas)); border:1px solid transparent; border-radius:13px; padding-inline:14px; font-size:16px; color:var(--ink); }
+#visited-status { color:var(--muted); font-size:13px; }
+#visited-status:empty { display:none; }
+#visited-list > button:first-child { border-top:0; }
+#visited-list .trail-chronology-row { min-height:74px; }
+#visited-list strong { font-size:16px; }
+#visited-list .trail-place-name { gap:5px; }
+#quick-visit-dialog .quick-kinds { display:grid; grid-template-columns:1fr 1fr; gap:4px; background:var(--dn-background,var(--canvas)); border-radius:14px; padding:4px; }
+#quick-visit-dialog .quick-kinds button { display:flex; align-items:center; justify-content:center; gap:6px; color:var(--muted); background:none; border:0; border-radius:11px; padding:4px; font-size:14px; }
+#quick-visit-dialog .quick-kinds button[aria-pressed=true] { background:var(--paper); color:var(--dn-accent,var(--ink)); font-weight:700; box-shadow:0 2px 6px #18314218; }
+#quick-visit-dialog [data-quick-storage] { margin-top:-5px; text-align:center; font-size:12px; }
+@media(max-width:480px){
+  .trail-place-tabs .dn-icon { display:none; }
+  .trail-home-header button.primary { font-size:15px; min-height:48px; }
+}
 .trail-atlas {
   display: grid; align-content: space-between; position: relative; isolation: isolate; overflow: hidden;
   min-height: 176px; padding: 20px; border-radius: 22px; gap: 18px;
@@ -38,8 +53,10 @@
 .trail-place-tabs button[aria-selected="true"] {
   border-color: var(--line); background: var(--paper); color: var(--dn-accent,#155344); font-weight: 700; box-shadow: 0 2px 4px #173c3110;
 }
-.trail-record-pane { position: relative; min-width: 0; padding-top: 53px; }
-.trail-record-title { position: absolute; left: 0; top: 18px; margin: 0; color: var(--ink); font-size: 17px; }
+.trail-record-pane { position: relative; min-width: 0; padding-top: 56px; }
+.trail-record-title { position: absolute; left: 0; top: 17px; margin: 0; color: var(--ink); font-size: 16px; }
+.trail-reset { position: absolute; inset: 6px 0 auto auto; min-height: 44px; padding: 0 9px; background: none; border: 0; color: var(--dn-accent,var(--blue)); font-size: 13px; }
+.trail-reset:not([hidden]) + details summary { right: 48px; font-weight: 600; color: var(--dn-accent,var(--blue)); }
 .trail-place-filter { margin: 0 0 9px; }
 .trail-place-filter summary {
   display: flex; align-items: center; gap: 5px; position: absolute; inset: 6px 0 auto auto; min-height: 44px;
@@ -95,11 +112,25 @@
 :root[data-theme="dark"] .trail-place-tabs button[aria-selected="true"] { color: var(--dn-accent,var(--ink)); }
 :root[data-theme="dark"] .trail-empty-mark,:root[data-theme="dark"] .trail-place-mark { background: var(--dn-accent-soft,#223a35); color: var(--dn-accent,#93cfb2); }
 .trail-chronology { padding-top: 12px; }
-.trail-controls { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: 8px; }
+.trail-controls { display: grid; grid-template-columns: minmax(0,1fr) minmax(106px,auto); gap: 8px; align-items: center; }
+.trail-month-nav { grid-column: 1/-1; display: grid; grid-template-columns: 44px minmax(0,1fr) 44px auto; align-items: center; gap: 2px; }
+.trail-month-nav button { display: grid; place-items: center; min-height: 44px; border: none; background: transparent; color: var(--ink); padding: 0; border-radius: 12px; }
+.trail-month-nav button:is(:hover,:active),#trail-current-month { background: var(--dn-accent-soft,#e1f2eb); color: var(--dn-accent,#155344); }
+#trail-current-month { padding-inline: 12px; margin-left: 4px; font-size: 14px; font-weight: 650; }
+#trail-month { width: 100%; text-align: center; font-weight: 700; padding: 0; border: 0; color: var(--ink); }
+#trail-month::-webkit-date-and-time-value { text-align: center; }
+#trail-total { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+#trail-kind { font-size: 14px; width: 100%; }
 .trail-controls :is(input,select) { min-width: 0; min-height: var(--dn-tap,44px); padding-inline: 8px; background: var(--paper); font-size: 16px; }
 #trail-status { font-size: 13px; color: var(--muted); }
 .trail-list { display: grid; gap: 8px; }
-.trail-day h4 { margin: 12px 0 0; padding-bottom: 5px; color: var(--muted); font-size: 13px; font-weight: 650; }
+.trail-day { min-width: 0; }
+.trail-day summary { display: flex; align-items: center; gap: 8px; cursor: pointer; min-height: 44px; color: var(--muted); font-size: 13px; list-style: none; }
+.trail-day summary::-webkit-details-marker { display: none; }
+.trail-day summary time { margin-right: auto; font-weight: 650; color: var(--ink); }
+.trail-day:not([open]) summary .dn-icon { transform: rotate(-90deg); }
+.trail-day:not([open]) { border-bottom: 1px solid var(--line); }
+.trail-controls { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .trail-chronology-row {
   display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 10px;
   width: 100%; min-height: 65px; padding: 8px 0; border: 0; border-top: 1px solid var(--line); text-align: start;
@@ -146,8 +177,49 @@ button.trail-chronology-row:hover { background: var(--dn-background,var(--canvas
 }
 #panel-timeline [hidden],#quick-visit-dialog [hidden] { display: none !important; }
 @media(max-width: 480px) {
-  .trail-atlas { padding: 17px; min-height: 164px; }
-  .trail-records { padding-inline: 13px; }
+  .trail-atlas { padding: 16px; min-height: 136px; gap: 14px; }
+  .trail-atlas-pin { width: 34px; height: 34px; top: 16px; font-size: 16px; }
+  .trail-records { margin-top: 10px; padding: 10px; }
+  .trail-chronology { padding-top: 6px; }
   .trail-home-header .primary { flex: 1; }
   #trail-checkin-dialog,#quick-visit-dialog { margin: auto auto max(9px,env(safe-area-inset-bottom)); }
 }
+
+/* The record toolbar must share normal flow with its list, including when filters expand. */
+#panel-timeline .trail-record-pane:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding-top:0}
+#panel-timeline .trail-record-pane > * {grid-column:1/-1;min-width:0}
+#panel-timeline .trail-record-pane .trail-record-title {position:static;grid-column:1;grid-row:1;line-height:44px}
+#panel-timeline .trail-record-pane .trail-reset {position:static;grid-column:2;grid-row:1}
+#panel-timeline .trail-place-filter summary {position:static;min-height:44px;padding:0}
+#panel-timeline .trail-record-pane.single-place > :is(.trail-reset,.trail-place-filter,.trail-record-title) {display:none}
+#panel-timeline .trail-place-card > summary,#panel-timeline .mall-list-item > summary {min-height:72px}
+#panel-timeline .trail-visit-row {grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px;padding:14px 0;scroll-margin-block:80px 120px}
+#panel-timeline .trail-visit-row > div:first-child {min-width:0;padding-top:4px;line-height:1.55}
+#panel-timeline .trail-visit-row :is(p,.mall-visit-note) {font-size:15px;color:var(--ink);line-height:1.55;overflow-wrap:anywhere}
+#panel-timeline .trail-visit-row:focus {outline:none}
+#panel-timeline .trail-visit-row:focus-visible {outline:2px solid var(--dn-link);outline-offset:1px}
+.visit-tools {display:flex;align-items:center}
+#panel-timeline .visit-tools button {display:grid;place-items:center;background:none;border:none;padding:0;color:var(--dn-link,var(--ink));width:44px;height:44px}
+#panel-timeline .visit-tools button:last-child {color:var(--muted)}
+#panel-timeline .visit-tools button:active {background:var(--dn-accent-soft)}
+#panel-timeline :is(.trail-place-name,.mall-list-name,.trail-chronology-row,.trail-day) {min-width:0;overflow-wrap:anywhere}
+#panel-timeline .trail-places-controls {display:flex;flex-wrap:wrap}
+#panel-timeline .trail-places-controls input {flex:2 1 135px}
+#panel-timeline .trail-places-controls select {flex:1 1 112px}
+#trail-checkin-dialog[open] {display:flex;flex-direction:column;overflow:hidden}
+#trail-checkin-dialog > header {flex:none}
+#trail-checkin-form {overflow:auto;min-height:0;overscroll-behavior:contain;grid-template-columns:minmax(0,1fr);padding-bottom:0}
+#trail-checkin-form footer {position:sticky;bottom:0;background:var(--paper);padding:10px 0 max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+#trail-checkin-form {scroll-padding-bottom:86px}
+#trail-checkin-form :is(input,textarea) {box-sizing:border-box;background:var(--dn-field,var(--canvas));min-height:46px;padding:10px;border-radius:8px;border:1px solid var(--line);color:var(--ink)}
+#trail-checkin-form label {font-size:14px;color:var(--muted)}
+#trail-checkin-form .trail-checkin-fields {grid-template-columns:minmax(0,1fr) minmax(155px,1.15fr)}
+#trail-checkin-form details {min-width:0;border-top:1px solid var(--line)}
+#trail-checkin-pin summary {color:var(--ink);font-size:15px;line-height:28px}
+#trail-point-state {float:right;font-size:13px;color:var(--muted)}
+#trail-checkin-form .trail-checkin-map-actions {display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 10px}
+#trail-checkin-pin a {display:inline-flex;align-items:center;min-height:44px;color:var(--dn-link,var(--ink))}
+#trail-clear-point {float:right}
+#trail-checkin-status {margin:0;overflow-wrap:anywhere}
+#trail-checkin-save {border-radius:8px}
+@media(max-width:360px){#trail-checkin-form .trail-checkin-fields {grid-template-columns:minmax(0,1fr)}}

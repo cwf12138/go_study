@@ -1,0 +1,96 @@
+﻿/* Web shell. Android supplies its own palette and navigation. */
+:root {
+  --dn-background:#fff; --dn-paper:#fff; --dn-field:#f5f8f7;
+  --dn-ink:#182d2b; --dn-muted:#536b68; --dn-line:#dce6e3;
+  --dn-accent:#087565; --dn-accent-soft:#def4ed; --dn-on-accent:white;
+  --dn-record-tint:#ffedf0; --dn-record-mark:#983b58;
+  --dn-study-tint:#eaf1ff; --dn-study-mark:#315995;
+  --dn-card-radius:8px; --dn-control-radius:7px;
+}
+:root[data-theme="dark"] {
+  --dn-background:#121b1a; --dn-paper:#172321; --dn-field:#20302e;
+  --dn-ink:#eff8f6; --dn-muted:#acbfbb; --dn-line:#354845;
+  --dn-accent:#78dfc5; --dn-accent-soft:#1c423a; --dn-on-accent:#102a24;
+}
+body, #app-view .workspace, #auth-view { background:var(--paper); color:var(--ink) }
+body *,body *::before,body *::after { letter-spacing:0!important }
+#auth-view:not(.hidden) {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  min-height:100dvh; gap:28px; padding:32px 20px; margin:auto;
+}
+#auth-view > .hero, #auth-view .auth-card {
+  width:min(100%,360px); min-height:0; padding:0; background:none;
+  border:0; box-shadow:none; border-radius:0;
+}
+#auth-view .hero { display:flex; justify-content:center; align-items:center; gap:10px }
+#auth-view .hero::before,#auth-view .hero::after { display:none }
+#auth-view .hero h1 { font-size:28px; line-height:1.3; margin:0; color:var(--ink) }
+#auth-view h1 span { color:var(--dn-accent); font-size:24px }
+#auth-view .tabs { background:var(--dn-field); padding:4px; border-radius:8px }
+#auth-view .tab { color:var(--muted); border-radius:6px; font-size:14px }
+#auth-view .tab.active { background:var(--paper); color:var(--dn-accent); box-shadow:0 1px 4px #102e2420 }
+#auth-view input,#auth-view .primary { border-radius:7px; min-height:46px; font-size:16px }
+#auth-view .auth-form label { font-size:14px }
+#app-sidebar.sidebar { background:var(--dn-field); color:var(--ink); border-right:1px solid var(--line) }
+#app-sidebar :is(.brand,.nav-link,.navigation-manage,.nav-group-more) { color:var(--ink); border-radius:7px }
+#app-sidebar :is(.brand small,.nav-group-label,.sidebar-footer,.navigation-manage span) { color:var(--muted) }
+#app-sidebar .nav-link:is(.active,:hover), #app-sidebar .navigation-manage:hover { background:var(--dn-accent-soft); color:var(--dn-accent) }
+#app-sidebar .navigation-manage { border-color:var(--line); background:var(--paper) }
+#app-sidebar .nav-group button:not(.nav-link) { color:var(--muted) }
+#page-kicker, #panel-dashboard .eyebrow { display:none }
+#app-view .workspace > .topbar { padding-block:12px; gap:10px; box-shadow:none }
+#app-view #page-title { font-size:21px; margin:0; overflow-wrap:anywhere }
+#app-view .topbar .user-actions:not(.topbar-glance) { gap:6px; flex-wrap:wrap }
+#app-view .topbar :is(#mobile-menu,#diagnostics-open,#command-trigger,#content-search-trigger,#theme-toggle,#logout) {
+  min-width:38px; min-height:38px; border-radius:6px; background:transparent;
+  color:var(--ink); border:0; padding:6px; justify-content:center; align-items:center;
+}
+#app-view .topbar :is(#mobile-menu,#diagnostics-open,#command-trigger,#content-search-trigger,#theme-toggle,#logout):hover { background:var(--dn-accent-soft) }
+#app-view .topbar .dn-icon { width:20px; height:20px; display:block }
+#app-view #diagnostics-open span,#app-view #content-search-trigger span:first-child { display:grid; place-items:center; color:var(--ink) }
+#app-view #topbar-glance > button { border:0; border-radius:7px; min-height:46px; padding-block:5px }
+#app-view .app-sync-bar:not(.sync-warning) { padding:0; gap:8px; margin:0 0 12px; border:0; align-items:center; justify-content:flex-end; flex-wrap:wrap }
+#app-view #main-content { padding-top:12px }
+#panel-dashboard .today-heading { background:none; padding:0; margin-bottom:16px }
+#today-date { font-size:22px; margin:0; color:var(--ink) }
+#panel-dashboard .today-shortcuts { grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:24px }
+#panel-dashboard .today-shortcuts button {
+  display:flex; justify-content:center; align-items:center; gap:8px; padding:10px 4px;
+  background:var(--dn-accent-soft); color:var(--dn-accent); border:0; border-radius:8px;
+}
+#panel-dashboard .today-shortcuts button:nth-child(2) { background:var(--dn-study-tint); color:var(--dn-study-mark) }
+#panel-dashboard .today-shortcuts button:nth-child(3) { background:var(--dn-record-tint); color:var(--dn-record-mark) }
+#panel-dashboard .today-shortcuts button:nth-child(4) { background:var(--dn-gold-soft); color:var(--dn-gold) }
+#panel-dashboard .today-shortcuts button:hover { transform:none; box-shadow:inset 0 0 0 1px currentColor }
+#panel-dashboard .today-shortcuts span { background:none; color:inherit; width:30px; height:30px }
+#panel-dashboard .today-grid { gap:0 32px; margin-bottom:0 }
+#panel-dashboard .today-grid > article {
+  background:none; box-shadow:none; border-radius:0; border:0; border-top:1px solid var(--line);
+  min-width:0; padding:18px 0 24px; margin:0; overflow-wrap:anywhere;
+}
+#panel-dashboard .today-grid h3 { font-size:17px; margin:0 }
+#panel-dashboard .surface-head { align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px }
+#panel-dashboard .text-button { color:var(--dn-accent); font-size:13px; background:none; border:0; padding:4px }
+#panel-dashboard .today-empty { min-height:0; text-align:left; font-size:14px; padding:12px 0; margin:0; color:var(--muted); background:none; border:0 }
+#panel-dashboard .today-row { overflow-wrap:anywhere; min-width:0; height:auto }
+#panel-dashboard .today-todo-title { white-space:normal; overflow-wrap:anywhere; text-align:left }
+#today-capture { display:grid; grid-template-columns:minmax(0,1fr) 42px; gap:6px; margin-bottom:6px }
+#today-capture input { min-width:0; font-size:16px; border-radius:7px }
+#today-capture button { display:grid; place-items:center; padding:0; min-height:42px }
+#panel-dashboard .metric-card { border-radius:8px; box-shadow:none }
+#toast.product-toast:not(.error) { background:#1b4039; color:white; border-radius:8px }
+@media(max-width:760px) {
+  #app-view .workspace > .topbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 12px }
+  #app-view .topbar > .user-actions:not(.topbar-glance) { margin-left:auto; gap:0 }
+  #app-view .topbar :is(#theme-toggle-label,#content-search-trigger span:nth-child(2),#user-name) { display:none }
+  #app-view #topbar-glance { order:5; width:100%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
+  #app-view #topbar-glance > button { width:100%; min-width:0; padding:6px 3px; gap:3px; justify-content:center; height:auto; min-height:40px }
+  #app-view #topbar-glance :is(.holiday-icon,.holiday-copy small,.gr-trigger-copy small,.weather-copy small) { display:none }
+  #app-view #topbar-glance :is(strong,b) { white-space:normal; font-size:12px; overflow-wrap:anywhere }
+  #panel-dashboard .today-shortcuts { gap:6px; margin-bottom:16px }
+  #panel-dashboard .today-shortcuts button { flex-direction:column; gap:4px; padding:8px 1px }
+  #panel-dashboard .today-shortcuts b { font-size:13px }
+  #panel-dashboard .today-grid { grid-template-columns:minmax(0,1fr) }
+  #panel-dashboard .today-grid > article { padding:14px 0 }
+  #today-date { font-size:19px }
+}

@@ -7,7 +7,10 @@
   let owner = null, editor = null, generation = 0, busy = false, controller = null, returnFocus = null;
   const current = () => !!owner && H.current(owner), store = context => C.commands(localStorage, context);
   const notify = (text, error = false) => window.DaynestUI?.notify(text, error ? 'error' : 'success');
-  function status(text) { $('calendar-editor-status').textContent = text; }
+  function status(text) {
+    $('calendar-editor-status').textContent = text;
+    if (editor && (editor.review || editor.deleted || editor.command || H.authExpired())) $('calendar-event-export').hidden = false;
+  }
   function changed(signal = true) {
     const context = H.capture();
     document.dispatchEvent(new CustomEvent('daynest:calendar-events-changed', { detail: { server: context.server, userID: context.userID } }));
@@ -15,9 +18,13 @@
   }
   function refreshBadge() {
     const context = H.capture(), button = $('calendar-recovery-open');
+    const place = pending => {
+      const container = pending ? document.querySelector('#calendar-filter-fields .calendar-extra-actions') : $('calendar-local-data');
+      if (button.parentElement !== container) container.append(button);
+    };
     if (!context.userID) { button.hidden = true; return; }
-    try { const rows = store(context).read(); const pending=rows.filter(row=>!row.confirmed||row.missing).length; button.hidden = !rows.length; button.textContent = pending?`待核对日程 · ${pending}`:`新建记录 · ${rows.length}`; }
-    catch (_) { button.hidden = false; button.textContent = '本机日程记录需要检查'; }
+    try { const rows = store(context).read(); const pending=rows.filter(row=>!row.confirmed||row.missing).length; place(pending); button.hidden = !rows.length; button.textContent = pending?`待核对日程 · ${pending}`:`新建记录 · ${rows.length}`; }
+    catch (_) { place(true); button.hidden = false; button.textContent = '本机日程记录需要检查'; }
   }
   function contract(event, context, id, uncertain = false) {
     if (!C.valid(event, context.userID) || id && event.id !== id) { const error = Error('日程响应与原记录不一致，请先核对结果。'); error.uncertain = uncertain; throw error; }
@@ -91,7 +98,7 @@
     const resource = editor?.onlyThis ? `${editor.base.id}/occurrences/${encodeURIComponent(editor.originalStart)}` : editor?.base?.id;
     window.DaynestSaveStatus?.bind(proof, "calendar/events", resource);
     $('calendar-dialog-close').disabled = busy;
-    $('calendar-event-cancel').disabled = busy;
+
     if (!editor) return;
     const single = editor.onlyThis;
     const canSwitch = !!editor.originalStart && !!editor.base && !editor.deleted;
@@ -119,10 +126,15 @@
     $('calendar-command-clear').disabled = busy;
     $('calendar-event-repeat-until').disabled = $('calendar-event-repeat').value === 'none';
     const all = $('calendar-event-all-day').checked, repeated = $('calendar-event-repeat').value !== 'none';
-    $('calendar-start-label').textContent = all ? '开始日期' : '开始 · 北京时间';
-    $('calendar-end-label').textContent = all ? '结束日期 · 含当天' : '结束 · 北京时间';
+    $('calendar-event-repeat-until').closest('label').hidden = !repeated;
+    const hasReminder = Number($('calendar-event-reminder').value) > 0;
+    const phoneSettings = document.getElementById('calendar-phone-settings');
+    if (phoneSettings) phoneSettings.hidden = !hasReminder;
+    $('calendar-web-reminder').hidden = !hasReminder || !!window.DaynestMobile;
+    $('calendar-start-label').textContent = all ? '开始日期' : '开始';
+    $('calendar-end-label').textContent = all ? '结束日期 · 含当天' : '结束';
     const scope = single ? `仅本次 · 原定 ${C.wall(editor.originalStart).replace('T', ' ')} · 北京时间` :
-      repeated ? '重复日程：编辑和删除作用于整组；开始与结束是首次安排。' : '个人日程 · 按北京时间（UTC+08:00）安排。';
+      repeated ? '重复日程：编辑和删除作用于整组；开始与结束是首次安排。' : '';
     $('calendar-editor-scope').textContent = scope + (all ? ' 全天日期包含结束当天。' : '') + (editor.command ? ' 原提交内容已固定，核对前不会再次创建。' : '');
   }
   function option(id, value, label) {
@@ -133,6 +145,7 @@
     applyFields(C.editable(event));
   }
   function applyFields(v) {
+    $('calendar-event-more').open = Boolean(v.location || v.category !== '生活' || v.color !== '#5b81ff');
     editor.mode = v.all_day;
     $('calendar-event-all-day').checked = v.all_day;
     $('calendar-event-start').type = $('calendar-event-end').type = v.all_day ? 'date' : 'datetime-local';
@@ -144,7 +157,10 @@
   }
   function clear() {
     generation++; controller?.abort(); controller = null; owner = null; editor = null; busy = false;
-    form.reset(); form.querySelectorAll('option[data-calendar-custom]').forEach(option=>option.remove()); $('calendar-event-id').value = ''; $('calendar-event-fields').disabled = false; $('calendar-dialog-close').disabled = false; $('calendar-event-cancel').disabled = false;
+    $('calendar-event-more').open = false;
+    $('calendar-event-export').hidden = true;
+    $('calendar-web-reminder').hidden = true;
+    form.reset(); form.querySelectorAll('option[data-calendar-custom]').forEach(option=>option.remove()); $('calendar-event-id').value = ''; $('calendar-event-fields').disabled = false; $('calendar-dialog-close').disabled = false;
     $('calendar-command-list').replaceChildren(); $('calendar-command-list').hidden = true;
     $('calendar-event-remote').textContent = ''; $('calendar-editor-status').textContent = ''; $('calendar-draft-status').textContent = ''; $('calendar-editor-scope').textContent = '';
     $('calendar-scope-actions').hidden = true;
@@ -155,7 +171,7 @@
   }
   function close() {
     if (busy) return;
-    if (editor?.dirty && !confirm('当前日程修改尚未提交。请确认本机草稿已保留或已导出，确定关闭？')) return;
+    if (editor?.dirty && !confirm('日程尚未保存，确定关闭？')) return;
     const focus = returnFocus; clear(); refreshBadge(); (focus?.isConnected?focus:$('calendar-create'))?.focus?.();
   }
   function begin(title) {
@@ -186,7 +202,7 @@
   }
   async function open(id = '', selected = C.day(new Date().toISOString()), minutes = null, originalStart = '', onlyThis = false) {
     if (!id) { try { if (store(H.capture()).read().some(row=>!row.confirmed||row.missing)) return recovery(); } catch (error) { notify(error.message, true); return; } }
-    const turn = begin(onlyThis ? '编辑本次日程' : id ? '编辑日程' : '留一段时间给它'); if (turn === null) return;
+    const turn = begin(onlyThis ? '编辑本次日程' : id ? '编辑日程' : '新建日程'); if (turn === null) return;
     window.DaynestCalendarDrafts?.begin();
     const context = owner; controller = new AbortController(); status(id ? '正在读取日程原文与版本…' : '先安排时间，再从容准备。');
     try {
@@ -197,7 +213,7 @@
       if (turn !== generation || !current()) return;
       editor = { base: id ? event : null, originalStart, onlyThis, command: null, remote: null, review: false, missing: false, deleted: false, loading: false, dirty: false, sequence: 0 };
       if (!id) editor.requestID = window.DaynestCalendarDraftCore.writerID();
-      form.hidden = false; fill(event); status(id ? '保存时核对读取的完整版本；未改动的时间保留原有精度。' : '输入后可从本机草稿继续。点击创建时会保留提交记录，方便核对结果。'); $('calendar-event-title').focus();
+      form.hidden = false; fill(event); status('');
       return true;
     } catch (error) { if (turn === generation && current()) status(error.message); }
     finally { if (turn === generation) controller = null; }
@@ -223,7 +239,7 @@
     }
     store(owner).markConfirmed(row); editor.command = null; editor.base = result.event; editor.review = false; editor.remote = null; editor.deleted = false;
     retireCreateDrafts(row);
-    fill(result.event); status(result.created ? '日程已创建，原内容与确认标记继续保留在本机。' : '已找到原日程，没有再次创建；当前显示最新内容，原提交仍在本机。'); changed(); refreshBadge();
+    fill(result.event); status(result.created ? '日程已创建。' : '已找到原日程，没有再次创建；当前显示最新内容，原提交仍在本机。'); changed(); refreshBadge();
   }
   function retireCreateDrafts(row) {
     const source = editor.draftSource;
@@ -245,7 +261,7 @@
         const journal = store(context);
         const prior = journal.read().find(row => row.request_id === e.requestID);
         if (prior) {
-          status('这份草稿已有提交记录。请从日历筛选菜单打开新建记录进行核对，当前输入可继续导出。');
+          status('这份草稿已有提交记录。请到「视图」核对待处理日程，或到数据中心查看新建记录。');
           return;
         }
         e.command = journal.put(body, e.requestID);
@@ -277,6 +293,7 @@
       if (turn !== generation || !current()) return;
       if (error.status === 409 && error.code !== 'invalid_state' || error.uncertain || e.command) { e.review = true; e.remote = null; $('calendar-event-remote').textContent = '尚未读取最新结果。'; }
       if (error.status === 404 && error.code === 'not_found' && e.base) e.deleted = true;
+      $('calendar-event-export').hidden = false;
       status(explain(error));
     } finally { if (turn === generation) { busy = false; controller = null; render(); refreshBadge(); } }
   }
@@ -348,7 +365,7 @@
     }
     editor.mode = v.all_day; render();
   });
-  $('calendar-dialog-close').addEventListener('click', close); $('calendar-event-cancel').addEventListener('click', close);
+  $('calendar-dialog-close').addEventListener('click', close);
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
   $('calendar-event-check').addEventListener('click', check); $('calendar-command-retry').addEventListener('click', retry); $('calendar-event-delete').addEventListener('click', removeEvent);
   $('calendar-recovery-open').addEventListener('click', recovery);
@@ -385,7 +402,11 @@
     if (event.key === C.PREFIX + 'changed') try { const v = JSON.parse(event.newValue), context = H.capture(); if (v.server === context.server && v.userID === context.userID) changed(false); } catch (_) {}
   });
   window.DaynestCalendarDrafts?.connect({
-    read, notice: text => { $('calendar-draft-status').textContent = text; },
+    read, notice: text => {
+      const failed = Boolean(text?.includes('未能保存'));
+      $('calendar-draft-status').textContent = failed ? text : '';
+      if (failed) $('calendar-event-export').hidden = false;
+    },
     readDraft(record) {
       return record.originalStart ? readOccurrence(record.base.id, record.originalStart) : read(record.base.id);
     },

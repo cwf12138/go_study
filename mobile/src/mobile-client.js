@@ -101,21 +101,25 @@ export function boot({ Http, App, Files, defaultServer = '', appVersion = '' }) 
     const setup = document.createElement('dialog'); setup.id = 'mobile-connection'; setup.className = 'mobile-connection'; setup.setAttribute('aria-labelledby', 'mobile-title');
     setup.innerHTML = `
       <header><h2 id="mobile-title">服务连接</h2><button id="mobile-close" type="button" aria-label="关闭连接设置">×</button></header>
-      <dl class="mobile-compatibility">
-        <div><dt>App 版本</dt><dd id="mobile-compat-app"></dd></div>
-        <div><dt>服务版本</dt><dd id="mobile-compat-build">待检查</dd></div>
-        <div><dt>连接协议</dt><dd id="mobile-compat-protocol"></dd></div>
-        <div><dt>检查地址</dt><dd id="mobile-compat-origin">—</dd></div>
-      </dl>
       <form id="mobile-form">
+        <p id="mobile-state" role="status" aria-live="polite"></p>
+        <button id="mobile-connect" type="submit">连接服务</button>
         <details id="mobile-advanced">
           <summary>编辑服务地址</summary>
           <label>服务地址<input id="mobile-server" type="url" inputmode="url" placeholder="https://example.com" maxlength="500" required autocomplete="off" spellcheck="false"></label>
           <label id="mobile-http-notice" class="mobile-consent"><input id="mobile-consent" type="checkbox"><span>我确认正在使用可信的局域网。通过 HTTP 传输的登录信息和记录不会加密。</span></label>
         </details>
-        <p id="mobile-state" role="status" aria-live="polite"></p>
-        <button id="mobile-connect" type="submit">连接服务</button>
       </form>
+      <details id="mobile-connection-details">
+        <summary>连接详情</summary>
+        <dl class="mobile-compatibility">
+          <div><dt>App 版本</dt><dd id="mobile-compat-app"></dd></div>
+          <div><dt>服务版本</dt><dd id="mobile-compat-build">待检查</dd></div>
+          <div><dt>连接协议</dt><dd id="mobile-compat-protocol"></dd></div>
+          <div><dt>检查地址</dt><dd id="mobile-compat-origin">—</dd></div>
+        </dl>
+        <button id="mobile-open-diagnostics" class="quiet" type="button" hidden>打开诊断报告</button>
+      </details>
       <button id="mobile-offline" type="button" class="mobile-offline-button">离线资料</button>`;
     document.body.append(setup);
     const reader=document.createElement('dialog');reader.id='mobile-offline-reader';reader.className='mobile-offline-reader';reader.setAttribute('aria-label','离线资料');
@@ -143,13 +147,23 @@ export function boot({ Http, App, Files, defaultServer = '', appVersion = '' }) 
     document.querySelector('.workspace').prepend(bar);
     let foregroundCheck;
     function updateConnectionStatus(online) {
-      bar.dataset.connectionState = online ? 'online' : 'offline';
+      const next = online ? 'online' : 'offline';
+      if (next === bar.dataset.connectionState) return;
+      bar.dataset.connectionState = next;
       bar.textContent = online ? '已连接服务 · 连接设置' : '服务暂不可达 · 检查连接';
+      window.dispatchEvent(new Event('daynest:connection-status'));
     }
-    function controls() { $('connect').disabled = busy; $('connect').textContent = fatal ? '重新加载' : busy ? '正在连接…' : '连接服务'; $('server').disabled = busy; $('consent').disabled = busy; $('close').disabled = busy; $('close').hidden = fatal && !authVisible(); $('offline').disabled = !connection; $('http-notice').hidden = !$('server').value.startsWith('http:'); }
-    function openSettings() { if (!setup.open) setup.showModal(); controls(); }
+    function controls() { $('connect').disabled = busy; $('connect').textContent = fatal ? '重新加载' : busy ? '正在连接…' : connection && $('server').value === connection.server ? '检查连接' : '连接服务'; $('server').disabled = busy; $('consent').disabled = busy; $('close').disabled = busy; $('close').hidden = fatal && !authVisible(); $('offline').disabled = !connection; $('http-notice').hidden = !$('server').value.startsWith('http:'); }
+    function openSettings() {
+      if (!setup.open) {
+        $('connection-details').open = false;
+        $('open-diagnostics').hidden = authVisible() || !token();
+        setup.showModal();
+      }
+      controls();
+    }
     window.DaynestMobile.openConnectionSettings=openSettings;
-    window.DaynestMobile.getConnectionInfo=()=>({server:connection?.server||''});
+    window.DaynestMobile.getConnectionInfo=()=>({server:connection?.server||'',state:bar.dataset.connectionState||'unknown'});
     function closeReader() { reader.close(); }
     window.DaynestMobile.openOfflineReader = () => {
       if (!connection) { state('请先在线登录一次，再使用离线资料。'); return; }
@@ -226,7 +240,9 @@ export function boot({ Http, App, Files, defaultServer = '', appVersion = '' }) 
       finally { busy = false; controls(); }
     }
     $('form').addEventListener('submit', connect); bar.addEventListener('click', openSettings); $('close').addEventListener('click', () => setup.close());
+    $('open-diagnostics').addEventListener('click', () => document.getElementById('diagnostics-open')?.click());
     setup.addEventListener('cancel', event => { if (busy || (fatal && !authVisible())) event.preventDefault(); });
+    $('server').addEventListener('invalid', () => { $('advanced').open = true; });
     $('server').addEventListener('input', () => { $('consent').checked = false; controls(); });
     try {
       const saved = JSON.parse(localStorage.getItem(configKey) || 'null');

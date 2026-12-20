@@ -54,7 +54,7 @@ func TestHomeAndStaticAssetsAreServed(t *testing.T) {
 		{"product-polish.css", ".product-field-error", "text/css"},
 		{"gentle-reminders-core.js", "window.DaynestReminders", "javascript"},
 		{"gentle-reminders-motion.js", "window.DaynestReminderMotion", "javascript"},
-		{"gentle-reminders.js", "daynest:focus-changed", "javascript"},
+		{"gentle-reminders.js", "window.DaynestGentleNative", "javascript"},
 		{"gentle-reminders.css", ".gr-dialog", "text/css"},
 	} {
 		t.Run(asset.name, func(t *testing.T) {

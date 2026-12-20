@@ -77,7 +77,10 @@ export function installMobileReminders(App, native) {
       return button;
     };
     tools.append(makeOpen('手机日程提醒'));
-    document.getElementById('calendar-event-reminder')?.closest('.calendar-form-row')?.after(makeOpen('设置手机提醒'));
+    const phoneSettings = makeOpen('手机提醒设置');
+    phoneSettings.id = 'calendar-phone-settings';
+    phoneSettings.hidden = true;
+    document.getElementById('calendar-event-reminder')?.closest('.calendar-form-row')?.append(phoneSettings);
 
     const toggle = dialog.querySelector('#mobile-reminder-toggle'), reload = dialog.querySelector('#mobile-reminder-sync');
     const settings = dialog.querySelector('#mobile-reminder-settings'), exactSettings = dialog.querySelector('#mobile-reminder-exact');

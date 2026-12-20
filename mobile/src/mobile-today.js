@@ -38,9 +38,11 @@ function button(className, text, onClick) {
 
 export function installMobileToday() {
   let agenda, current, expanded = false;
+
   function mount() {
     agenda = document.getElementById('today-agenda');
     agenda.removeAttribute('role');
+
     agenda.closest('.today-agenda').querySelector('[data-goto="calendar"]').addEventListener('click', () => {
       if (current) window.dispatchEvent(new CustomEvent('daynest:calendar-date', { detail: { date: current.day } }));
     });
@@ -93,7 +95,7 @@ export function installMobileToday() {
     const contents = document.createDocumentFragment();
     if (!expanded && lead) contents.append(agendaButton(lead, day, now, true));
     for (const row of rows) contents.append(agendaButton(row, day, now, row === lead));
-    if (!lead && !rows.length) contents.append(element('p', 'mobile-today-empty', model.agenda.length ? '今天的日程均已结束。' : '今天还没有安排。'));
+    if (!lead && !rows.length) contents.append(element('p', 'mobile-today-empty', model.agenda.length ? '今天的日程已全部结束' : '暂无日程'));
     if (expanded || model.agenda.length > rows.length + Number(!!lead)) {
       const more = button('text-button mobile-today-more', expanded ? '收起日程' : `查看今天全部 ${model.agenda.length} 项`, () => {
         expanded = !expanded;
@@ -113,7 +115,7 @@ export function installMobileToday() {
   window.DaynestMobileToday = {
     render(data) {
       if (!agenda) mount();
-      if (current && data.day !== current.day) expanded = false;
+      if (data.day !== current?.day) { expanded = false; }
       current = data;
       paint();
     },

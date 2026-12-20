@@ -56,6 +56,8 @@ if (!content.includes('android:name=".GentleReminderReceiver"')) content = conte
 content = content.replace(/<receiver android:name="\.GentleReminderReceiver"[\s\S]*?<\/receiver>/, receiver =>
   receiver.includes('SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED') ? receiver : receiver.replace('</intent-filter>',
     '    <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />\n            </intent-filter>'));
+if (!content.includes('android:name=".GentleReminderReceiver$Recovery"')) content = content.replace('</application>', `    <service android:name=".GentleReminderReceiver$Recovery" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true" />
+    </application>`);
 fs.writeFileSync(manifest, content);
 const styles = path.join(android, 'app/src/main/res/values/styles.xml');
 let style = fs.readFileSync(styles, 'utf8');
