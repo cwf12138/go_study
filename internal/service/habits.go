@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -122,6 +123,9 @@ func (s *Service) ListHabits(ctx context.Context, user string) ([]HabitView, err
 	return result, nil
 }
 func (s *Service) CheckHabit(ctx context.Context, user, id, date string, checked bool) (HabitView, error) {
+	return s.RecordHabit(ctx, user, id, date, checked, false)
+}
+func (s *Service) RecordHabit(ctx context.Context, user, id, date string, checked, failed bool) (HabitView, error) {
 	h, err := s.repo.HabitByID(ctx, id)
 	if err != nil {
 		return HabitView{}, err
@@ -138,7 +142,7 @@ func (s *Service) CheckHabit(ctx context.Context, user, id, date string, checked
 	if err != nil || d.Format("2006-01-02") != date || date < h.StartDate || date > now.In(zone).Format("2006-01-02") {
 		return HabitView{}, fmt.Errorf("%w: 只能记录创建日起至今天的日期", domain.ErrInvalidInput)
 	}
-	h, err = s.repo.SetHabitCheck(ctx, user, id, date, checked, now.UTC())
+	h, err = s.repo.SetHabitCheck(ctx, user, id, date, checked, failed, now.UTC())
 	if err != nil {
 		return HabitView{}, err
 	}
@@ -157,6 +161,9 @@ func habitView(h domain.Habit, now time.Time) HabitView {
 		zone = time.UTC
 	}
 	today := now.In(zone).Format("2006-01-02")
+	if h.FailedDates == nil {
+		h.FailedDates = []string{}
+	}
 	v := HabitView{Habit: h, Today: today}
 	if v.WeeklyTarget == 0 {
 		v.WeeklyTarget = 7
@@ -200,7 +207,7 @@ func habitView(h domain.Habit, now time.Time) HabitView {
 		previous = key
 	}
 	d, _ := time.Parse("2006-01-02", today)
-	if !seen[today] {
+	if !seen[today] && !slices.Contains(h.FailedDates, today) {
 		d = d.AddDate(0, 0, -1)
 	}
 	for seen[d.Format("2006-01-02")] {

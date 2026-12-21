@@ -53,14 +53,14 @@ body *,body *::before,body *::after { letter-spacing:0!important }
 #app-view #main-content { padding-top:12px }
 #panel-dashboard .today-heading { background:none; padding:0; margin-bottom:16px }
 #today-date { font-size:22px; margin:0; color:var(--ink) }
-#panel-dashboard .today-shortcuts { grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:24px }
+#panel-dashboard .today-shortcuts { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:24px }
 #panel-dashboard .today-shortcuts button {
   display:flex; justify-content:center; align-items:center; gap:8px; padding:10px 4px;
   background:var(--dn-accent-soft); color:var(--dn-accent); border:0; border-radius:8px;
 }
-#panel-dashboard .today-shortcuts button:nth-child(2) { background:var(--dn-study-tint); color:var(--dn-study-mark) }
-#panel-dashboard .today-shortcuts button:nth-child(3) { background:var(--dn-record-tint); color:var(--dn-record-mark) }
-#panel-dashboard .today-shortcuts button:nth-child(4) { background:var(--dn-gold-soft); color:var(--dn-gold) }
+#panel-dashboard .today-shortcuts button[data-goto="daily-checkins"] { background:var(--dn-study-tint); color:var(--dn-study-mark) }
+#panel-dashboard .today-shortcuts button[data-goto="moods"] { background:var(--dn-record-tint); color:var(--dn-record-mark) }
+#panel-dashboard .today-shortcuts button[data-goto="focus"] { background:var(--dn-gold-soft); color:var(--dn-gold) }
 #panel-dashboard .today-shortcuts button:hover { transform:none; box-shadow:inset 0 0 0 1px currentColor }
 #panel-dashboard .today-shortcuts span { background:none; color:inherit; width:30px; height:30px }
 #panel-dashboard .today-grid { gap:0 32px; margin-bottom:0 }

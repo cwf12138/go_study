@@ -23,28 +23,39 @@ public class NativePolicyCheck {
         TimeZone original = TimeZone.getDefault();
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Shanghai"));
         try {
-            long friday = localTime("2026-12-04T17:50:00");
-            long monday = localTime("2026-12-07T09:20:00");
+            long friday = localTime("2026-12-04T18:05:00");
+            long monday = localTime("2026-12-07T09:30:00");
             if (new GentleReminderSchedule("540-1080", true).nextFrom(friday, 30) != monday)
                 throw new AssertionError("A reminder beyond Friday's work hours must wait for Monday");
-            if (new GentleReminderSchedule("540-1080", false).nextFrom(friday, 30) != localTime("2026-12-05T09:20:00"))
+            if (new GentleReminderSchedule("540-1080", false).nextFrom(friday, 30) != localTime("2026-12-05T09:30:00"))
                 throw new AssertionError("Daily schedules include Saturday");
             GentleReminderSchedule split = new GentleReminderSchedule("540-720,810-1050", true);
+            long ten = localTime("2026-12-07T10:00:00");
+            if (split.nextFrom(localTime("2026-12-07T09:00:00"), 60) != ten ||
+                split.nextFrom(ten + 35000, 60) != ten + 3600000 ||
+                !split.sameWindow(ten + 7200000, ten + 7201000))
+                throw new AssertionError("Fixed hourly slots including the closing minute");
             long beforeLunch = localTime("2026-12-07T11:30:00");
-            if (split.nextFrom(beforeLunch, 60) != localTime("2026-12-07T14:00:00"))
+            if (split.nextFrom(localTime("2026-12-07T12:01:00"), 60) != localTime("2026-12-07T14:30:00"))
                 throw new AssertionError("Lunch is excluded from the reminder interval");
-            if (split.nextFrom(beforeLunch, 30) != localTime("2026-12-07T13:30:00"))
-                throw new AssertionError("A reminder at the closing boundary waits for the next opening");
+            if (split.nextFrom(beforeLunch, 30) != localTime("2026-12-07T12:00:00"))
+                throw new AssertionError("A full interval at closing must fire");
             if (split.sameWindow(beforeLunch, localTime("2026-12-07T12:15:00")))
                 throw new AssertionError("A delayed notification cannot arrive during lunch");
-            if (split.nextAfterMiss(beforeLunch, localTime("2026-12-07T13:45:00"), 60) != localTime("2026-12-07T14:00:00"))
+            if (split.nextAfterMiss(beforeLunch, localTime("2026-12-07T13:45:00"), 60) != localTime("2026-12-07T14:30:00"))
                 throw new AssertionError("Late delivery after lunch must preserve the next planned slot");
-            if (split.nextAfterMiss(beforeLunch, localTime("2026-12-07T14:00:00"), 60) != localTime("2026-12-07T15:00:00"))
+            if (split.nextAfterMiss(beforeLunch, localTime("2026-12-07T14:30:00"), 60) != localTime("2026-12-07T15:30:00"))
                 throw new AssertionError("Recovery must advance beyond missed slots without sending a burst");
-            if (split.nextFrom(localTime("2026-12-07T09:00:00"), 480) != localTime("2026-12-08T10:00:00"))
-                throw new AssertionError("Long intervals carry into the next eligible day");
+            if (split.nextFrom(localTime("2026-12-07T09:00:00"), 480) != 0)
+                throw new AssertionError("An oversized interval must not spin");
+            long afternoon = localTime("2026-12-07T15:40:00");
+            if (split.latestDue(beforeLunch, afternoon, 60) != localTime("2026-12-07T15:30:00"))
+                throw new AssertionError("Recover the latest afternoon slot after a missed morning alarm");
+            if (split.latestDue(beforeLunch, beforeLunch-1, 60) != 0 ||
+                split.latestDue(beforeLunch, beforeLunch+86400001L, 60) != 0)
+                throw new AssertionError("No early or stale reminders");
             long fridayNight = localTime("2026-12-04T23:40:00");
-            long saturdayMorning = localTime("2026-12-05T00:10:00");
+            long saturdayMorning = localTime("2026-12-05T00:00:00");
             GentleReminderSchedule overnight = new GentleReminderSchedule("1320-420", true);
             if (overnight.nextFrom(fridayNight, 30) != saturdayMorning)
                 throw new AssertionError("Friday's overnight window continues into Saturday");

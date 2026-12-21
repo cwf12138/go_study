@@ -31,6 +31,7 @@ func (s *Server) createHabit(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Server) checkHabit(w http.ResponseWriter, r *http.Request) {
 	var in struct {
+		Failed  bool  `json:"failed"`
 		Checked *bool `json:"checked"`
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
@@ -41,7 +42,7 @@ func (s *Server) checkHabit(w http.ResponseWriter, r *http.Request) {
 		writeError(w, fmt.Errorf("%w: checked 必须为布尔值", domain.ErrInvalidInput))
 		return
 	}
-	data, err := s.service.CheckHabit(r.Context(), claimsFromContext(r.Context()).Subject, r.PathValue("habit_id"), r.PathValue("date"), *in.Checked)
+	data, err := s.service.RecordHabit(r.Context(), claimsFromContext(r.Context()).Subject, r.PathValue("habit_id"), r.PathValue("date"), *in.Checked, in.Failed)
 	if err != nil {
 		writeError(w, err)
 		return

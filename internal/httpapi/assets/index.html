@@ -10,7 +10,7 @@
 <!-- web-only -->    <link rel="stylesheet" href="/static/focus-studio.css?v=20261130-timer"><!-- /web-only -->
     <link rel="stylesheet" href="/static/timeline.css?v=places-1220">
     <script src="/static/daynest-icons.js?v=2"></script>
-    <link rel="stylesheet" href="/static/daily-checkins.css?v=20261206">
+    <link rel="stylesheet" href="/static/daily-checkins.css?v=47">
     <link rel="stylesheet" href="/static/sync-status.css?v=20260909-1">
     <link rel="stylesheet" href="/static/weather.css?v=20260909-1">
     <link rel="stylesheet" href="/static/vocabulary-catalogs.css?v=20260901-6">
@@ -40,7 +40,7 @@
 <!-- web-only -->    <link rel="stylesheet" href="/static/meals.css?v=20261011-1&retired=20261126"><!-- /web-only -->
 <!-- web-only -->    <link rel="stylesheet" href="/static/meal-choice.css?v=20261121-1"><!-- /web-only -->
     <link rel="stylesheet" href="/static/content-search.css?v=20261020-1&retired=20261206&search=20261130&home=1">
-    <link rel="stylesheet" href="/static/gentle-reminders.css?v=20261216-check">
+    <link rel="stylesheet" href="/static/gentle-reminders.css?v=40-20261216-check">
     <link rel="stylesheet" href="/static/product-polish.css?v=20261026-1">
     <link rel="stylesheet" href="/static/navigation.css?v=20261027-1">
     <link rel="stylesheet" href="/static/diagnostics.css?v=20261030-1">
@@ -56,7 +56,7 @@
     /android-only -->
     <link rel="stylesheet" href="/static/woodland-theme.css?v=1">
     <link rel="stylesheet" href="/static/layout.css?v=20260922-1&retired=20261126">
-<!-- web-only -->    <link rel="stylesheet" href="/static/workspace.css?v=20261215"><!-- /web-only -->
+<!-- web-only -->    <link rel="stylesheet" href="/static/workspace.css?v=20261220"><!-- /web-only -->
   </head>
   <body>
           <dialog id="daily-dialog" aria-labelledby="daily-dialog-title">
@@ -158,34 +158,52 @@
           /android-only -->
 
           <section id="panel-daily-checkins" class="panel" aria-label="每日打卡">
-            <header class="dc-summary" aria-labelledby="dci-today-heading">
-              <div><p id="dci-today-date"></p><h3 id="dci-today-heading">今天的打卡</h3><p id="dci-today-status">正在读取任务…</p></div>
-              <div id="dci-today-meter" class="dc-meter" role="progressbar" aria-label="今日完成进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><strong id="dci-today-count">—</strong><span>项完成</span></div>
-            </header>
-            <div class="dc-toolbar"><div role="group" class="dc-tabs" aria-label="打卡视图"><button type="button" data-dc-view="today" aria-pressed="true" aria-controls="dci-today">今日任务</button><button type="button" data-dc-view="month" aria-pressed="false" aria-controls="dci-month">月度回顾</button></div><button id="dci-create" type="button" class="primary">＋ 新建任务</button></div>
+            <tab-container id="dci-views">
+              <div slot="tablist-wrapper" class="dc-view-head">
+              <div class="dc-toolbar">
+                <div role="tablist" class="dc-tabs" aria-label="打卡视图">
+                  <button type="button" id="dci-tab-today" role="tab" data-dc-view="today" aria-selected="true" aria-controls="dci-today">今日</button>
+                  <button type="button" id="dci-tab-month" role="tab" data-dc-view="month" aria-selected="false" tabindex="-1" aria-controls="dci-month">月历</button>
+                </div>
+                <button id="dci-create" type="button" class="primary"><span data-dn-icon="plus"></span>新建任务</button>
+              </div>
             <p id="dci-status" class="dc-status" role="status" aria-live="polite"></p>
             <button id="dci-retry" class="quiet" type="button" hidden>重新加载</button>
-            <div id="dci-celebration" class="dc-celebration" role="status" hidden><span id="dci-celebration-icon" aria-hidden="true"></span><div><strong id="dci-celebration-title"></strong><p id="dci-celebration-text"></p></div><button id="dci-celebration-close" class="icon-button" type="button" aria-label="关闭里程碑提示">×</button></div>
-            <section id="dci-today"><div id="dci-tasks" class="dc-tasks"></div><details id="dci-archived" class="dc-archive" hidden><summary id="dci-archive-title">已归档任务</summary><div id="dci-archive-list" class="dc-tasks"></div></details></section>
-            <section id="dci-month" hidden>
-              <p id="dci-month-empty" class="dc-empty" hidden>创建一个任务后，即可查看它的月度记录。</p>
+            <div id="dci-celebration" class="dc-celebration" role="status" hidden><span id="dci-celebration-icon" aria-hidden="true"></span><div><strong id="dci-celebration-title"></strong></div><button id="dci-celebration-close" class="icon-button" type="button" aria-label="关闭里程碑提示"><span data-dn-icon="x"></span></button></div>
+              </div>
+            <section id="dci-today" role="tabpanel" aria-labelledby="dci-tab-today">
+              <header class="dc-overview">
+                <div><h3 id="dci-today-date"></h3><div id="dci-summary" aria-live="polite"></div></div>
+                <div id="dci-ring"><span><b id="dci-today-count">—</b>已记录</span></div>
+              </header>
+              <div id="dci-filter-bar" hidden><select id="dci-filter" aria-label="筛选任务"></select></div>
+              <div id="dci-tasks" class="dc-tasks"></div>
+              <details id="dci-archived" class="dc-archive" hidden><summary id="dci-archive-title">已归档任务</summary><div id="dci-archive-list" class="dc-tasks"></div></details>
+            </section>
+            <section id="dci-month" role="tabpanel" aria-labelledby="dci-tab-month" hidden>
+              <p id="dci-month-empty" class="dc-empty" hidden>暂无记录</p>
               <div id="dci-review" class="dc-review" hidden>
                 <article class="dc-calendar-card" aria-label="月历记录">
-                  <label class="dc-review-select">选择任务<select id="dci-review-task"></select></label>
-                  <div class="dc-calendar-head"><button id="dci-month-prev" class="quiet" type="button" aria-label="上个月">‹</button><h4 id="dci-month-title"></h4><button id="dci-month-next" class="quiet" type="button" aria-label="下个月">›</button></div>
+                  <label class="dc-review-select"><select aria-label="选择任务" id="dci-review-task"></select></label>
+                  <div class="dc-calendar-head"><button id="dci-month-prev" class="quiet" type="button" aria-label="上个月"><span data-dn-icon="chevron-left"></span></button><label class="dc-jump"><span id="dci-month-title"></span><span data-dn-icon="chevron-down"></span><select id="dci-jump" aria-label="选择月份"></select></label><button id="dci-month-next" class="quiet" type="button" aria-label="下个月"><span data-dn-icon="chevron-right"></span></button></div>
+                  <div id="dci-month-summary" class="dc-breakdown" aria-live="polite"></div>
                   <div class="dc-weekdays" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div><div id="dci-calendar" class="dc-calendar" role="group" aria-label="每日打卡状态"></div>
-                  <p id="dci-month-summary"></p><p id="dci-month-help" class="dc-small">点日期可补记或撤销。当天还没打卡时，昨天的连续记录会保留到今天结束。</p>
                 </article>
-                <article class="dc-milestone-card"><h4>连续打卡里程碑</h4><dl id="dci-stats" class="dc-stats"></dl><p id="dci-next-stage"></p><ol id="dci-milestones" class="dc-milestones"></ol></article>
+                <section class="dc-history"><h4>历史统计</h4><dl id="dci-stats" class="dc-stats"></dl></section>
               </div>
             </section>
+            </tab-container>
             <dialog id="dci-editor" class="dc-dialog" aria-labelledby="dci-editor-title">
-              <header><h3 id="dci-editor-title">新建任务</h3><button id="dci-editor-close" type="button" class="icon-button" aria-label="关闭任务编辑">×</button></header>
-              <form id="dci-form"><label>任务名称<input id="dci-name" required maxlength="80" placeholder="例如：读书 10 分钟"></label><label>完成标准（选填）<textarea id="dci-description" rows="2" maxlength="300" placeholder="例如：读任意一本书，读满 10 分钟就打卡"></textarea></label><p id="dci-editor-status" class="dc-status" role="status"></p><footer><button id="dci-archive-action" type="button" class="quiet" hidden>归档任务</button><button id="dci-save" type="submit" class="primary">保存任务</button></footer></form>
+              <header><h3 id="dci-editor-title">新建任务</h3><button id="dci-editor-close" type="button" class="icon-button" aria-label="关闭任务编辑"><span data-dn-icon="x"></span></button></header>
+              <form id="dci-form"><label>任务名称<input id="dci-name" required maxlength="80" placeholder="读书 10 分钟"></label><label>完成标准（选填）<textarea id="dci-description" rows="2" maxlength="300"></textarea></label><fieldset><legend>任务图标</legend><div id="dci-icons"></div></fieldset><p id="dci-editor-status" class="dc-status" role="status"></p><footer><button id="dci-archive-action" type="button" class="quiet" hidden>归档任务</button><button id="dci-save" type="submit" class="primary">保存</button></footer></form>
             </dialog>
             <dialog id="dci-day-dialog" class="dc-dialog" aria-labelledby="dci-day-title">
-              <header><h3 id="dci-day-title"></h3><button id="dci-day-close" type="button" class="icon-button" aria-label="关闭日期详情">×</button></header>
-              <div class="dc-dialog-body"><p id="dci-day-detail"></p><p id="dci-day-status" class="dc-status" role="status"></p><footer><button id="dci-day-check" type="button" class="primary"></button></footer></div>
+              <header><h3 id="dci-day-title"></h3><button id="dci-day-close" type="button" class="icon-button" aria-label="关闭日期详情"><span data-dn-icon="x"></span></button></header>
+              <div class="dc-dialog-body"><p id="dci-day-detail"></p><p id="dci-day-status" class="dc-status" role="status"></p><div class="dc-task-actions" id="dci-day-actions">
+                <button type="button" id="dci-day-check" data-result="success"><span data-dn-icon="circle-check"></span>成功</button>
+                <button type="button" id="dci-day-fail" data-result="failure"><span data-dn-icon="x"></span>失败</button>
+                <button type="button" id="dci-day-clear" class="quiet" data-result="clear">清除记录</button>
+              </div></div>
             </dialog>
           </section>
 
@@ -249,9 +267,7 @@
           <section id="panel-dashboard" class="panel active">
             <header class="today-heading"><h3 id="today-date">今天</h3><button id="daily-trigger" class="daily-trigger" type="button" aria-haspopup="dialog" aria-controls="daily-dialog" aria-label="打开今日签"><span aria-hidden="true">签</span><b id="daily-trigger-label">今日签</b></button></header>
             <div class="today-shortcuts" aria-label="常用功能">
-              <!-- web-only --><button type="button" id="today-new-event"><span aria-hidden="true"><span data-dn-icon="calendar-days"></span></span><b>新建日程</b></button><!-- /web-only -->
-              <!-- android-only <button type="button" data-goto="calendar"><span aria-hidden="true"><span data-dn-icon="calendar-days"></span></span><b>查看日历</b></button> /android-only -->
-<!-- web-only -->              <button type="button" data-goto="daily-checkins"><span aria-hidden="true"><span data-dn-icon="clipboard-check"></span></span><b>每日打卡</b></button><!-- /web-only -->
+              <button type="button" data-goto="daily-checkins"><span aria-hidden="true"><span data-dn-icon="clipboard-check"></span></span><b>每日打卡</b></button>
               <button type="button" data-goto="moods"><span aria-hidden="true"><img src="/static/mood-art/good-wisp-v4.png" width="32" height="32" alt=""></span><b>记录心情</b></button>
 <!-- android-only <button type="button" aria-label="定位并记录足迹，同步到账号" id="today-visit"><span aria-hidden="true" data-dn-icon="map-pin"></span><b>定位打卡</b></button> /android-only -->
 <!-- web-only -->              <button type="button" data-goto="focus"><span aria-hidden="true"><span data-dn-icon="timer"></span></span><b>专注计时</b></button><!-- /web-only -->
@@ -775,30 +791,31 @@
       <div class="content-search-statusbar"><p id="content-search-status" role="status" aria-live="polite"></p><button id="content-search-retry" type="button" hidden>重试检索</button></div><p id="content-search-warnings" class="content-search-warnings" role="alert"></p><p id="content-search-summary" class="content-search-summary" aria-live="polite"></p>
       <div id="content-search-layout" class="content-search-layout" hidden><section class="content-search-left" aria-label="搜索结果"><div id="content-search-results" class="content-search-results"></div><div id="content-search-pagination" class="content-search-pagination" hidden><button id="content-search-prev" type="button">上一页</button><span id="content-search-page"></span><button id="content-search-next" type="button">下一页</button></div></section><aside class="content-search-right" aria-label="记录摘要预览"><div id="content-search-preview"></div><div class="content-search-preview-actions"><button id="content-search-open" type="button" hidden>打开所属页面</button><button id="content-search-copy" type="button" hidden>复制标题</button></div><div id="content-search-copy-box" hidden><label for="content-search-copy-text">手动复制标题</label><textarea id="content-search-copy-text" rows="2" readonly></textarea></div></aside></div>
     </dialog>
-    <dialog id="gr-dialog" class="gr-dialog" aria-labelledby="gr-title" aria-describedby="gr-intro">
-      <header class="gr-head"><div><h2 id="gr-title">轻提醒</h2><p id="gr-intro">到点自动提醒，无需确认。</p></div><button id="gr-close" class="gr-icon-button" type="button" aria-label="关闭轻提醒"><span data-dn-icon="x"></span></button></header>
+    <dialog id="gr-dialog" class="gr-dialog" aria-labelledby="gr-title">
+      <header class="gr-head"><div><h2 id="gr-title">轻提醒</h2></div><button id="gr-close" class="gr-icon-button" type="button" aria-label="关闭轻提醒"><span data-dn-icon="x"></span></button></header>
       <div class="gr-body">
-        <div class="gr-overview"><div><span id="gr-state-dot" aria-hidden="true"></span><div><strong id="gr-state">提醒已关闭</strong><p id="gr-state-help">设好时段和间隔，开启后自动提醒。</p></div></div><button id="gr-toggle" type="button" hidden>关闭提醒</button></div>
+        <div class="gr-overview"><div><span id="gr-state-dot" aria-hidden="true"></span><div><strong id="gr-state">提醒已关闭</strong><p id="gr-state-help"></p></div></div><button id="gr-toggle" type="button" role="switch" aria-checked="false" aria-label="启用轻提醒"></button></div>
         <p id="gr-error" class="gr-error" role="alert" hidden></p>
         <form id="gr-form">
             <label class="gr-interval" for="gr-minutes"><strong>提醒间隔</strong>每<input id="gr-minutes" type="number" min="5" max="480" step="1" inputmode="numeric" required aria-label="提醒间隔（分钟）">分钟</label>
-            <label class="gr-option"><input id="gr-window-enabled" type="checkbox" role="switch"><span><strong>只在指定时段提醒</strong><small>午休、用餐或加班不想被打扰的时间可以留空。</small></span></label>
+            <label class="gr-option"><input id="gr-window-enabled" type="checkbox" role="switch"><span><strong>限定提醒时段</strong></span></label>
             <div id="gr-window-fields" hidden><fieldset id="gr-window-controls" class="gr-window-controls">
               <label class="gr-repeat" for="gr-repeat">重复<select id="gr-repeat"><option value="weekdays">周一至周五</option><option value="daily">每天</option></select></label>
               <div class="gr-time-fields"><label>开始<input id="gr-window-start" type="time" value="09:00" required></label><span>至</span><label>结束<input id="gr-window-end" type="time" value="18:00" required></label></div>
               <div id="gr-extra-periods"></div>
-              <div class="gr-period-actions"><button id="gr-add-period" type="button">添加时段</button><button id="gr-work-preset" type="button">用午休模板</button></div>
+              <div class="gr-period-actions"><button id="gr-add-period" type="button">添加时段</button><button id="gr-work-preset" type="button">午休模板</button></div>
             </fieldset></div>
             <div class="gr-form-footer"><button id="gr-reload" type="button" hidden>还原</button><button id="gr-save" class="gr-primary" type="submit">保存并开启</button></div>
             <p id="gr-save-status" role="status"></p>
         </form>
-        <div class="gr-notifications"><div><strong id="gr-notification-title">系统通知</strong><p id="gr-notification-status">网页内提示已就绪。</p></div><div class="gr-notification-actions"><button id="gr-notifications" type="button">开启系统通知</button><button id="gr-exact-settings" type="button" hidden>准时提醒设置</button></div></div>
+        <div class="gr-notifications"><div><strong id="gr-notification-title">系统通知</strong><p id="gr-notification-status"></p></div><div class="gr-notification-actions"><button id="gr-notifications" type="button">开启系统通知</button><button id="gr-exact-settings" type="button" hidden>准时提醒设置</button></div></div>
         <div id="gr-phone-check" hidden>
-          <p id="gr-last-post"></p>
-          <div><button id="gr-phone-test" type="button">15 秒后测试</button><button id="gr-phone-channel" type="button">通知设置</button><button id="gr-phone-background" type="button">应用设置</button></div>
+
+          <div><button id="gr-phone-test" type="button">15 秒后测试</button><button id="gr-phone-channel" type="button">通知设置</button></div>
+          <details id="gr-diagnostics"><summary>提醒诊断</summary><p id="gr-last-post"></p><button id="gr-phone-background" type="button">应用设置</button></details>
           <p id="gr-notification-test-status" role="status"></p>
         </div>
-        <footer class="gr-footnote"><p id="gr-capability"></p><button id="gr-reset" class="gr-link" type="button" hidden>清除损坏的本机提醒数据</button></footer>
+        <footer class="gr-footnote"><p id="gr-capability"></p><button id="gr-reset" class="gr-link" type="button" hidden>重置本机提醒</button></footer>
       </div>
     </dialog>
     <aside id="gr-nudge" class="gr-nudge" aria-label="轻提醒" hidden><div class="gr-nudge-head"><span>轻提醒</span><button id="gr-nudge-open" type="button">提醒设置</button></div><p id="gr-announcement" role="status" aria-live="polite" aria-atomic="true"></p></aside>
@@ -873,10 +890,10 @@
 <!-- web-only -->    <script src="/static/todo-editor.js?v=20261108-1&save=20261105&search=20261130" defer></script><!-- /web-only -->
 <!-- web-only -->    <script src="/static/todo-ai.js?v=20261122" defer></script><!-- /web-only -->
     <!-- android-only <script src="/static/word-examples.js" defer></script> /android-only -->
-    <script src="/static/app.js?v=20261216-home&actions=20261103&offline=1&planning=2&outbox=3&todos=20261105&save=20261105&today=20261215&learn=20261124-retired&memories=retired&care=retired&retired=20261126&home=20261127&mood=20261210&profile=20261211&stickers=4&search=20261130&focus=20261130&vocab=4&fitness=retired&daily-checkins=1" defer></script>
+    <script src="/static/app.js?v=20261216-home&actions=20261103&offline=1&planning=2&outbox=3&todos=20261105&save=20261105&today=20261215&learn=20261124-retired&memories=retired&care=retired&retired=20261126&home=20261127&mood=20261210&profile=20261211&stickers=4&search=20261130&focus=20261130&vocab=4&fitness=retired&daily-checkins=2" defer></script>
     <script src="/static/gentle-reminders-core.js?v=20261216-check" defer></script>
     <script src="/static/gentle-reminders-motion.js?v=20261215-motion-3" defer></script>
-    <script src="/static/gentle-reminders.js?v=20261216-check" defer></script>
+    <script src="/static/gentle-reminders.js?v=43-fixed" defer></script>
 <!-- web-only -->    <script src="/static/subscriptions-core.js?v=20261011-1" defer></script><!-- /web-only -->
 <!-- web-only -->    <script src="/static/subscriptions.js?v=20261011-1" defer></script><!-- /web-only -->
 <!-- web-only -->    <script src="/static/meal-choice-core.js?v=20261014-1" defer></script><!-- /web-only -->
@@ -888,7 +905,8 @@
 <!-- web-only -->    <script src="/static/toolkit-pocket.js?v=20261009-text&ui=20261126" defer></script><!-- /web-only -->
     <script src="/static/ledger.js?v=balances-1" defer></script>
     <script src="/static/timeline.js?v=places-1220" defer></script>
-    <script src="/static/daily-checkins.js?v=20261206" defer></script>
+    <script src="/static/vendor/tab-container-4.9.0.js" defer></script>
+    <script src="/static/daily-checkins.js?v=47" defer></script>
     <script src="/static/quick-visit.js?v=places-1220" defer></script>
     <script src="/static/checkins.js?v=places-1220" defer></script>
     <script src="/static/weather.js?v=20261215" defer></script>

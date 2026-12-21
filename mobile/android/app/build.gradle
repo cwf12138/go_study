@@ -14,8 +14,8 @@ android {
         applicationId "app.daynest.personal"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 65
-        versionName "0.12.39"
+        versionCode 73
+        versionName "0.12.47"
         resValue 'string', 'daynest_amap_android_key', amapKey
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

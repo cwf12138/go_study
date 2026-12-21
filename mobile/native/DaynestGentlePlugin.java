@@ -44,7 +44,15 @@ public class DaynestGentlePlugin extends Plugin {
 
     @PluginMethod public void status(PluginCall call) {
         SharedPreferences data = GentleReminderReceiver.store(getContext());
+        long due = GentleReminderReceiver.nearest(data);
+        if (due > 0 && due <= System.currentTimeMillis() && data.getBoolean("enabled", false)) {
+            try { GentleReminderReceiver.recover(getContext()); }
+            catch (RuntimeException ex) { call.reject("提醒调度失败，请重试"); return; }
+        }
         call.resolve(new JSObject()
+            .put("timerRunning", GentleTimerService.running())
+            .put("lastWakeup", data.getLong("last_wakeup", 0))
+            .put("failedAt", data.getLong("move_failed_at", 0))
             .put("permitted", GentleReminderReceiver.permitted(getContext()))
             .put("exact", GentleReminderReceiver.exactAllowed(getContext()))
             .put("scheduled", data.getBoolean("enabled", false) && GentleReminderReceiver.nearest(data) > 0 && GentleReminderReceiver.permitted(getContext()))

@@ -46,6 +46,7 @@ func TestHabitHTTP(t *testing.T) {
 		{"PUT", path + "/checkins/" + body.Data.Today, token, map[string]any{}, 400},
 		{"PUT", path + "/checkins/" + body.Data.Today, other, map[string]any{"checked": true}, 404},
 		{"PUT", path + "/checkins/" + body.Data.Today, token, map[string]any{"checked": true}, 200},
+		{"PUT", path + "/checkins/" + body.Data.Today, token, map[string]any{"checked": true, "failed": true}, 400},
 		{"PATCH", path, other, map[string]any{"title": "changed"}, 404},
 		{"PATCH", path, token, map[string]any{"title": " "}, 400},
 		{"PATCH", path, token, map[string]any{"title": "Read for ten minutes", "description": "Any book"}, 200},
@@ -62,6 +63,14 @@ func TestHabitHTTP(t *testing.T) {
 	r = performJSON(t, handler, "GET", "/api/v1/habits", token, nil)
 	var final struct{ Data []service.HabitView }
 	if err := json.Unmarshal(r.Body.Bytes(), &final); err != nil || len(final.Data) != 1 || final.Data[0].Total != 1 || final.Data[0].Title != "Read for ten minutes" || final.Data[0].Today != body.Data.Today {
+		t.Fatal(r.Body.String())
+	}
+	r = performJSON(t, handler, "PUT", path+"/checkins/"+body.Data.Today, token, map[string]any{"checked": false, "failed": true})
+	if r.Code != 200 {
+		t.Fatal(r.Body.String())
+	}
+	r = performJSON(t, handler, "GET", "/api/v1/habits", token, nil)
+	if err := json.Unmarshal(r.Body.Bytes(), &final); err != nil || len(final.Data) != 1 || final.Data[0].Total != 0 || len(final.Data[0].FailedDates) != 1 || final.Data[0].FailedDates[0] != body.Data.Today {
 		t.Fatal(r.Body.String())
 	}
 }

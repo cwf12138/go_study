@@ -13,6 +13,7 @@ type Habit struct {
 	WeeklyTarget int       `json:"weekly_target"`
 	StartDate    string    `json:"start_date"`
 	Archived     bool      `json:"archived"`
+	FailedDates  []string  `json:"failed_dates"`
 	Checkins     []string  `json:"checkins"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`

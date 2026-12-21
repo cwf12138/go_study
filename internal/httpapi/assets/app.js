@@ -1914,9 +1914,6 @@
     });
     $("#focus-task").addEventListener("change", renderFocus);
     $("#todo-list-form").addEventListener("submit", (event) => submitForm(event, () => api("/api/v1/todo-lists", { method: "POST", body: JSON.stringify({ name: $("#todo-list-name").value, color: $("#todo-list-color").value }) }), "分类已创建。"));
-    $("#today-new-event").addEventListener("click", () => {
-      window.DaynestCalendarEvents.open("", localDateKey(new Date()));
-    });
     document.addEventListener("daynest:calendar-events-changed", () => {
       if (state.user && state.currentView === "dashboard") {
         refresh().catch(error => setSyncStatus(error.message, false, true));

@@ -30,8 +30,8 @@
     cancel(node);
     if (show && !wasOpen) node.showModal();
     node.dataset.motion = show ? 'opening' : 'closing';
-    const hidden = {opacity:0,transform:'translateY(8px) scale(.978)'};
-    play(node,[wasOpen ? from : hidden,show ? {opacity:1,transform:'none'} : hidden],show ? 280 : 170,success => {
+    const hidden = {opacity:0,transform:'scale(.985)'};
+    play(node,[wasOpen ? from : hidden,show ? {opacity:1,transform:'none'} : hidden],show ? 190 : 145,success => {
       delete node.dataset.motion;
       if (success && !show) { node.close(); onClosed(); }
     });

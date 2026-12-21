@@ -127,3 +127,32 @@
 #gr-phone-check > div { display:flex; gap:8px; flex-wrap:wrap }
 #gr-phone-check button { flex:1 0 auto; min-height:44px; border:0; border-radius:8px; background:var(--gr-soft); color:var(--gr-accent); font-weight:600; padding:6px 9px }
 #gr-phone-check button:disabled { opacity:.55 }
+
+#gr-dialog {border:0; border-radius:16px; background:var(--paper);color:var(--ink);letter-spacing:0}
+#gr-dialog .gr-head {background:var(--paper);align-items:center;padding:12px 18px;border-bottom:1px solid var(--line)}
+#gr-dialog .gr-head h2 {font:inherit;font-size:20px;font-weight:650;letter-spacing:0;color:var(--ink)}
+#gr-dialog .gr-body {padding:0 18px 18px}
+#gr-dialog .gr-overview {margin:0;padding:14px 0;align-items:center;background:none;border:none;border-radius:0;border-bottom:1px solid var(--line)}
+#gr-dialog .gr-overview>div {align-items:center}
+#gr-dialog .gr-overview strong {font-size:16px}
+#gr-dialog #gr-state-dot {display:none}
+#gr-dialog #gr-toggle {display:flex;min-width:48px;width:48px;min-height:44px;padding:0;position:relative;background:none;border:0;flex:none;box-shadow:none}
+#gr-dialog #gr-toggle::before,#gr-dialog #gr-toggle::after {position:absolute;content:'';display:block;top:50%;transform:translateY(-50%);border-radius:20px}
+#gr-dialog #gr-toggle::before {inset-inline:0;height:28px;background:var(--muted)}
+#gr-dialog #gr-toggle::after {width:22px;height:22px;left:3px;background:white;transition:left 145ms ease}
+#gr-dialog #gr-toggle[aria-checked=true]::before {background:var(--dn-accent,var(--gr-accent))}
+#gr-dialog #gr-toggle[aria-checked=true]::after {left:23px}
+#gr-dialog .gr-notifications {border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+#gr-dialog .gr-notifications>div:first-child {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#gr-dialog .gr-notifications p {margin:0;font-size:13px}
+#gr-dialog .gr-notifications strong {font-size:15px}
+#gr-dialog .gr-notifications:has(.gr-notification-actions button[hidden]+button[hidden]) {grid-template-columns:1fr}
+#gr-dialog :is(#gr-state-help,#gr-capability,#gr-notification-test-status):empty,#gr-dialog .gr-footnote:has(p:empty+button[hidden]) {display:none}
+#gr-dialog .gr-window-controls {margin:0;padding:0;border:0;background:none}
+#gr-dialog #gr-diagnostics {margin-top:8px}
+#gr-dialog #gr-diagnostics summary {cursor:pointer;padding:10px 0}
+#gr-dialog #gr-last-post {white-space:pre-line;margin:0 0 8px}
+#gr-dialog .gr-form-footer {margin-top:12px}
+#gr-dialog #gr-phone-check button {font-size:14px}
+#gr-dialog #gr-save {min-height:46px;border-radius:8px}
+@media(max-width:540px){#gr-dialog {width:100%;max-width:100%;margin:auto auto 0;border-radius:16px 16px 0 0;padding-bottom:env(safe-area-inset-bottom)}}

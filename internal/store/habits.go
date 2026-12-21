@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 	"github.com/example/studyflow/internal/domain"
+	"slices"
 	"sort"
 	"time"
 )
 
 func cloneHabit(h domain.Habit) domain.Habit {
+	h.FailedDates = append([]string{}, h.FailedDates...)
 	h.Checkins = append([]string{}, h.Checkins...)
 	return h
 }
@@ -82,7 +84,7 @@ func (m *Memory) SetHabitArchived(_ context.Context, user, id string, archived b
 }
 
 // Read/modify/write is atomic, including the archive check; concurrent days cannot overwrite one another.
-func (m *Memory) SetHabitCheck(_ context.Context, user, id, date string, checked bool, now time.Time) (domain.Habit, error) {
+func (m *Memory) SetHabitCheck(_ context.Context, user, id, date string, checked, failed bool, now time.Time) (domain.Habit, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	h, ok := m.habits[id]
@@ -93,20 +95,19 @@ func (m *Memory) SetHabitCheck(_ context.Context, user, id, date string, checked
 		return domain.Habit{}, fmt.Errorf("%w: 请先恢复已归档习惯", domain.ErrInvalidState)
 	}
 	h = cloneHabit(h)
-	found := -1
-	for i, d := range h.Checkins {
-		if d == date {
-			found = i
-			break
+	if checked && failed {
+		return domain.Habit{}, domain.ErrInvalidInput
+	}
+	update := func(days []string, include bool) []string {
+		days = slices.DeleteFunc(days, func(d string) bool { return d == date })
+		if include {
+			days = append(days, date)
+			sort.Strings(days)
 		}
+		return days
 	}
-	if checked && found < 0 {
-		h.Checkins = append(h.Checkins, date)
-	}
-	if !checked && found >= 0 {
-		h.Checkins = append(h.Checkins[:found], h.Checkins[found+1:]...)
-	}
-	sort.Strings(h.Checkins)
+	h.Checkins = update(h.Checkins, checked)
+	h.FailedDates = update(h.FailedDates, failed)
 	h.UpdatedAt = now
 	m.habits[id] = h
 	return cloneHabit(h), nil

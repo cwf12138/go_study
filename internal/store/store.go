@@ -70,7 +70,7 @@ type Repository interface {
 	ListExplorations(context.Context, string) ([]domain.Exploration, error)
 	CompleteExploration(context.Context, string, string, string, time.Time) (domain.Exploration, error)
 	SetHabitArchived(context.Context, string, string, bool, time.Time) (domain.Habit, error)
-	SetHabitCheck(context.Context, string, string, string, bool, time.Time) (domain.Habit, error)
+	SetHabitCheck(context.Context, string, string, string, bool, bool, time.Time) (domain.Habit, error)
 	CreateUser(context.Context, domain.User) error
 	UserByID(context.Context, string) (domain.User, error)
 	UserByEmail(context.Context, string) (domain.User, error)

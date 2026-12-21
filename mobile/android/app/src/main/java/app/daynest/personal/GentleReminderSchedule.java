@@ -60,6 +60,7 @@ final class GentleReminderSchedule {
             for (int[] period : periods) {
                 long start = atMinute(day, period[0], false);
                 long end = atMinute(day, period[1], period[1] < period[0]);
+                if (due == end && now >= due && now - due < MINUTE) return true;
                 if (start <= due && due < end) return now >= due && now < end;
             }
         }
@@ -67,25 +68,35 @@ final class GentleReminderSchedule {
     }
 
     long nextFrom(long now, int interval) {
-        long remaining = interval * MINUTE;
-        if (periods.length == 0) return now + remaining;
+        if (interval <= 0) return 0;
+        long step = interval * MINUTE;
+        if (periods.length == 0) return now + step;
         Calendar day = localDay(now);
         day.add(Calendar.DATE, -1);
-        for (;; day.add(Calendar.DATE, 1)) {
+        // Each window has its own origin. Never carry partial intervals over a break.
+        for (int n = 0; n < 10; n++, day.add(Calendar.DATE, 1)) {
             if (!allowedDay(day)) continue;
             for (int[] period : periods) {
-                long from = Math.max(now, atMinute(day, period[0], false));
+                long start = atMinute(day, period[0], false);
                 long end = atMinute(day, period[1], period[1] < period[0]);
-                if (end <= from) continue;
-                if (remaining < end - from) return from + remaining;
-                remaining -= end - from;
+                long slot = start + (Math.max(0L, now - start) / step + 1) * step;
+                if (slot <= end) return slot;
             }
         }
+        return 0;
+    }
+
+    // A late wakeup can span lunch or a night. Only the most recent slot
+    // in the current window is eligible, never the entire backlog.
+    long latestDue(long due, long now, int interval) {
+        if (interval <= 0 || due <= 0 || due > now || now - due > 24 * 60 * MINUTE) return 0;
+        long next;
+        while ((next = nextFrom(due, interval)) > 0 && next <= now) due = next;
+        return due;
     }
 
     long nextAfterMiss(long due, long now, int interval) {
-        if (now - due > 24 * 60 * MINUTE) return nextFrom(now, interval);
-        do { due = nextFrom(due, interval); } while (due <= now);
-        return due;
+        long latest = latestDue(due, now, interval);
+        return nextFrom(latest == 0 ? now : latest, interval);
     }
 }

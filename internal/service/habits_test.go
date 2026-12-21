@@ -76,3 +76,32 @@ func TestHabitStreakAcrossDSTAndGaps(t *testing.T) {
 		t.Fatalf("gap: %+v", v)
 	}
 }
+
+func TestHabitResults(t *testing.T) {
+	ctx := context.Background()
+	s := New(store.NewMemory(), nil, nil)
+	now := time.Date(2026, 12, 20, 5, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return now }
+	h, err := s.CreateHabit(ctx, "alice", CreateHabitInput{Title: "阅读"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.CheckHabit(ctx, "alice", h.ID, h.Today, true); err != nil {
+		t.Fatal(err)
+	}
+	now = now.AddDate(0, 0, 1)
+	for _, v := range []struct {
+		ok, fail                bool
+		streak, total, failures int
+	}{
+		{false, true, 0, 1, 1}, {false, true, 0, 1, 1}, {true, false, 2, 2, 0}, {false, true, 0, 1, 1}, {false, false, 1, 1, 0},
+	} {
+		got, e := s.RecordHabit(ctx, "alice", h.ID, "2026-12-21", v.ok, v.fail)
+		if e != nil || got.CurrentStreak != v.streak || got.Total != v.total || len(got.FailedDates) != v.failures {
+			t.Fatalf("%+v: %+v %v", v, got, e)
+		}
+	}
+	if _, e := s.RecordHabit(ctx, "alice", h.ID, "2026-12-21", true, true); !errors.Is(e, domain.ErrInvalidInput) {
+		t.Fatal(e)
+	}
+}

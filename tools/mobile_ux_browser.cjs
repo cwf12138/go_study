@@ -47,6 +47,14 @@ async function openRecordSearch() {
     fs.readFileSync(path.join(root, 'mobile/src/mobile-browsers.js'), 'utf8').replace('export function ', 'function ') + `
     window.__nativeEvents={}; window.__nativeSaved=[]; window.__nativeCopied=[]; let exportName='',parts=[];
     boot({Http:{request:options=>window.__nativeHTTP(options)},Files:{configure:async()=>{},setSession:async()=>{},cancel:async()=>{},writeClipboard:async value=>window.__nativeCopied.push(value.text),beginExport:async value=>{exportName=value.filename;parts=[];return{id:'ux-export'};},appendExport:async value=>parts.push(value.data),finishExport:async()=>window.__nativeSaved.push({name:exportName,data:parts.join('')})},App:{addListener:async(name,handler)=>{window.__nativeEvents[name]=handler;},minimizeApp:async()=>{}}}); installMobileUX(); installMobileToday();
+    if (${!!process.env.DAYNEST_GENTLE_CHECK}) {
+      let info={permitted:true,exact:true,scheduled:false};
+      window.DaynestGentleNative={
+        addListener:async()=>{},takeOpen:async()=>({}),stop:async()=>({}),
+        status:async()=>info,configure:async c=>(info={...info,scheduled:c.enabled,moveDue:c.enabled?Date.now()+3600000:0}),
+        test:async()=>({...info,testDue:Date.now()+15000})
+      };
+    }
     window.__browserOpens = [];
     window.__checkinMaps = [];
     window.DaynestCheckinMap = {
@@ -165,6 +173,91 @@ async function openRecordSearch() {
   await page.addInitScript(()=>document.addEventListener('daynest:mobile-ready',()=>{window.__mobileReady=true;}));
   await page.goto('http://127.0.0.1:' + webPort); await page.waitForFunction(() => window.__mobileReady && !!window.DaynestAccount?.current?.() && !document.getElementById('mobile-tabs').hidden);
   const views = await page.locator('.nav-link[data-view]').evaluateAll(nodes => [...new Set(nodes.map(node => node.dataset.view))]);
+  if (process.env.DAYNEST_DAILY_CHECK) {
+    page.setDefaultTimeout(6000);
+    for (const width of [320,390]) {
+      await page.setViewportSize({width,height:width===320?720:844});
+      await go('daily-checkins');
+      await page.locator('#dci-create:enabled').waitFor({state:'attached'});
+      const title=width===320?'阅读 30 分钟':'晚间散步';
+      await page.click('#mobile-page-action');
+      await page.fill('#dci-name',title);
+      await page.click('#dci-save');
+      const result=width===320?'失败':'成功';
+      await page.getByRole('button',{name:result+'：'+title}).click();
+      await page.getByRole('button',{name:'撤销'+result+'：'+title}).waitFor();
+      await page.reload();
+      await page.waitForFunction(()=>window.__mobileReady && !!window.DaynestAccount?.current?.());
+      await go('daily-checkins');
+      await page.getByRole('button',{name:'撤销'+result+'：'+title}).waitFor();
+      for(const view of ['today','month']){
+        await page.click('button[data-dc-view='+view+']');
+        await page.waitForTimeout(300);
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+        await page.screenshot({path:path.join(out,`habit-${width}-${view}.png`)});
+        if(view==='month'){
+          await page.click('#dci-calendar .is-today');
+          await page.locator('#dci-day-dialog').evaluate(d=>Promise.allSettled(d.getAnimations().map(a=>a.finished)));
+          await contained(page.locator('#dci-day-dialog'),'daily result sheet');
+          await page.click('#dci-day-close');
+          await page.focus('#dci-tab-month');
+          await page.keyboard.press('ArrowLeft');
+          await page.locator('#dci-today').waitFor();
+        }
+      }
+      await page.click('button[data-dc-view=today]');
+      await page.evaluate(()=>document.getElementById('theme-toggle').click());
+    }
+    const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
+    const days=Array.from({length:84},(_,i)=>new Date(Date.parse(today+'T00:00:00Z')-i*86400000).toISOString().slice(0,10));
+    milestoneFixture={id:'month-fixture',title:'晨间英语',description:'跟读 15 分钟',icon:'listen',start_date:days[83],today,
+      checkins:days.filter((_,i)=>i%4&&i%7),failed_dates:days.filter((_,i)=>i%4===0&&i%7),current_streak:3,longest_streak:3,total:54,archived:false};
+    await go('dashboard');await go('daily-checkins');
+    await page.locator('#dci-tasks article').nth(2).waitFor();
+    assert.equal(await page.locator('#dci-week,#dci-trends,#dci-mode').count(),0);
+    await page.waitForTimeout(300);
+    assert(await page.locator('#dci-tasks img').evaluateAll(images=>images.length===3&&images.every(i=>i.naturalWidth>0)));
+    await page.screenshot({path:path.join(out,'habit-record.png')});
+    const pair=page.locator('#dci-tasks article:nth-child(-n+2) [data-result=success]');
+    await pair.evaluateAll(buttons=>buttons.forEach(b=>b.click()));
+    await page.waitForFunction(()=>!document.querySelector('#panel-daily-checkins[aria-busy]'));
+    assert.deepEqual(await pair.evaluateAll(bs=>bs.map(b=>b.getAttribute('aria-pressed'))),['true','false']);
+    const finger=await page.context().newCDPSession(page);
+    const glide=async (type,x)=>finger.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y:290}]:[]});
+    await glide('touchStart',280);
+    await glide('touchMove',210);
+    await page.waitForTimeout(44);
+    await glide('touchMove',80);
+    await glide('touchEnd');
+    await page.locator('#dci-month').waitFor();
+    await page.selectOption('#dci-review-task','month-fixture');
+    await page.locator('#dci-calendar .is-today').waitFor();
+    assert.equal(await page.inputValue('#dci-review-task'),'month-fixture');
+    await page.waitForTimeout(300);
+    assert((await page.locator('#dci-tab-month').boundingBox()).y >= 52,'tabs must clear the app header');
+    await page.screenshot({path:path.join(out,'habit-detail.png'),animations:'disabled'});
+    await page.click('#dci-tab-today');
+    for(const title of ['喝水','写日记']){
+      await page.click('#mobile-page-action');
+      await page.fill('#dci-name',title);
+      await page.click('#dci-save');
+      await page.getByRole('button',{name:title,exact:true}).waitFor();
+    }
+    for(const [width,height] of [[320,720],[390,844]]){
+      await page.setViewportSize({width,height});
+      await page.waitForTimeout(350);
+      const dimensions=await page.evaluate(()=>({
+        page:document.scrollingElement.scrollHeight,screen:innerHeight,
+        bottom:document.querySelector('#dci-tasks').getBoundingClientRect().bottom,
+        nav:document.querySelector('#mobile-tabs').getBoundingClientRect().top
+      }));
+      console.log('five tasks',width,dimensions);
+      await page.screenshot({path:path.join(out,`habit-five-${width}.png`)});
+      assert(dimensions.bottom<dimensions.nav && dimensions.page<=dimensions.screen+1,'five tasks must fit');
+    }
+    pass('daily_result_reload_and_layout');
+    return;
+  }
   if (process.env.DAYNEST_CALENDAR_CHECK) {
     page.setDefaultTimeout(6000);
     await go('calendar');
@@ -218,6 +311,25 @@ async function openRecordSearch() {
     await page.click('#calendar-dialog-close');
     assert.deepEqual(report.errors,[]);
     pass('calendar_mobile_editor_filters_and_shared_navigation');report.passed=true;return;
+  }
+  if (process.env.DAYNEST_GENTLE_CHECK) {
+    page.setDefaultTimeout(5000);
+    await page.setViewportSize({width:320,height:680});
+    await page.click('#gr-trigger');
+    await page.click('#gr-toggle');
+    await page.waitForFunction(()=>document.querySelector('#gr-state-help').textContent.includes('下次提醒'));
+    for (const width of [320,390]){
+      await page.setViewportSize({width,height:width===320?680:844});
+      await page.evaluate(w=>document.documentElement.dataset.theme=w===320?'light':'dark',width);
+      await contained(page.locator('#gr-dialog'),'reminder');
+      await page.screenshot({path:path.join(out,'reminder-'+width+'.png'),animations:'disabled'});
+    }
+    await page.click('#gr-phone-test');
+    await page.locator('#gr-notification-test-status').filter({hasText:'剩余'}).waitFor();
+    await page.click('#gr-toggle');
+    await page.waitForFunction(()=>document.querySelector('#gr-toggle').getAttribute('aria-checked')==='false');
+    pass('native_gentle_toggle_and_test');
+    return;
   }
   if (process.env.DAYNEST_TRAIL_CHECK) {
     page.setDefaultTimeout(5500);
@@ -605,7 +717,10 @@ async function openRecordSearch() {
   assert(agenda && tabbar && agenda.y + 60 < tabbar.y, 'today agenda starts above the navigation');
   assert(homeActions.y + homeActions.height < tabbar.y, 'home actions clear bottom navigation');
   await contained(page.locator('#mobile-profile-open'), 'home profile');
-  await contained(page.getByRole('button', { name: '新建日程', exact: true }), 'home calendar capture');
+  const homeCheckins=page.locator('.today-shortcuts [data-goto="daily-checkins"]');
+  await contained(homeCheckins, 'home daily check-ins');
+  assert.equal(await homeCheckins.innerText(),'每日打卡');
+  assert.equal(await page.locator('.today-shortcuts').getByText('新建日程').count(),0);
   assert((await page.locator('.today-shortcuts button').first().boundingBox()).height <= 54, 'home shortcuts use one compact row');
   assert(await page.evaluate(()=>{
     const tokens = getComputedStyle(document.documentElement);
@@ -629,12 +744,15 @@ async function openRecordSearch() {
   await page.locator('#commute-dialog[open]').waitFor();
   await page.evaluate(() => window.__nativeEvents.backButton({canGoBack:true}));
   await page.locator('#commute-dialog').waitFor({state:'hidden'});
-  await page.getByRole('button', { name:'新建日程', exact:true }).click();
-  await page.locator('#calendar-event-dialog[open]').waitFor();
-  await page.evaluate(() => window.__nativeEvents.backButton({canGoBack:true}));
-  await page.locator('#calendar-event-dialog').waitFor({state:'hidden'});
+  await homeCheckins.click();
+  await page.locator('#dci-today').waitFor();
+  await page.click('button[data-dc-view=month]');
   await go('dashboard');
-  pass('home_week_commute_and_direct_event_creation');
+  await homeCheckins.click();
+  await page.locator('#dci-today').waitFor();
+  assert(await page.isHidden('#dci-editor') && await page.isHidden('#calendar-event-dialog'));
+  await go('dashboard');
+  pass('home_commute_and_direct_daily_checkins');
   await page.click('#mobile-profile-open');
   assert.equal(await page.locator('[data-profile-name]').textContent(), 'Mobile UX');
   await page.locator('[data-profile-connection][data-state=online]').waitFor();
@@ -914,7 +1032,7 @@ async function openRecordSearch() {
     await page.waitForFunction(() => location.hash === '#dashboard');
   }
   assert.equal(await page.locator('#today-todos,#metric-focus,#toolkit-running,#sound-mini').count(), 0);
-  assert.deepEqual(await page.locator('.today-shortcuts [data-goto]').evaluateAll(nodes => nodes.map(node => node.dataset.goto)), ['calendar', 'moods']);
+  assert.deepEqual(await page.locator('.today-shortcuts [data-goto]').evaluateAll(nodes => nodes.map(node => node.dataset.goto)), ['daily-checkins', 'moods']);
   await openRecordSearch();
   assert.equal(await page.locator('[data-search-source=todos]').count(), 0);
   await page.click('#content-search-close');
@@ -1381,19 +1499,28 @@ async function openRecordSearch() {
   await go('daily-checkins');
   await page.locator('#dci-today-count').getByText('0 / 0').waitFor();
   await page.click('#mobile-page-action');
+  await page.locator('#dci-editor').evaluate(d=>Promise.allSettled(d.getAnimations().map(a=>a.finished)));
   await contained(page.locator('#dci-editor'),'daily check-in editor');
   await page.fill('#dci-name','读书 10 分钟');
   await page.fill('#dci-description','读任意一本书');
   await page.click('#dci-save');
   const habit=page.locator('.dc-task').filter({hasText:'读书 10 分钟'});
-  await habit.getByRole('button',{name:'今日打卡：读书 10 分钟'}).click();
+  await habit.getByRole('button',{name:'成功：读书 10 分钟'}).click();
   await page.locator('#dci-today-count').getByText('1 / 1').waitFor();
   await habit.getByRole('button',{name:'读书 10 分钟',exact:true}).click();
-  await page.locator('#dci-month-summary').getByText('本月已打卡 1 / 1 天',{exact:false}).waitFor();
+  await page.locator('#dci-month-summary strong').getByText('100%',{exact:true}).waitFor();
   await page.locator('#dci-calendar button.is-today').click();
-  await page.click('#dci-day-check');
-  await page.locator('#dci-month-summary').getByText('本月已打卡 0 / 1 天',{exact:false}).waitFor();
-  await page.click('[data-dc-view=today]');
+  await page.click('#dci-day-fail');
+  await page.locator('#dci-calendar .is-today.is-failed').waitFor();
+  await page.locator('#dci-month-summary strong').getByText('0%',{exact:true}).waitFor();
+  await page.click('#dci-calendar .is-today');
+  await page.click('#dci-day-clear');
+  await page.locator('#dci-month-summary strong').getByText('—',{exact:true}).waitFor();
+  await page.click('button[data-dc-view=today]');
+  await habit.getByRole('button',{name:'失败：读书 10 分钟'}).click();
+  await habit.getByRole('button',{name:'撤销失败：读书 10 分钟'}).waitFor();
+  await habit.getByRole('button',{name:'成功：读书 10 分钟'}).click();
+  await habit.getByRole('button',{name:'撤销成功：读书 10 分钟'}).waitFor();
   await habit.getByRole('button',{name:'编辑：读书 10 分钟'}).click();
   await page.fill('#dci-name','晚间阅读');
   await page.click('#dci-save');
@@ -1410,16 +1537,19 @@ async function openRecordSearch() {
   milestoneFixture={id:'browser-streak-fixture',title:'写日记',description:'写三句话',start_date:start.toISOString().slice(0,10),today:currentDay,
     checkins:[start.toISOString().slice(0,10),yesterday.toISOString().slice(0,10)],current_streak:2,longest_streak:2,total:2,archived:false};
   await go('dashboard');await go('daily-checkins');
-  await page.getByRole('button',{name:'今日打卡：写日记'}).click();
+  await page.getByRole('button',{name:'成功：写日记'}).click();
   await page.locator('#dci-celebration').getByText('写日记 · 连续 3 天').waitFor();
+  assert(await page.locator('#dci-filter-bar').isHidden());
+  await page.waitForTimeout(250);
   await page.screenshot({path:path.join(out,'daily-checkins-today.png')});
   await page.getByRole('button',{name:'写日记',exact:true}).click();
-  await page.locator('#dci-milestones [data-tier="3"].is-earned').waitFor();
+  await page.locator('#dci-stats').getByText('最长连续').waitFor();
+  assert.equal(await page.locator('#dci-milestones,#dci-next-stage').count(),0);
   await page.screenshot({path:path.join(out,'daily-checkins-month.png')});
-  await page.click('[data-dc-view=today]');
-  await page.getByRole('button',{name:'撤销今日打卡：写日记'}).click();
-  await page.getByRole('button',{name:'今日打卡：写日记'}).click();
-  await page.getByRole('button',{name:'撤销今日打卡：写日记'}).waitFor();
+  await page.click('button[data-dc-view=today]');
+  await page.getByRole('button',{name:'撤销成功：写日记'}).click();
+  await page.getByRole('button',{name:'成功：写日记'}).click();
+  await page.getByRole('button',{name:'撤销成功：写日记'}).waitFor();
   assert(await page.locator('#dci-celebration').isHidden(),'undo and re-check cannot repeat a celebration');
   pass('daily_checkin_crud_month_history_and_streak_milestone');
   for (const [oldRoute, destination] of [['goals','vocabulary'],['tasks','dashboard'],['planner','calendar']]) {

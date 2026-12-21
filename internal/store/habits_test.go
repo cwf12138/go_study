@@ -23,7 +23,7 @@ func TestHabitConcurrentChecksAndSnapshot(t *testing.T) {
 		go func(day int) {
 			defer wg.Done()
 			for n := 0; n < 2; n++ {
-				if _, err := m.SetHabitCheck(ctx, "alice", "habit", fmt.Sprintf("2026-09-%02d", day), true, now); err != nil {
+				if _, err := m.SetHabitCheck(ctx, "alice", "habit", fmt.Sprintf("2026-09-%02d", day), true, false, now); err != nil {
 					t.Error(err)
 				}
 			}

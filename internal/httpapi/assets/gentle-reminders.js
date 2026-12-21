@@ -39,6 +39,7 @@
         else if(force || signature!==nativeSignature){nativeInfo=await N.configure(config);nativeSignature=signature;}
         else nativeInfo=await N.status();
         if (config.enabled && nativeInfo.permitted && !nativeInfo.scheduled) nativeSignature='';
+        if (generation===epoch && !storageError && !dirty && nativeInfo.scheduled) error();
       } catch(e){if(generation===epoch){nativeSignature='';nativeInfo=null;error(e?.message||'暂时无法读取或设置手机通知。');}}
       if(generation===epoch){lastNativeRead=Date.now();render();}
     });
@@ -134,7 +135,7 @@
   function draftControls() {
     $('window-start').disabled = $('window-end').disabled = $('repeat').disabled = !$('window-enabled').checked;
     $('reload').hidden = !dirty;
-    $('save').hidden = data.running && !dirty;
+    $('save').hidden = !dirty && (!N || !data.running || nativeInfo?.scheduled || nativeInfo?.permitted===false);
     $('window-controls').disabled = !$('window-enabled').checked;
     $('add-period').disabled = busy || extraDraft.length>=C.MAX_PERIODS-1;
     $('work-preset').disabled = busy;
@@ -142,7 +143,8 @@
   function draftChanged(event) {
     const field=event?.target, span=extraDraft[Number(field?.dataset?.grPeriod)];
     if (span && ['start','end'].includes(field.dataset.grLimit)) span[field.dataset.grLimit]=field.value;
-    dirty = true; $('save-status').textContent = '设置尚未保存。';
+    dirty = true; $('save-status').textContent = '';
+    $('save').textContent = data.running ? '保存更改' : '保存并开启';
     const fields = $('window-fields'), show = $('window-enabled').checked;
     M.reveal(fields,show); draftControls(); notificationLabel();
   }
@@ -160,20 +162,23 @@
     const wait = info.testDue - now;
     $('phone-check').hidden = false;
     $('phone-test').disabled = testing || !owner || !info.permitted || wait > -30000;
-    $('last-post').textContent = info.lastPosted ? '上次提交通知 · ' + stamp(info.lastPosted) : '本机暂无通知提交记录';
-    if (info.missedAt > (info.lastPosted || 0)) $('last-post').textContent += ' · ' + stamp(info.missedAt) + ' 已错过时段';
+    $('last-post').textContent = info.lastPosted ? '上次提交 · ' + stamp(info.lastPosted) : '暂无提交记录';
+    if (info.lastWakeup) $('last-post').textContent += '\n最近唤醒 · '+stamp(info.lastWakeup);
+    if (info.failedAt > (info.lastPosted || 0)) $('last-post').textContent += '\n提交失败 · '+stamp(info.failedAt);
+    if (info.missedAt > (info.lastPosted || 0)) $('last-post').textContent += '\n错过提醒 · ' + stamp(info.missedAt);
     $('notification-test-status').textContent = info.testDue ?
-      (wait > 0 ? '测试通知倒计时 · ' + Math.ceil(wait/1000) + ' 秒' : wait > -30000 ? '等待系统触发…' : '测试尚未触发，请检查后台运行限制。') :
+      (wait > 0 ? '剩余 ' + Math.ceil(wait/1000) + ' 秒' : wait > -30000 ? '等待系统触发…' : '测试超时，请检查后台限制') :
       info.testPosted === -1 ? '系统拒绝了测试通知。' :
-      info.testPosted > now - 86400000 ? '测试通知已提交系统 · ' + stamp(info.testPosted) : '';
+      info.testPosted > now - 86400000 ? '测试已提交 · ' + stamp(info.testPosted) : '';
   }
   function notificationLabel() {
     if(N){
       phoneCheck();
       $('notification-title').textContent='手机通知';
-      $('notification-status').textContent=!nativeInfo?'正在检查通知权限…':!nativeInfo.permitted?'允许 Daynest 发送通知后可在后台提醒。':
-        nativeInfo.backgroundRestricted?'系统已限制后台运行。请在系统应用设置中允许 Daynest 在后台运行。':
-        nativeInfo.exact===false?'锁屏提醒可能延迟。点「准时提醒设置」，允许 Daynest 设置闹钟和提醒。':'通知和准时提醒权限已开启。';
+      $('notification-status').textContent=!nativeInfo?'正在检查通知权限…':!nativeInfo.permitted?'通知未授权':
+        nativeInfo.backgroundRestricted?'后台运行受限':
+        nativeInfo.exact===false?'准时提醒未授权':!nativeInfo.scheduled?'已允许':
+        nativeInfo.timerRunning===true?'后台计时中':nativeInfo.timerRunning===false?'仅系统闹钟':'已允许';
       $('notifications').hidden=!!nativeInfo?.permitted;
       $('notifications').disabled=busy||permissionBusy||!owner||storageError;
       $('notifications').textContent=permissionBusy?'等待授权…':'允许通知';
@@ -183,9 +188,9 @@
     const permission = typeof Notification === 'undefined' ? '' : Notification.permission;
     $('notifications').disabled = busy || permissionBusy || !owner || storageError || !systemAvailable() || (permission === 'denied' && !data.notifications);
     $('notifications').textContent = permissionBusy ? '等待授权…' : data.notifications ? '关闭系统通知' : '开启系统通知';
-    $('notification-status').textContent = !systemAvailable() ? '当前浏览器仅支持网页内提醒。' :
-      permission === 'denied' ? '通知权限被浏览器关闭了。可在地址栏的网站权限中修改，网页内提醒不受影响。' :
-      data.notifications && permission === 'granted' ? '已启用。网页在后台运行时可发出系统通知；系统勿扰模式仍可能拦截。' : '当前仅在网页内提醒。';
+    $('notification-status').textContent = !systemAvailable() ? '仅网页提醒' :
+      permission === 'denied' ? '浏览器已禁用通知' :
+      data.notifications && permission === 'granted' ? '已允许' : '仅网页提醒';
   }
   function render() {
     const now = Date.now(), c = data.channels.move;
@@ -194,7 +199,7 @@
     const next = !running ? 0 : N ? (nativeInfo?.scheduled && nativeInfo.permitted && nativeInfo.moveDue) : c.dueAt;
     const due = !N && running && c.pendingAt && now-c.pendingAt < 15000 && C.inWindow(data,now);
     const state = storageError ? '存储异常' : !running ? '提醒已关闭' : permission ? '等待通知权限'
-      : !next ? '手机提醒尚未安排' : !C.inWindow(data,now) ? '等待提醒时段' : '提醒已开启';
+      : N && nativeInfo?.permitted && !nativeInfo.moveDue ? '请检查时段和间隔' : !next ? '待安排' : '提醒已开启';
     const date = new Date(next);
     const time = next && date.toLocaleString('zh-CN',{
       ...(date.toDateString()===new Date(now).toDateString()?{}:{month:'numeric',day:'numeric'}),
@@ -202,17 +207,16 @@
     });
     $('state').textContent = due ? '到提醒时间了' : state;
     $('state-help').textContent = next ? (next<=now ? '等待系统发送通知' : '下次提醒 · '+time)
-      : storageError ? '请检查本机存储。' : !running ? '设置好间隔和时段后开启。' : permission ? '请允许手机通知。' : '正在尝试安排提醒。';
+      : storageError ? '请检查本机存储。' : !running ? '' : permission ? '请允许手机通知。' : '';
     $('state-dot').dataset.state = !next ? 'paused' : C.inWindow(data,now) ? 'running' : 'quiet';
-    $('toggle').hidden = !running;
-    $('toggle').textContent = '关闭提醒';
-    $('toggle').disabled = busy || permissionBusy;
+    $('toggle').setAttribute('aria-checked',String(running));
+    $('toggle').disabled = busy || permissionBusy || storageError || !owner;
     $('trigger').disabled = !owner;
     $('trigger').dataset.state = due ? 'due' : next ? 'running' : 'paused';
     $('caption').textContent = due ? '到时间了' : next && next>now ? time : running ? state : '设置提醒';
     $('trigger').setAttribute('aria-label','轻提醒：'+$('caption').textContent);
     $('dot').hidden = !due;
-    $('save').textContent = running ? '保存更改' : '保存并开启';
+    $('save').textContent = running ? (dirty?'保存更改':'重新安排') : '保存并开启';
     $('save').disabled = busy || permissionBusy || storageError || !owner;
     $('reload').disabled = busy || storageError || !owner;
     $('reset').hidden = !storageError;
@@ -230,11 +234,13 @@
   async function tick() {
     if (!sync() || storageError || working || (!locks && (document.hidden || !document.hasFocus()))) return;
     if (N) {
+      if (document.hidden) return;
       if ((nativeInfo?.testDue && Date.now() >= nativeInfo.testDue && $('dialog').open && Date.now()-lastNativeRead>2000) || Date.now()-lastNativeRead > 30000 || (nativeInfo?.scheduled && nativeInfo.moveDue<=Date.now() && Date.now()-lastNativeRead>2000)) {
         lastNativeRead=Date.now();
         syncNative();
       }
-      render(); return;
+      if ($('dialog').open && nativeInfo?.testDue) phoneCheck();
+      return;
     }
     working = true;
     const generation = epoch;
@@ -263,7 +269,7 @@
     if (!sync()) return;
     if ($('dialog').open && $('dialog').dataset.motion !== 'closing') return;
     if (!$('dialog').open) dialogOpener = event?.currentTarget || $('trigger');
-    if (N) syncNative();
+    if (N) syncNative({force:true});
     restoreFocus = true; M.dialog($('dialog'),true); render();
   }
   function close() { M.dialog($('dialog'),false); }
@@ -285,7 +291,8 @@
     restoreFocus = false;
   });
   $('toggle').addEventListener('click', async () => {
-    if (busy || !sync() || !data.running) return;
+    if (busy || permissionBusy || !sync()) return;
+    if (!data.running) { $('form').requestSubmit(); return; }
     const generation = epoch;
     busy = true; render();
     const ok = await transaction((s,now)=>C.change(s,{type:'pause'},now));
@@ -314,7 +321,12 @@
   $('form').addEventListener('submit', async e => {
     e.preventDefault(); if (busy || !sync()) return;
     let value;
-    try { value=settings(); C.validateSettings(value); }
+    try {
+      value=settings(); C.validateSettings(value);
+      if(N && value.window.enabled && !C.periods(value.window).some(span=>
+        (C.minutes(span.end)-C.minutes(span.start)+1440)%1440 >= value.channels.move.minutes))
+        throw Error('提醒间隔超过了所有时段的长度');
+    }
     catch(e) { error(e.message); $('save-status').textContent=e.message; return; }
     const revision = editingRevision, generation = epoch; busy = true; render();
     const starting = !data.running;
@@ -406,6 +418,6 @@
     }
   });
   new MutationObserver(() => { sync(); }).observe(app,{attributes:true,attributeFilter:['class']});
-  $('capability').textContent = N ? '省电模式可能延后通知。' : locks ? '网页需保持打开，退出登录会关闭提醒。' : '此浏览器仅支持前台网页提醒。';
+  $('capability').textContent = N ? '' : locks ? '仅在网页打开时提醒' : '仅支持前台提醒';
   formFromData(); sync(); render(); tick(); window.setInterval(tick,1000);
 })();

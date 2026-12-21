@@ -109,9 +109,6 @@ export function installMobileUX() {
     const agendaLink = dashboard.querySelector('.today-agenda [data-goto="calendar"]');
     agendaLink.replaceChildren('日历', icon('chevron-right'));
     dashboard.querySelector('.today-agenda h3').prepend(icon('calendar-check'));
-    const homeSchedule = dashboard?.querySelector('.today-shortcuts [data-goto="calendar"]');
-    const homeScheduleTitle = homeSchedule?.querySelector('b');
-    homeSchedule?.querySelector('span')?.replaceChildren(icon('calendar'));
     const restoreLayout = new Map();
     function moveForPhone(node, parent, before = null) {
       if (!node || !parent) return;
@@ -145,7 +142,6 @@ export function installMobileUX() {
     byID('calendar-weather').onclick = () => document.querySelector('.weather-widget')?.click();
     function arrangePages() {
       byID('calendar-tools-title').textContent = narrow.matches ? '日历选项' : '视图与筛选';
-      if (homeScheduleTitle) homeScheduleTitle.textContent = narrow.matches ? '新建日程' : '看看日程';
       if (narrow.matches) {
         moveForPhone(byID('topbar-glance'), dashboard, shortcuts);
         moveForPhone(byID('today-date'), byID('page-title')?.parentElement);
@@ -197,17 +193,11 @@ export function installMobileUX() {
       byID('trail-open-visited').click();
       byID('walk-here').click();
     });
-    // Home shortcuts open the same composers as the destination page actions.
-    dashboard?.addEventListener('click', event => {
-      const button = event.target.closest('.today-shortcuts [data-goto]');
-      if (!narrow.matches || !button) return;
+    // Only mood capture opens an editor. Daily check-ins use standard navigation.
+    dashboard.addEventListener('click', event => {
+      if (!narrow.matches || !event.target.closest('.today-shortcuts [data-goto="moods"]')) return;
       event.preventDefault(); event.stopPropagation();
-      const view = button.dataset.goto;
-      if (view === 'calendar' && window.DaynestCalendarEvents?.open) {
-        window.DaynestCalendarEvents.open();
-        return;
-      }
-      if (go(view)) requestAnimationFrame(() => launchAction(view));
+      if (go('moods')) requestAnimationFrame(() => launchAction('moods'));
     });
     const nav = document.createElement('nav'); nav.id = 'mobile-tabs'; nav.className = 'mobile-tabs'; nav.setAttribute('aria-label', '主要功能'); nav.hidden = true;
     for (const [view, title] of mobileTabs) {
@@ -331,11 +321,19 @@ export function installMobileUX() {
     function enterPanel(panel, previous, view) {
       stopEntrance();
       if (!previous || !view || !panel?.animate || !narrow.matches || document.hidden) return;
-      const push = previous === 'all' && secondaryPages.has(view);
-      const pop = view === 'all' && secondaryPages.has(previous);
-      if ((!push && !pop) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      entrance = panel.animate([{transform:'translateX(' + (push ? 10 : -8) + 'px)'}, {transform:'none'}], {
-        id:'daynest-page', duration:160, easing:'cubic-bezier(.22,.8,.26,1)'
+      const push = (previous === 'all' || previous === 'dashboard') && secondaryPages.has(view);
+      const pop = (view === 'all' || view === 'dashboard') && secondaryPages.has(previous);
+      const lateral = mobileTabViews.has(previous) && mobileTabViews.has(view);
+      if ((!push && !pop && !lateral) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (lateral) {
+        const mark = nav.querySelector(`[data-mobile-view="${view}"] .mobile-tab-mark`);
+        entrance = mark?.animate([{scale:'.84'},{scale:'1.06',offset:.65},{scale:'1'}],
+          {duration:190,easing:'ease-out'});
+        return;
+      }
+      const distance = push?10:-8;
+      entrance = panel.animate([{transform:'translate3d(' + distance + 'px,0,0)'}, {transform:'none'}], {
+        id:'daynest-page', duration:210, easing:'cubic-bezier(.18,.82,.23,1)'
       });
       entrance.onfinish = event => { if (entrance === event.target) entrance = undefined; };
     }

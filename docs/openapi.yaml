@@ -1517,7 +1517,7 @@ paths:
       - { in: path, name: habit_id, required: true, schema: { type: string } }
       - { in: path, name: date, required: true, schema: { type: string, format: date } }
     put:
-      summary: 幂等打卡或撤销，仅允许创建日起至习惯时区的今天
+      summary: 幂等记录成功、失败或清除结果，仅允许创建日起至习惯时区的今天
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -1527,9 +1527,15 @@ paths:
               type: object
               required: [checked]
               properties:
-                checked: { type: boolean }
+                checked: { type: boolean, description: 成功 }
+                failed: { type: boolean, default: false, description: 失败。两项均为 false 时清除记录 }
+              not:
+                required: [checked, failed]
+                properties:
+                  checked: { const: true }
+                  failed: { const: true }
       responses:
-        '200': { description: data 为更新后的习惯与统计 }
+        '200': { description: data 包含成功日期 checkins、失败日期 failed_dates 和成功统计 }
         '400': { description: 无效日期或缺少布尔值 }
         '409': { description: 习惯已归档，请先恢复 }
         '404': { description: 习惯不存在或不属于当前账号 }
@@ -1549,7 +1555,7 @@ paths:
               properties:
                 archived: { type: boolean }
       responses:
-        '200': { description: data 为更新后的习惯与统计 }
+        '200': { description: data 包含成功日期 checkins、失败日期 failed_dates 和成功统计 }
         '400': { description: 缺少有效布尔值 }
         '404': { description: 习惯不存在或不属于当前账号 }
   /api/v1/timeline:
