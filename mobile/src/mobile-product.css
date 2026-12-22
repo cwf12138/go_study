@@ -759,3 +759,18 @@
   .mobile-product #panel-dashboard .today-shortcuts > button { gap:4px; padding-inline:3px; justify-content:center; }
   .mobile-product #panel-dashboard .today-shortcuts > button > span { width:24px; height:24px; flex-basis:24px; }
 }
+
+@media(max-width:920px){
+  body.mobile-product.mobile-has-tabs[data-mobile-view="daily-checkins"] {
+    background:#95cafa url("/static/habit-art/seaside.png") 58% 20% / cover no-repeat fixed;
+  }
+  body.mobile-product[data-mobile-view="daily-checkins"] #app-view :is(.workspace,#main-content,#panel-daily-checkins), body.mobile-product[data-mobile-view="daily-checkins"] #app-view { background:transparent; }
+  body.mobile-product[data-mobile-view="daily-checkins"] #app-view .workspace > .topbar {
+    background:color-mix(in srgb,var(--paper) 62%,transparent);
+    backdrop-filter:blur(10px);
+    border:none;
+  }
+  body.mobile-product[data-mobile-view="daily-checkins"] #app-view .topbar :is(#mobile-habit-manage,#mobile-page-action) { color:var(--ink); }
+  .mobile-product #dci-date-open { color:#122e47; text-shadow:0 1px 4px #ffffff9c; }
+  .mobile-product #dci-status:not(:empty) { color:var(--ink); background:var(--sheet); padding:6px; }
+}

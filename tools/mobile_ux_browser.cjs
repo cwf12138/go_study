@@ -191,7 +191,7 @@ async function openRecordSearch() {
       await go('daily-checkins');
       await page.getByRole('button',{name:'撤销'+result+'：'+title}).waitFor();
       for(const view of ['today','month']){
-        await page.click('button[data-dc-view='+view+']');
+        if(view==='month')await page.locator('#dci-tasks .dc-task-title').first().click();
         await page.waitForTimeout(300);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
         await page.screenshot({path:path.join(out,`habit-${width}-${view}.png`)});
@@ -205,7 +205,7 @@ async function openRecordSearch() {
           await page.locator('#dci-today').waitFor();
         }
       }
-      await page.click('button[data-dc-view=today]');
+      await page.locator('#dci-today').waitFor();
       await page.evaluate(()=>document.getElementById('theme-toggle').click());
     }
     const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
@@ -216,7 +216,7 @@ async function openRecordSearch() {
     await page.locator('#dci-tasks article').nth(2).waitFor();
     assert.equal(await page.locator('#dci-week,#dci-trends,#dci-mode').count(),0);
     await page.waitForTimeout(300);
-    assert(await page.locator('#dci-tasks img').evaluateAll(images=>images.length===3&&images.every(i=>i.naturalWidth>0)));
+    assert.equal(await page.locator('#dci-tasks img,#dci-icons,.dc-art,[data-move]').count(),0);
     await page.screenshot({path:path.join(out,'habit-record.png')});
     const pair=page.locator('#dci-tasks article:nth-child(-n+2) [data-result=success]');
     await pair.evaluateAll(buttons=>buttons.forEach(b=>b.click()));
@@ -224,11 +224,24 @@ async function openRecordSearch() {
     assert.deepEqual(await pair.evaluateAll(bs=>bs.map(b=>b.getAttribute('aria-pressed'))),['true','false']);
     const finger=await page.context().newCDPSession(page);
     const glide=async (type,x)=>finger.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y:290}]:[]});
-    await glide('touchStart',280);
+    await glide('touchStart',60);
     await glide('touchMove',210);
     await page.waitForTimeout(44);
-    await glide('touchMove',80);
+    await glide('touchMove',300);
     await glide('touchEnd');
+    await page.locator('#dci-now').waitFor();
+    await page.click('#dci-date-open');
+    await page.locator('#dci-month').waitFor();
+    assert.equal(await page.inputValue('#dci-review-task'),'month-fixture');
+    await page.click('#dci-month-prev');
+    assert(await page.locator('#dci-calendar .is-checked').count()>0);
+    await page.locator('#dci-calendar .is-failed').first().click();
+    await page.click('#dci-show-date');
+    await page.click('#dci-now');
+    await page.click('#mobile-habit-manage');
+    assert.equal(await page.locator('#dci-picker [data-move]').count(),0);
+    await page.click('#dci-picker [data-dismiss]');
+    await page.locator('#dci-tasks .dc-task-title').first().click();
     await page.locator('#dci-month').waitFor();
     await page.selectOption('#dci-review-task','month-fixture');
     await page.locator('#dci-calendar .is-today').waitFor();
@@ -746,7 +759,8 @@ async function openRecordSearch() {
   await page.locator('#commute-dialog').waitFor({state:'hidden'});
   await homeCheckins.click();
   await page.locator('#dci-today').waitFor();
-  await page.click('button[data-dc-view=month]');
+  await page.click('#dci-date-open');
+  await page.locator('#dci-month').waitFor();
   await go('dashboard');
   await homeCheckins.click();
   await page.locator('#dci-today').waitFor();
@@ -1521,11 +1535,13 @@ async function openRecordSearch() {
   await habit.getByRole('button',{name:'撤销失败：读书 10 分钟'}).waitFor();
   await habit.getByRole('button',{name:'成功：读书 10 分钟'}).click();
   await habit.getByRole('button',{name:'撤销成功：读书 10 分钟'}).waitFor();
-  await habit.getByRole('button',{name:'编辑：读书 10 分钟'}).click();
+  await page.click('#mobile-habit-manage');
+  await page.getByRole('button',{name:'编辑：读书 10 分钟'}).click();
   await page.fill('#dci-name','晚间阅读');
   await page.click('#dci-save');
   const updatedHabit=page.locator('.dc-task').filter({hasText:'晚间阅读'});
-  await updatedHabit.getByRole('button',{name:'编辑：晚间阅读'}).click();
+  await page.click('#mobile-habit-manage');
+  await page.getByRole('button',{name:'编辑：晚间阅读'}).click();
   await page.evaluate(()=>{const confirm=window.confirm;window.confirm=()=>{window.confirm=confirm;return true;}});
   await page.click('#dci-archive-action');
   await page.click('#dci-archive-title');

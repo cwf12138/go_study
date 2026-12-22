@@ -69,52 +69,67 @@
       `<span data-state="${key}">${labels[key]} <b>${count}</b></span>`).join('');
   }
 
-  const themes={
-    read:['book-open','阅读'],move:['footprints','运动'],water:['droplets','饮水'],
-    listen:['languages','语言'],write:['notebook-pen','写作'],timer:['timer','专注'],
-    star:['star','目标'],smile:['smile','心情'],sun:['compass','探索'],daily:['clipboard-check','日常']
-  };
   const localToday=()=>tasks.find(t=>!t.archived)?.today||tasks[0]?.today||
     new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const iconKey=id=>{
-    const {server,userID}=http.capture();
-    return 'daynest.habit.icon:'+JSON.stringify([server,userID,id]);
+  let pickedDate='';
+  const currentDate=()=>pickedDate||localToday();
+  const picker=$('picker');
+  const activeList=()=>tasks.filter(t=>!t.archived);
+  function chooseDate(day){
+    const before=currentDate();
+    if(day>localToday())return;
+    picker.close();
+    pickedDate=day===localToday()?'':day;
+    filter='all';
+    $('celebration').hidden=true;
+    render();
+    if(day!==before)settle($('tasks'),day>before?40:-40);
+  }
+  function showPicker(title,body){
+    $('picker-title').textContent=title;
+    $('picker-body').innerHTML=body;
+    if(!picker.open){picker.showModal();openSheet(picker);}
+  }
+  function manage(){
+    showPicker('管理习惯',activeList().map(t=>`<button type="button" class="dc-manage-row" data-dc-edit="${esc(t.id)}" aria-label="编辑：${esc(t.title)}"><b>${esc(t.title)}</b>${icon('pencil')}</button>`).join('')+'<button class="primary" data-dc-new>添加习惯</button>');
+  }
+  picker.addEventListener('click',e=>{if(e.target.closest('button'))picker.close();});
+  $('manage').onclick=()=>{if(loaded&&!writeJob)manage();};
+  $('date-open').onclick=()=>{
+    const eligible=activeList().filter(t=>t.start_date<=currentDate());
+    const target=eligible.find(t=>t.id===taskID)||eligible[0]||tasks[0];
+    if(target)switchView('month',target.id);
+    else switchView('month');
   };
-  function suggestedIcon(title){
-    const rules=[[/书|阅读/,'read'],[/跑|运动|步|健身/,'move'],[/水/,'water'],[/英语|单词/,'listen'],[/专注|冥想/,'timer'],[/写|日记/,'write'],[/心情|微笑/,'smile']];
-    return rules.find(([pattern])=>pattern.test(title))?.[1]||'daily';
-  }
-  function theme(task){
-    let saved;
-    try{saved=localStorage.getItem(iconKey(task.id));}catch{}
-    if(Object.hasOwn(themes,saved))return saved;
-    if(task.icon==='write'||!task.icon)return suggestedIcon(task.title);
-    return Object.hasOwn(themes,task.icon)?task.icon:'daily';
-  }
-  function badge(key){
-    return `<span class="dc-symbol" data-theme-key="${key}"><img src="/static/habit-art/${key}.png" width="44" height="44" alt=""></span>`;
-  }
+  $('show-date').onclick=()=>{
+    if(writeJob||!selectedDay)return;
+    dayDialog.close();
+    chooseDate(selectedDay.day);
+    switchView('today');
+  };
+  $('now').onclick=()=>chooseDate(localToday());
 
-  function renderToday(active){
+
+  function renderToday(rows){
+    const day=currentDate(),d=dayDate(day);
+    const active=rows.filter(t=>day>=t.start_date&&day<=t.today);
     const counts={all:active.length,clear:0,success:0,failure:0};
-    for(const task of active)counts[resultOf(task)]++;
-    $('today-date').textContent=formatDay.format(dayDate(localToday())).replace('周',' 周');
+    for(const task of active)counts[resultOf(task,day)]++;
+    $('today-date').innerHTML=`${d.getUTCMonth()+1}月${d.getUTCDate()}日 ${icon('chevron-down')}`;
+    $('weekday').textContent=(pickedDate?d.getUTCFullYear()+'年':'今天')+' · 星期'+'日一二三四五六'[d.getUTCDay()];
+    $('now').hidden=!pickedDate;
     $('today-count').textContent=loaded?`${counts.all-counts.clear} / ${counts.all}`:'—';
-    $('summary').innerHTML=`<span data-state="success">${icon('circle-check')}成功 <b>${counts.success}</b></span>
-      <span data-state="failure">${icon('x')}失败 <b>${counts.failure}</b></span><span>未记录 <b>${counts.clear}</b></span>`;
+    $('summary').innerHTML=`<span data-state="success">成功 <b>${counts.success}</b></span><span data-state="failure">失败 <b>${counts.failure}</b></span>`;
     $('summary').hidden=!active.length;
-    const unit=100/(active.length||1);
-    $('ring').style.setProperty('--done',counts.success*unit+'%');
-    $('ring').style.setProperty('--logged',(counts.all-counts.clear)*unit+'%');
-    if(active.length<=5)filter='all';
-    $('filter-bar').hidden=active.length<=5;
+    if(active.length<=6)filter='all';
+    $('filter-bar').hidden=active.length<=6;
     $('filter').innerHTML=Object.entries(counts).map(([key,n])=>`<option value="${key}">${labels[key]||'全部任务'} (${n})</option>`).join('');
     $('filter').value=filter;
-    const visible=active.filter(task=>filter==='all'||filter===resultOf(task));
+    const visible=active.filter(task=>filter==='all'||filter===resultOf(task,day));
     $('tasks').innerHTML=visible.length?visible.map(taskCard).join(''):!loaded?'':active.length?
-      `<div class="dc-empty"><strong>${filter==='clear'?'今天已全部记录':'暂无'+labels[filter]+'记录'}</strong><button type="button" class="quiet" data-filter="all">查看全部</button></div>`:
-      `<div class="dc-empty">${badge('daily')}<strong>暂无打卡任务</strong><button type="button" data-dc-new class="primary">添加任务</button></div>`;
+      `<div class="dc-empty"><strong>${filter==='clear'?'已全部记录':'暂无'+labels[filter]+'记录'}</strong><button type="button" class="quiet" data-filter="all">查看全部</button></div>`:
+      `<div class="dc-empty"><strong>当天暂无任务</strong><button type="button" data-dc-new class="primary">添加任务</button></div>`;
     const archived=tasks.filter(t=>t.archived);
     $('archived').hidden=!archived.length;
     $('archive-title').textContent=`归档任务 · ${archived.length}`;
@@ -123,17 +138,16 @@
 
   function taskCard(task){
     const id=esc(task.id),title=esc(task.title);
-    const pending=pendingCells.get(cellKey(task.id,task.today));
-    const state=pending?.result||resultOf(task);
-    const caption=task.archived?'已归档':task.description||(streak(task)?`连续成功 ${streak(task)} 天`:task.total?`累计成功 ${task.total} 天`:'');
+    const pending=pendingCells.get(cellKey(task.id,currentDate()));
+    const state=pending?.result||resultOf(task,currentDate());
+    const caption=task.archived?'已归档':pickedDate?'':(streak(task)?`连续成功 ${streak(task)} 天`:task.total?`累计成功 ${task.total} 天`:'');
     const actions=task.archived?`<button type="button" class="quiet" data-dc-restore="${id}">恢复</button>`:
-      ['failure','success'].map(result=>{
+      ['success','failure'].map(result=>{
         const pressed=result===state,label=(pressed?'撤销':'')+labels[result];
         return `<button type="button" data-dc-check="${id}" data-result="${result}" title="${label}" aria-pressed="${pressed}" aria-label="${esc(label+'：'+task.title)}">
-          ${icon(result==='success'?'circle-check':'x')}</button>`;
+          ${icon(result==='success'?'circle-check':'x')}${labels[result]}</button>`;
       }).join('');
     return `<article class="dc-task">
-      <button class="dc-edit" type="button" data-dc-edit="${id}" title="编辑" aria-label="${esc('编辑：'+task.title)}">${badge(theme(task))}<i>${icon('pencil')}</i></button>
       <button class="dc-task-title" type="button" data-dc-review="${id}" aria-label="${title}" title="查看月历"><strong>${title} ${icon('chevron-right')}</strong>${caption?`<small>${esc(caption)}</small>`:''}</button>
       <div class="dc-results">${actions}</div>
     </article>`;
@@ -185,10 +199,11 @@
     }
     const selected=$('views').querySelector('[role=tab][aria-selected=true]');
     if(selected?.dataset.dcView!==view)$('views').selectTab(['today','month'].indexOf(view),{focus:false});
+    $('tab-today').textContent=pickedDate?'按日':'今日';
     $('today').hidden=view!=='today';
     $('month').hidden=view!=='month';
     $('create').disabled=!loaded||!!writeJob;
-    if(view==='today')renderToday(tasks.filter(task=>!task.archived));
+    if(view==='today')renderToday(activeList());
     if(view==='month'||!tasks.length)renderMonth();
   }
 
@@ -212,14 +227,14 @@
   }
 
   function switchView(next,id) {
-    if(next!==view){$('celebration').hidden=true;if(panel.classList.contains('active'))panel.querySelector('.dc-toolbar').scrollIntoView({block:'start',behavior:'instant'});}
+    if(next!==view){$('celebration').hidden=true;if(panel.classList.contains('active'))panel.scrollIntoView({block:'start',behavior:'instant'});}
     const source=view;
     view=next;
     if(id) {
       taskID=id;
       const task=tasks.find(item=>item.id===id);
       if(task){
-        const target=task.today;
+        const target=currentDate()>=task.start_date?currentDate():task.today;
         if(source!=='month'||!month||month<task.start_date.slice(0,7)||month>task.today.slice(0,7))month=target.slice(0,7);
       }
     }
@@ -285,9 +300,6 @@
     $('name').value=task?.title||'';
     $('description').value=task?.description||'';
     $('name').disabled=$('description').disabled=false;
-    const current=task?theme(task):'daily';
-    $('icons').innerHTML=Object.entries(themes).map(([key,[,label]])=>
-      `<label title="${label}"><input type="radio" name="symbol" value="${key}" aria-label="${label}" ${key===current?'checked':''}>${badge(key)}</label>`).join('');
     $('editor-status').textContent='';
     $('archive-action').hidden=!task||task.archived;
     if(!editor.open){editor.showModal();openSheet(editor);}
@@ -319,7 +331,7 @@
     for(const item of group.children)item.setAttribute('aria-pressed',String(item.dataset.result===result));
   }
   async function recordCell(task,button){
-    const day=task.today,key=cellKey(task.id,day);
+    const day=currentDate(),key=cellKey(task.id,day);
     if(pendingCells.has(key)||writeJob&&!pendingCells.size)return;
     const result=button.dataset.result===resultOf(task,day)?'clear':button.dataset.result;
     const entry={id:task.id,day,result,button,context:http.capture()};
@@ -382,7 +394,7 @@
   }
 
   document.querySelector('.today-shortcuts [data-goto="daily-checkins"]')?.addEventListener('click',()=>{
-    filter='all';switchView('today');
+    pickedDate='';filter='all';switchView('today');
   });
   $('views').addEventListener('tab-container-changed',event=>{
     if(event.tab.dataset.dcView!==view)switchView(event.tab.dataset.dcView);
@@ -449,7 +461,12 @@
   paging($('calendar'),$('month-prev'),$('month-next'));
   const previousTab={get disabled(){return view==='today';},click:()=>$('views').selectTab(0)};
   const nextTab={get disabled(){return view==='month';},click:()=>$('views').selectTab(1)};
-  for(const node of [panel.querySelector('.dc-tabs'),$('today'),$('stats')])paging(node,previousTab,nextTab);
+  const dayControl=delta=>({
+    get disabled(){return delta>0?!pickedDate:!tasks.some(t=>!t.archived&&t.start_date<currentDate());},
+    click:()=>chooseDate(iso(new Date(dayDate(currentDate()).getTime()+delta*86400000)))
+  });
+  paging($('today'),dayControl(-1),dayControl(1));
+  for(const node of [panel.querySelector('.dc-tabs'),$('stats')])paging(node,previousTab,nextTab);
   $('create').addEventListener('click',()=>startEditor());
   $('retry').addEventListener('click',load);
   $('celebration-close').addEventListener('click',()=>$('celebration').hidden=true);
@@ -457,20 +474,13 @@
   for(const [button,delta] of [[$('month-prev'),-1],[$('month-next'),1]])button.addEventListener('click',()=>{
     const target=dayDate(month+'-01');target.setUTCMonth(target.getUTCMonth()+delta);month=iso(target).slice(0,7);renderMonth();settle($('calendar'),delta*52);
   });
-  $('icons').addEventListener('change',()=>{if(draft)draft.picked=true;});
-  $('name').addEventListener('input',()=>{
-    if(draft&&!draft.task&&!draft.picked){
-      $('icons').querySelector(`[value="${suggestedIcon($('name').value)}"]`).checked=true;
-    }
-  });
   $('form').addEventListener('submit',async event=>{
     event.preventDefault();
     const current=draft;
     if(!current||writeJob)return;
     const details={title:$('name').value.trim(),description:$('description').value.trim()};
     if(!details.title){$('editor-status').textContent='请输入任务名称。';return;}
-    const symbol=$('icons').querySelector(':checked').value;
-    const payload=current.task?details:(current.original||{...details,id:current.id,icon:['write','listen','read','move','water'].includes(symbol)?symbol:'write'});
+    const payload=current.task?details:(current.original||{...details,id:current.id});
     if(!current.task)current.original=payload;
     $('name').disabled=$('description').disabled=true;
     let saved=false;
@@ -478,8 +488,7 @@
       note:$('editor-status'),button:$('save'),
       onSaved:task=>{
         saved=true;editor.close();status();
-        try{localStorage.setItem(iconKey(task.id),symbol);}catch{status('图标未能保存到本机');}
-        if(!current.task){filter='all';view='today';}
+        if(!current.task){pickedDate='';filter='all';view='today';}
       },
     });
     if(saved||current!==draft)return;
@@ -523,7 +532,7 @@
   document.addEventListener('daynest:account-ready',load);
   document.addEventListener('daynest:account-leaving',()=>{
     fetchJob?.controller.abort();fetchJob=null;writeJob=null;pendingCells.clear();tasks=[];loaded=false;taskID=month='';filter='all';view='today';
-    panel.removeAttribute('aria-busy');editor.close();dayDialog.close();draft=selectedDay=null;
+    panel.removeAttribute('aria-busy');editor.close();dayDialog.close();picker.close();pickedDate='';draft=selectedDay=null;
     $('name').value=$('description').value='';
     $('day-detail').textContent=$('celebration-title').textContent='';
     $('save').disabled=$('archive-action').disabled=$('day-check').disabled=false;

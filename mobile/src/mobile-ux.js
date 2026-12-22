@@ -88,6 +88,13 @@ export function installMobileUX() {
     const pageAction = document.createElement('button');
     pageAction.id = 'mobile-page-action'; pageAction.type = 'button';
     topbar?.querySelector('.user-actions:not(.topbar-glance)')?.append(pageAction);
+    const habitManage = document.createElement('button');
+    habitManage.id='mobile-habit-manage';
+    habitManage.type='button';
+    habitManage.setAttribute('aria-label','管理习惯');
+    habitManage.append(icon('sliders-horizontal'));
+    habitManage.onclick=()=>byID('dci-manage').click();
+    pageAction.after(habitManage);
     const mood = installMobileMood(narrow, icon);
     const vocabulary = installMobileVocabulary(narrow);
     const englishLibrary = byID('english-library');
@@ -357,10 +364,12 @@ export function installMobileUX() {
       const action = actions[view], target = byID(action?.[2]);
       pageAction.hidden = !visible || !action || !!(action[2] && !target);
       pageAction.disabled = !!target?.disabled;
+      habitManage.hidden = !visible || view!=='daily-checkins';
       if (action) {
         const inLibrary = view === 'english' && englishLibrary && !englishLibrary.classList.contains('hidden');
         pageAction.setAttribute('aria-label', inLibrary ? '返回精读文章列表' : action[0]); pageAction.textContent = inLibrary ? '回文章' : action[1];
-        pageAction.classList.add('mobile-action-label');
+        if(view==='daily-checkins')pageAction.replaceChildren(icon('plus'));
+        pageAction.classList.toggle('mobile-action-label',view!=='daily-checkins');
       }
       for (const button of nav.querySelectorAll('[data-mobile-view]')) {
         const selected = button.dataset.mobileView === view;
